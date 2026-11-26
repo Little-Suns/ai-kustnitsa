@@ -342,4 +342,76 @@ public sealed class OfferPickerTests
 
         Assert.Equal(2, match.Offer.Id);
     }
+
+    // Kaspersky Security для интернет-шлюзов (group 3723): one offer per node band, the price is per node.
+    private static GroupOffer NodeBand(long id, int from, int to, decimal price) =>
+        Offer(id, $"KES {from}-{to}", price) with
+        {
+            NodesMax = from,
+            Params = new Dictionary<string, IReadOnlyList<string>>
+            {
+                [OfferNormalizer.NodesParam] = Enumerable.Range(from, to - from + 1).Select(n => n.ToString()).ToList(),
+            },
+        };
+
+    private static GroupOffer[] NodeBands() => [NodeBand(3878, 10, 14, 690.30m), NodeBand(3879, 15, 19, 650m), NodeBand(3880, 20, 24, 600m)];
+
+    [Fact]
+    public void Node_band_with_qty_inside_the_band_counts_qty_nodes()
+    {
+        var match = Assert.IsType<PickMatch>(OfferPicker.Pick(NodeBands(), Slots(("offer_id", "3878")), qty: 12));
+
+        Assert.Equal(12, match.Qty);
+        Assert.Equal(690.30m * 12, match.Total);
+        Assert.Equal("узел", match.PricePer);
+    }
+
+    [Fact]
+    public void Node_band_with_qty_below_the_band_is_raised_to_its_minimum()
+    {
+        // The agent passes qty = 1 ("one license"): the quote must not be 690,30 for a band sold from 10 nodes.
+        var match = Assert.IsType<PickMatch>(OfferPicker.Pick(NodeBands(), Slots(("offer_id", "3878")), qty: 1));
+
+        Assert.Equal(10, match.Qty);
+        Assert.Equal(6903m, match.Total);
+        Assert.Contains(match.Adjusted, a => a.Contains("10–14", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Node_band_with_qty_above_the_band_points_to_the_right_band()
+    {
+        var result = OfferPicker.Pick(NodeBands(), Slots(("offer_id", "3878")), qty: 17);
+
+        var notFound = Assert.IsType<PickNotFound>(result);
+        Assert.Equal(OfferDims.Nodes, notFound.Slot);
+        Assert.Contains("15–19", notFound.Reason, StringComparison.Ordinal);
+        Assert.Equal(["10–14", "15–19", "20–24"], notFound.Allowed);
+    }
+
+    [Fact]
+    public void Node_slot_wins_over_a_different_qty()
+    {
+        var match = Assert.IsType<PickMatch>(OfferPicker.Pick(NodeBands(), Slots(("nodes", "12")), qty: 1));
+
+        Assert.Equal(3878, match.Offer.Id);
+        Assert.Equal(12, match.Qty);
+        Assert.Equal(690.30m * 12, match.Total);
+    }
+
+    [Fact]
+    public void Private_person_is_not_sold_a_commercial_license_when_a_home_one_exists()
+    {
+        var offers = new[]
+        {
+            Offer(1, "Коммерческая", 1000m, org: ["Коммерческая"]),
+            Offer(2, "Для дома", 400m, org: ["Для дома"]),
+        };
+
+        var home = Assert.IsType<PickMatch>(OfferPicker.Pick(offers, Slots(("org_type", "частное лицо"))));
+        Assert.Equal(2, home.Offer.Id);
+
+        // "частный" alone is ambiguous (частная компания / частное лицо): ask, do not fall back to «Коммерческая».
+        var ambiguous = Assert.IsType<PickNotFound>(OfferPicker.Pick(offers, Slots(("org_type", "частный"))));
+        Assert.Equal(OfferDims.OrgType, ambiguous.Slot);
+    }
 }

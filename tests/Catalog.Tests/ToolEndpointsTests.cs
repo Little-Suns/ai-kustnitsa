@@ -126,6 +126,29 @@ public sealed class ToolEndpointsTests(ToolsFixture tools) : IClassFixture<Tools
     }
 
     [Fact]
+    public async Task Bare_number_key_is_a_group_id_only_and_an_offer_id_gets_a_hint()
+    {
+        // 104 is an offer of group 16940, not a group: no silent guess, the answer says which key to use.
+        var bare = await PostAsync("pick_offer", new { key = 104 });
+        Assert.Equal("not_found", bare.GetProperty("status").GetString());
+        var reason = bare.GetProperty("reason").GetString();
+        Assert.Contains("o:104", reason);
+        Assert.Contains("16940", reason);
+
+        var product = await tools.Client.PostAsJsonAsync("/tools/get_product", new { key = "104" });
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, product.StatusCode);
+        Assert.Contains("o:104", await product.Content.ReadAsStringAsync());
+
+        // "o:<offerId>" opens the card of that offer, with the offer itself chosen.
+        var byOffer = await PostAsync("pick_offer", new { key = "o:104" });
+        Assert.Equal("match", byOffer.GetProperty("status").GetString());
+        Assert.Equal("16940", byOffer.GetProperty("key").GetString());
+        Assert.Equal(104, byOffer.GetProperty("offer_id").GetInt64());
+
+        Assert.Equal("need", (await PostAsync("pick_offer", new { key = 16940 })).GetProperty("status").GetString());
+    }
+
+    [Fact]
     public async Task Single_offer_card_matches_at_once()
     {
         var match = await PostAsync("pick_offer", new { key = "o:900", slots = new { users = 10 } });
@@ -147,8 +170,8 @@ public sealed class ToolEndpointsTests(ToolsFixture tools) : IClassFixture<Tools
         Assert.Equal("[5,10,50,60]", product.GetProperty("options").GetProperty("users").GetRawText());
         Assert.Equal(2, product.GetProperty("matrix").GetProperty("rows").GetArrayLength());
 
-        // A bare offer id resolves to its card.
-        var byOffer = await PostAsync("get_product", new { key = "101" });
+        // An offer id resolves to its card only as "o:<id>" (a bare number is a group_id).
+        var byOffer = await PostAsync("get_product", new { key = "o:101" });
         Assert.Equal("16940", byOffer.GetProperty("key").GetString());
     }
 }

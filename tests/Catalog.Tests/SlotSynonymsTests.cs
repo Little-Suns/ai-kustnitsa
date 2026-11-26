@@ -32,9 +32,26 @@ public sealed class SlotSynonymsTests
     [InlineData("образование", "Академическая")]
     [InlineData("вуз", "Академическая")]
     [InlineData("некоммерческая", "Некоммерческая")]
+    [InlineData("частная компания", "Коммерческая")]
     public void Org_type(string text, string expected)
     {
         Assert.Equal(expected, SlotSynonyms.Resolve(OfferDims.OrgType, text, OrgTypes));
+    }
+
+    [Theory]
+    [InlineData("частное лицо", "Для дома")]
+    [InlineData("физлицо", "Для дома")]
+    [InlineData("частная компания", "Коммерческая")]
+    [InlineData("юридическое лицо", "Коммерческая")]
+    public void Private_person_is_home_not_commercial(string text, string expected)
+    {
+        Assert.Equal(expected, SlotSynonyms.Resolve(OfferDims.OrgType, text, [.. OrgTypes, "Для дома"]));
+    }
+
+    [Fact]
+    public void Bare_private_is_ambiguous()
+    {
+        Assert.Null(SlotSynonyms.Resolve(OfferDims.OrgType, "частный", [.. OrgTypes, "Для дома"]));
     }
 
     [Fact]
