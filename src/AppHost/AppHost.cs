@@ -11,6 +11,9 @@ var db = postgres.AddDatabase("db", databaseName: "softline");
 // YML feed from the repo; Catalog imports it at startup when catalog.offers is empty.
 var feedPath = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "..", "..", "materials", "feed", "store-softline-feed.xml.gz"));
 
+// Knowledge base crawl snapshot from the repo; Knowledge indexes it at startup when knowledge.chunks is empty.
+var kbSnapshotPath = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "..", "..", "materials", "kb-snapshot"));
+
 // Model provider (OpenAI-compatible API), passed to services as the Llm section.
 // Values live in user-secrets, e.g.: dotnet user-secrets set "Parameters:llm-api-key" "<key>" --project src/AppHost
 // Only configured parameters are added: an unset parameter would block the services (ValueMissing),
@@ -45,6 +48,7 @@ var catalog = WithLlm(builder.AddProject<Projects.Catalog>("catalog"))
 
 var knowledge = WithLlm(builder.AddProject<Projects.Knowledge>("knowledge"))
     .WithReference(db)
+    .WithEnvironment("Knowledge__SnapshotPath", kbSnapshotPath)
     .WaitFor(db)
     .WithHttpHealthCheck("/health");
 

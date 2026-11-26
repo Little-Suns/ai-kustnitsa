@@ -13,7 +13,9 @@ public sealed class SmokeTests : IClassFixture<WebApplicationFactory<Program>>
 
     public SmokeTests(WebApplicationFactory<Program> factory)
     {
-        _factory = factory.WithWebHostBuilder(b => b.UseSetting("Database:MigrateOnStartup", "false"));
+        _factory = factory.WithWebHostBuilder(b => b
+            .UseSetting("Database:MigrateOnStartup", "false")
+            .UseSetting("Knowledge:IndexOnStartup", "false"));
     }
 
     [Fact]

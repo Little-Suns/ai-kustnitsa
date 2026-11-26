@@ -52,6 +52,9 @@ services:
     build: { context: ., args: { SERVICE: Knowledge } }
     environment:
       <<: *env
+      Knowledge__SnapshotPath: /kb-snapshot
+    volumes:
+      - ./materials/kb-snapshot:/kb-snapshot:ro   # crawl snapshot, indexed at startup when knowledge.chunks is empty
     ports:
       - "5102:8080"
 
