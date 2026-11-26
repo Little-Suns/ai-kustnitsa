@@ -114,7 +114,8 @@ GET  /api/manager/metrics?date=YYYY-MM-DD | ?from=&to=    → 200 {...}
 ### `GET /tickets/{ticketId}` — карточка
 
 - `ticket` — как в списке;
-- `messages` — весь диалог по порядку: `{id, turnId, role, text, buttons, attachments, createdAt, author?}`,
+- `messages` — весь диалог по порядку ходов (ответ агента сразу после вопроса, на который он отвечает, — как в
+  `GET /messages`, см. [chat-api.md](chat-api.md)): `{id, turnId, role, text, buttons, attachments, createdAt, author?}`,
   `role` — `user`, `assistant` или `manager`;
 - `quotes` — вложения-КП из сообщений агента (`{name, url, contentType}`; `url` вида `/api/quotes/{id}.pdf` — от адреса gateway);
 - `otherTickets` — другие обращения этого диалога;

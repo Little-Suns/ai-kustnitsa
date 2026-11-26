@@ -45,6 +45,7 @@ public sealed class GatewayDbContext(DbContextOptions<GatewayDbContext> options)
             e.Property(x => x.Id).HasColumnName("id");
             e.Property(x => x.ConversationId).HasColumnName("conversation_id");
             e.Property(x => x.EventId).HasColumnName("event_id");
+            e.Property(x => x.TurnEventId).HasColumnName("turn_event_id");
             e.Property(x => x.TurnId).HasColumnName("turn_id");
             e.Property(x => x.Role).HasColumnName("role").HasMaxLength(16).IsRequired();
             e.Property(x => x.Text).HasColumnName("text").IsRequired();
@@ -53,6 +54,7 @@ public sealed class GatewayDbContext(DbContextOptions<GatewayDbContext> options)
             e.Property(x => x.AuthorName).HasColumnName("author_name").HasMaxLength(128);
             e.Property(x => x.CreatedAt).HasColumnName("created_at");
             e.HasIndex(x => new { x.ConversationId, x.EventId }).IsUnique();
+            e.HasIndex(x => new { x.ConversationId, x.TurnEventId, x.EventId });
             e.HasIndex(x => x.CreatedAt);
             e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -112,7 +114,8 @@ public sealed class ConversationEvent
     public DateTimeOffset CreatedAt { get; set; }
 }
 
-// Final user and assistant messages (history). Each one is also a "message" event with EventId.
+// Final user, assistant and manager messages (history). Each one is also a "message" event with EventId.
+// History order is (TurnEventId, EventId): the order of turns, not of the event log (see TurnEventId).
 public sealed class ChatMessage
 {
     public Guid Id { get; set; }
@@ -120,6 +123,11 @@ public sealed class ChatMessage
     public Guid ConversationId { get; set; }
 
     public long EventId { get; set; }
+
+    // Sort key of the turn: EventId of the message that opened it. User and manager messages open their own turn
+    // (TurnEventId == EventId); an assistant message gets the EventId of the user message it answers. So an answer
+    // stays right after its question even if the client wrote again while the answer was streaming.
+    public long TurnEventId { get; set; }
 
     // For user messages TurnId == Id; assistant messages carry the TurnId of the user message they answer.
     public Guid TurnId { get; set; }

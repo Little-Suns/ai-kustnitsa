@@ -66,6 +66,10 @@ namespace ChatGateway.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("text");
 
+                    b.Property<long>("TurnEventId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("turn_event_id");
+
                     b.Property<Guid>("TurnId")
                         .HasColumnType("uuid")
                         .HasColumnName("turn_id");
@@ -76,6 +80,8 @@ namespace ChatGateway.Data.Migrations
 
                     b.HasIndex("ConversationId", "EventId")
                         .IsUnique();
+
+                    b.HasIndex("ConversationId", "TurnEventId", "EventId");
 
                     b.ToTable("messages", "gateway");
                 });
