@@ -1,5 +1,5 @@
 # Stand without Aspire: 4 services + PostgreSQL with pgvector.
-# Ports on the host: chat-gateway 5100, catalog 5101, knowledge 5102, agent 5103, postgres 5432.
+# Ports on the host: chat-gateway 5100, catalog 5101, knowledge 5102, agent 5103, widget 5104, postgres 5432.
 name: ai-kustnitsa
 
 x-service: &service
@@ -78,8 +78,18 @@ services:
       services__agent__http__0: http://agent:8080
       # Site allowed to embed the widget (CORS); more sites: Cors__AllowedOrigins__1, __2, ...
       Cors__AllowedOrigins__0: ${CHAT_ALLOWED_ORIGIN:-https://store.softline.ru}
+      Cors__AllowedOrigins__1: ${CHAT_WIDGET_ORIGIN:-http://localhost:5104}   # demo page of the widget
     ports:
       - "5100:8080"
+
+  # Static widget/: widget.js, demo.html, empty.html (see widget/README.md).
+  widget:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    volumes:
+      - ./widget:/usr/share/nginx/html:ro
+    ports:
+      - "5104:80"
 
 volumes:
   pgdata:
