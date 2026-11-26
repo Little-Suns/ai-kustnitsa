@@ -1,0 +1,299 @@
+using System.Diagnostics;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using Catalog.Data;
+using Microsoft.Extensions.Options;
+using Npgsql;
+using NpgsqlTypes;
+
+namespace Catalog.Feed;
+
+public sealed class FeedOptions
+{
+    public const string Section = "Feed";
+
+    // Path to the YML feed (.xml or .xml.gz).
+    public string? Path { get; set; }
+
+    // Import at startup when catalog.offers is empty.
+    public bool ImportOnStartup { get; set; } = true;
+}
+
+public sealed record FeedImportResult(
+    int Categories,
+    int Offers,
+    int Groups,
+    int OffersWithoutGroup,
+    int AvailableWithPrice,
+    int DuplicatesSkipped,
+    double ElapsedSeconds);
+
+public sealed class FeedImportInProgressException() : Exception("Feed import is already running");
+
+public sealed class FeedNotAvailableException(string message) : Exception(message);
+
+// Full reload of catalog.categories + catalog.offers from the feed in one transaction:
+// streaming XmlReader over GZipStream -> Npgsql binary COPY. Idempotent: re-running replaces the data,
+// readers keep seeing the old catalog until commit.
+public sealed class FeedImporter(IConfiguration configuration, IOptions<FeedOptions> options, ILogger<FeedImporter> logger)
+{
+    private const string Categories = CatalogDbContext.Schema + ".categories";
+    private const string Offers = CatalogDbContext.Schema + ".offers";
+
+    // Arbitrary constant: serializes imports across service instances.
+    private const long AdvisoryLockKey = 494_494;
+
+    private static readonly JsonSerializerOptions JsonOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    public bool IsRunning => _gate.CurrentCount == 0;
+
+    public string? FeedPath => options.Value.Path;
+
+    public async Task<bool> HasOffersAsync(CancellationToken ct)
+    {
+        await using var conn = await OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand($"SELECT EXISTS (SELECT 1 FROM {Offers})", conn);
+        return (bool)(await cmd.ExecuteScalarAsync(ct))!;
+    }
+
+    public async Task<FeedImportResult> ImportAsync(CancellationToken ct)
+    {
+        var path = options.Value.Path;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new FeedNotAvailableException($"{FeedOptions.Section}:Path is not configured");
+        }
+
+        if (!File.Exists(path))
+        {
+            throw new FeedNotAvailableException($"Feed file not found: {path}");
+        }
+
+        if (!await _gate.WaitAsync(0, ct))
+        {
+            throw new FeedImportInProgressException();
+        }
+
+        try
+        {
+            logger.LogInformation("Feed import started from {Path}", path);
+            var sw = Stopwatch.StartNew();
+
+            await using var conn = await OpenAsync(ct);
+            await using var tx = await conn.BeginTransactionAsync(ct);
+
+            await ExecuteAsync(conn, tx, $"SELECT pg_advisory_xact_lock({AdvisoryLockKey})", ct);
+            // DELETE, not TRUNCATE: TRUNCATE takes ACCESS EXCLUSIVE and would block catalog readers for the whole import.
+            await ExecuteAsync(conn, tx, $"DELETE FROM {Offers}; DELETE FROM {Categories};", ct);
+
+            var duplicates = 0;
+            await using (var stream = YmlFeedReader.OpenFile(path))
+            {
+                duplicates = await CopyAsync(conn, YmlFeedReader.Read(stream), ct);
+            }
+
+            await tx.CommitAsync(ct);
+            await ExecuteAsync(conn, null, $"ANALYZE {Categories}; ANALYZE {Offers};", ct);
+
+            var result = await CountAsync(conn, duplicates, sw.Elapsed, ct);
+            logger.LogInformation(
+                "Feed import done in {Elapsed:F1}s: {Categories} categories, {Offers} offers, {Groups} distinct group_id " +
+                "(+{WithoutGroup} offers without group_id), {AvailableWithPrice} available with price > 0, {Duplicates} duplicate ids skipped",
+                result.ElapsedSeconds, result.Categories, result.Offers, result.Groups, result.OffersWithoutGroup,
+                result.AvailableWithPrice, result.DuplicatesSkipped);
+            return result;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    // Categories precede offers in YML, so one pass: COPY categories until the first offer, then COPY offers.
+    private async Task<int> CopyAsync(NpgsqlConnection conn, IEnumerable<FeedEntry> entries, CancellationToken ct)
+    {
+        var categoryIds = new HashSet<long>();
+        var offerIds = new HashSet<long>();
+        var duplicates = 0;
+        NpgsqlBinaryImporter? categories = await conn.BeginBinaryImportAsync(
+            $"COPY {Categories} (id, parent_id, name) FROM STDIN (FORMAT BINARY)", ct);
+        NpgsqlBinaryImporter? offers = null;
+
+        try
+        {
+            foreach (var entry in entries)
+            {
+                switch (entry)
+                {
+                    case FeedCategory c when categories is not null:
+                        if (!categoryIds.Add(c.Id))
+                        {
+                            duplicates++;
+                            continue;
+                        }
+
+                        await categories.StartRowAsync(ct);
+                        await categories.WriteAsync(c.Id, NpgsqlDbType.Bigint, ct);
+                        await WriteNullableAsync(categories, c.ParentId, NpgsqlDbType.Bigint, ct);
+                        await categories.WriteAsync(c.Name, NpgsqlDbType.Text, ct);
+                        break;
+
+                    case FeedCategory c:
+                        logger.LogWarning("Category {Id} after offers ignored", c.Id);
+                        break;
+
+                    case FeedOffer o:
+                        if (offers is null)
+                        {
+                            // Complete + dispose: the connection stays busy until the importer is disposed.
+                            await CompleteAsync(categories, ct);
+                            if (categories is not null) await categories.DisposeAsync();
+                            categories = null;
+                            offers = await conn.BeginBinaryImportAsync(
+                                $"COPY {Offers} ({OfferColumns}) FROM STDIN (FORMAT BINARY)", ct);
+                        }
+
+                        if (!offerIds.Add(o.Id))
+                        {
+                            duplicates++;
+                            continue;
+                        }
+
+                        await WriteOfferAsync(offers, o, ct);
+                        break;
+                }
+            }
+
+            await CompleteAsync(categories, ct);
+            await CompleteAsync(offers, ct);
+            return duplicates;
+        }
+        finally
+        {
+            if (categories is not null) await categories.DisposeAsync();
+            if (offers is not null) await offers.DisposeAsync();
+        }
+    }
+
+    private const string OfferColumns =
+        "id, group_id, name, vendor, category_id, url, picture, price, old_price, available, description, sales_notes, " +
+        "params, users_max, nodes_max, term_months, license_type, org_type, in_ru_registry, platform, product_type";
+
+    private static async Task WriteOfferAsync(NpgsqlBinaryImporter w, FeedOffer o, CancellationToken ct)
+    {
+        var n = OfferNormalizer.Normalize(o.Name, o.Params);
+
+        await w.StartRowAsync(ct);
+        await w.WriteAsync(o.Id, NpgsqlDbType.Bigint, ct);
+        await WriteNullableAsync(w, o.GroupId, NpgsqlDbType.Bigint, ct);
+        await w.WriteAsync(o.Name, NpgsqlDbType.Text, ct);
+        await WriteNullableAsync(w, o.Vendor, NpgsqlDbType.Text, ct);
+        await WriteNullableAsync(w, o.CategoryId, NpgsqlDbType.Bigint, ct);
+        await WriteNullableAsync(w, o.Url, NpgsqlDbType.Text, ct);
+        await WriteNullableAsync(w, o.Picture, NpgsqlDbType.Text, ct);
+        await w.WriteAsync(o.Price, NpgsqlDbType.Numeric, ct);
+        await WriteNullableAsync(w, o.OldPrice, NpgsqlDbType.Numeric, ct);
+        await w.WriteAsync(o.Available, NpgsqlDbType.Boolean, ct);
+        await WriteNullableAsync(w, o.Description, NpgsqlDbType.Text, ct);
+        await WriteNullableAsync(w, o.SalesNotes, NpgsqlDbType.Text, ct);
+        await w.WriteAsync(ParamsToJson(o.Params), NpgsqlDbType.Jsonb, ct);
+        await WriteNullableAsync(w, n.UsersMax, NpgsqlDbType.Integer, ct);
+        await WriteNullableAsync(w, n.NodesMax, NpgsqlDbType.Integer, ct);
+        await WriteNullableAsync(w, n.TermMonths, NpgsqlDbType.Integer, ct);
+        await w.WriteAsync(n.LicenseType, NpgsqlDbType.Array | NpgsqlDbType.Text, ct);
+        await w.WriteAsync(n.OrgType, NpgsqlDbType.Array | NpgsqlDbType.Text, ct);
+        await w.WriteAsync(n.InRuRegistry, NpgsqlDbType.Boolean, ct);
+        await WriteNullableAsync(w, n.Platform, NpgsqlDbType.Text, ct);
+        await WriteNullableAsync(w, n.ProductType, NpgsqlDbType.Text, ct);
+    }
+
+    // {"Язык интерфейса": ["Русская версия", "Мультиязычный"], ...}, values as in the feed.
+    public static string ParamsToJson(IReadOnlyList<KeyValuePair<string, string>> parameters)
+    {
+        var grouped = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var (key, value) in parameters)
+        {
+            if (!grouped.TryGetValue(key, out var values))
+            {
+                grouped[key] = values = [];
+            }
+
+            values.Add(value);
+        }
+
+        return JsonSerializer.Serialize(grouped, JsonOptions);
+    }
+
+    private static async Task WriteNullableAsync<T>(NpgsqlBinaryImporter w, T? value, NpgsqlDbType type, CancellationToken ct)
+        where T : struct
+    {
+        if (value is null)
+        {
+            await w.WriteNullAsync(ct);
+        }
+        else
+        {
+            await w.WriteAsync(value.Value, type, ct);
+        }
+    }
+
+    private static async Task WriteNullableAsync(NpgsqlBinaryImporter w, string? value, NpgsqlDbType type, CancellationToken ct)
+    {
+        if (value is null)
+        {
+            await w.WriteNullAsync(ct);
+        }
+        else
+        {
+            await w.WriteAsync(value, type, ct);
+        }
+    }
+
+    private static async Task CompleteAsync(NpgsqlBinaryImporter? importer, CancellationToken ct)
+    {
+        if (importer is not null)
+        {
+            await importer.CompleteAsync(ct);
+        }
+    }
+
+    private async Task<FeedImportResult> CountAsync(NpgsqlConnection conn, int duplicates, TimeSpan elapsed, CancellationToken ct)
+    {
+        await using var cmd = new NpgsqlCommand(
+            $"""
+             SELECT (SELECT count(*) FROM {Categories}),
+                    count(*),
+                    count(DISTINCT group_id),
+                    count(*) FILTER (WHERE group_id IS NULL),
+                    count(*) FILTER (WHERE available AND price > 0)
+             FROM {Offers}
+             """, conn);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        await r.ReadAsync(ct);
+        return new FeedImportResult(
+            Categories: (int)r.GetInt64(0),
+            Offers: (int)r.GetInt64(1),
+            Groups: (int)r.GetInt64(2),
+            OffersWithoutGroup: (int)r.GetInt64(3),
+            AvailableWithPrice: (int)r.GetInt64(4),
+            DuplicatesSkipped: duplicates,
+            ElapsedSeconds: Math.Round(elapsed.TotalSeconds, 1));
+    }
+
+    private async Task<NpgsqlConnection> OpenAsync(CancellationToken ct)
+    {
+        var connectionString = configuration.GetConnectionString(DatabaseExtensions.ConnectionName)
+            ?? throw new InvalidOperationException($"ConnectionStrings:{DatabaseExtensions.ConnectionName} is not configured");
+        var conn = new NpgsqlConnection(connectionString);
+        await conn.OpenAsync(ct);
+        return conn;
+    }
+
+    private static async Task ExecuteAsync(NpgsqlConnection conn, NpgsqlTransaction? tx, string sql, CancellationToken ct)
+    {
+        await using var cmd = new NpgsqlCommand(sql, conn, tx) { CommandTimeout = 0 };
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+}

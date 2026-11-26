@@ -75,6 +75,22 @@ tests/<Service>.Tests/  xUnit
 dotnet ef migrations add <Name> --project src/Catalog -o Data/Migrations
 ```
 
+## Товарный фид (Catalog)
+
+Catalog грузит YML-фид (`materials/feed/store-softline-feed.xml.gz`) в `catalog.categories` и `catalog.offers`:
+потоковый `XmlReader` поверх `GZipStream` → Npgsql binary COPY, полная перезаливка в одной транзакции (~5 с).
+
+- Путь — конфиг `Feed:Path`. AppHost передаёт путь из корня репо, compose монтирует `./materials/feed` в `/feed` (read-only).
+- При старте импорт запускается в фоне, если `catalog.offers` пуста (`Feed:ImportOnStartup=false` — отключить).
+- Вручную: `curl -XPOST localhost:5101/admin/import-feed` (возвращает счётчики) или
+  `dotnet run --project src/Catalog -- import-feed` (миграции + импорт + выход; нужны `ConnectionStrings__db` и `Feed__Path`).
+- `offers.params` — все `<param>` как есть: `{"имя": ["значение", ...]}`. Нормализованные колонки
+  (`Feed/OfferNormalizer.cs`, «другое или отсутствует» → NULL): `users_max` (параметр «К-во пользователей до» или
+  «…, 50 пользователей» из названия), `nodes_max`, `term_months` («12 мес.», «1 год»; «бессрочная» → NULL),
+  `license_type[]`, `org_type[]` (параметры повторяются), `in_ru_registry`, `platform`, `product_type` (софт / электроника).
+- Контрольные числа: 136 040 offers, 9 311 категорий, 44 601 с `available` и `price > 0`, 4 413 различных `group_id`
+  + 8 125 offers без `group_id` (вся электроника) — вместе 4 414.
+
 ## Связи между сервисами
 
 HTTP через service discovery: `HttpClient` с `BaseAddress = https+http://catalog` и т.п.

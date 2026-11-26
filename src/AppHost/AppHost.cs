@@ -8,8 +8,12 @@ var postgres = builder.AddPostgres("postgres")
 
 var db = postgres.AddDatabase("db", databaseName: "softline");
 
+// YML feed from the repo; Catalog imports it at startup when catalog.offers is empty.
+var feedPath = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "..", "..", "materials", "feed", "store-softline-feed.xml.gz"));
+
 var catalog = builder.AddProject<Projects.Catalog>("catalog")
     .WithReference(db)
+    .WithEnvironment("Feed__Path", feedPath)
     .WaitFor(db)
     .WithHttpHealthCheck("/health");
 
