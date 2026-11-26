@@ -67,7 +67,7 @@ function Tiles({ m }: { m: Metrics }) {
       <Tile label="Диалогов с ассистентом" value={formatInt(m.conversations)}
         hint={m.agentTurns != null ? `${formatInt(m.agentTurns)} ${plural(m.agentTurns, 'ответ', 'ответа', 'ответов')} ассистента` : undefined} />
       <Tile label="Без участия человека" value={share == null ? '—' : formatPercent(share)} accent
-        hint={`${formatInt(m.conversations - m.handedOff)} из ${formatInt(m.conversations)}`} />
+        hint={`${formatInt(m.closedWithoutHuman)} из ${formatInt(m.ended)} ${plural(m.ended, 'завершённого диалога', 'завершённых диалогов', 'завершённых диалогов')}`} />
       <Tile label="Передано менеджеру" value={formatInt(m.tickets)}
         hint={`${formatInt(m.handedOff)} ${plural(m.handedOff, 'диалог', 'диалога', 'диалогов')}`} />
       <Tile label="КП сформировано" value={m.quotesCreated == null ? '—' : formatInt(m.quotesCreated)} />
@@ -75,7 +75,7 @@ function Tiles({ m }: { m: Metrics }) {
         hint={m.tokens ? `вход ${formatCompact(m.tokens.input)} · выход ${formatCompact(m.tokens.output)}` : 'агент недоступен'} />
       <Tile label="Расход на модель" value={m.cost == null ? '—' : formatNumber(m.cost, 2)} hint="в валюте тарифа модели" />
       <Tile label="Сэкономлено часов" value={m.savedHours == null ? '—' : formatNumber(m.savedHours)} accent className="col-span-2"
-        hint={`(диалоги без менеджера × ${formatNumber(m.formula.minutesPerConversation)} мин + КП × ${formatNumber(m.formula.minutesPerQuote)} мин) / 60`} />
+        hint={`(завершённые диалоги без менеджера × ${formatNumber(m.formula.minutesPerConversation)} мин + КП × ${formatNumber(m.formula.minutesPerQuote)} мин) / 60`} />
     </div>
   )
 }

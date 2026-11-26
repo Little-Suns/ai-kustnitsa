@@ -1,4 +1,4 @@
-import { Bot } from 'lucide-react'
+import { Bot, CircleCheck } from 'lucide-react'
 import { api } from '../../api/client'
 import type { ConversationSummary } from '../../api/types'
 import { usePolling } from '../../lib/hooks'
@@ -39,6 +39,7 @@ export function DialogPage({ conversationId }: { conversationId: string }) {
         <p className="text-meta text-fg-2 flex flex-wrap gap-x-4 gap-y-1">
           <span>Начат {formatDateTime(conversation.createdAt)}</span>
           <span>Последнее сообщение {formatDateTime(conversation.lastMessageAt)}</span>
+          {conversation.endedAt && <span>Завершён {formatDateTime(conversation.endedAt)}</span>}
         </p>
         {conversation.ticket && isActive(conversation.ticket.status) && (
           <p className="text-meta">
@@ -93,9 +94,17 @@ export function DialogPage({ conversationId }: { conversationId: string }) {
   )
 }
 
-/** Who answers the client now: the agent, or the manager in an active ticket. */
+/** Who answers the client now: the agent, the manager in an active ticket, or nobody — the dialog is over. */
 export function DialogState({ c }: { c: ConversationSummary }) {
-  return c.ticket && isActive(c.ticket.status)
-    ? <StatusBadge status={c.ticket.status} />
-    : <Badge><Bot size={13} className="mr-1 inline" />ведёт ассистент</Badge>
+  if (c.ticket && isActive(c.ticket.status)) return <StatusBadge status={c.ticket.status} />
+  if (c.endedAt) {
+    return (
+      <Badge>
+        <span title={`Без сообщений дольше суток, завершён ${formatDateTime(c.endedAt)}`} className="inline-flex items-center">
+          <CircleCheck size={13} className="mr-1 inline" />завершён
+        </span>
+      </Badge>
+    )
+  }
+  return <Badge><Bot size={13} className="mr-1 inline" />ведёт ассистент</Badge>
 }
