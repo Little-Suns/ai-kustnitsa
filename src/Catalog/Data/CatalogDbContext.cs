@@ -10,6 +10,14 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
     public DbSet<Offer> Offers => Set<Offer>();
     public DbSet<ProductGroup> ProductGroups => Set<ProductGroup>();
 
+    private const string SearchFtsSql =
+        "setweight(to_tsvector('russian'::regconfig, name || ' ' || coalesce(vendor, '')), 'A') || " +
+        "setweight(to_tsvector('simple'::regconfig, name || ' ' || coalesce(vendor, '')), 'A') || " +
+        "setweight(to_tsvector('russian'::regconfig, name_terms), 'B') || " +
+        "setweight(to_tsvector('simple'::regconfig, name_terms), 'B') || " +
+        "setweight(to_tsvector('russian'::regconfig, search_text), 'C') || " +
+        "setweight(to_tsvector('simple'::regconfig, search_text), 'D')";
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -86,6 +94,11 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
             e.HasGeneratedTsVectorColumn(x => x.SearchVector, "russian", x => new { x.SearchText })
                 .HasIndex(x => x.SearchVector)
                 .HasMethod("GIN");
+            e.Property(x => x.NameTerms).HasColumnName("name_terms").HasDefaultValue("");
+            // russian stems Cyrillic and English words, simple keeps exact tokens (article numbers, versions, Latin names).
+            e.Property(x => x.SearchFts).HasColumnName("search_fts")
+                .HasComputedColumnSql(SearchFtsSql, stored: true);
+            e.HasIndex(x => x.SearchFts).HasMethod("GIN");
             e.HasIndex(x => x.GroupId).IsUnique();
             e.HasIndex(x => x.CategoryIds).HasMethod("GIN");
             e.HasIndex(x => x.Vendor);

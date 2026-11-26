@@ -7,6 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 builder.AddServiceDb<CatalogDbContext>(CatalogDbContext.Schema);
 builder.AddLlm();
+builder.AddProductSearch();
 
 builder.Services.Configure<FeedOptions>(builder.Configuration.GetSection(FeedOptions.Section));
 builder.Services.AddSingleton<FeedImporter>();
@@ -47,6 +48,8 @@ app.MapPost("/admin/rebuild-groups", async (FeedImporter importer, CancellationT
         return Results.Problem(ex.Message, statusCode: StatusCodes.Status409Conflict);
     }
 });
+
+app.MapProductSearch();
 
 await app.MigrateDbAsync<CatalogDbContext>();
 

@@ -48,7 +48,8 @@ dotnet test
 ```
 
 Smoke-тесты не требуют Docker: сервис поднимается через `WebApplicationFactory` с `Database:MigrateOnStartup=false`.
-Интеграционные тесты `ChatGateway.Tests` поднимают Postgres через Testcontainers — нужен запущенный Docker.
+Интеграционные тесты `ChatGateway.Tests` и `Catalog.Tests/Search` (поиск, с фейковым генератором эмбеддингов) поднимают
+Postgres (`pgvector/pgvector:pg17`) через Testcontainers — нужен запущенный Docker.
 
 ## Раскладка
 
@@ -117,7 +118,68 @@ Catalog грузит YML-фид (`materials/feed/store-softline-feed.xml.gz`) в
 - `in_ru_registry` (хоть у одного варианта), `org_types[]`, `product_type`.
 - `search_text` (≤ 1500 символов: название, вендор, категория, ключевые параметры, описание, прочие параметры) —
   для эмбеддинга и полнотекста; `search_vector` — generated `to_tsvector('russian', search_text)` с GIN-индексом.
-  Колонка эмбеддинга появится в T-497.
+- `name_terms` — слова из названий вариантов, которых нет в `name`/`vendor` (редакции, артикулы, версии: «Standard»,
+  «KL4863RAQFS»); короткие числа отброшены. `search_fts` — generated tsvector для поиска (см. ниже).
+
+### Поиск товаров (`POST /tools/search_products`)
+
+Инструмент агента: до 5 карточек, компактный JSON для контекста модели (~2 КБ на 5 результатов, кириллица без `\u`-escape).
+
+```bash
+curl -s -XPOST localhost:5101/tools/search_products -H 'content-type: application/json' \
+  -d '{"query": "нужен MDaemon Standard", "filters": {"in_ru_registry": false, "only_available": false}, "limit": 5}'
+```
+
+```json
+{"mode": "fulltext", "results": [{"group_id": "394683", "name": "MDaemon", "vendor": "MDaemon Technologies, Ltd.",
+  "short": "Почтовые клиенты. Платформа: Windows", "price_min": 47808, "price_max": 270406, "available": true,
+  "in_ru_registry": false, "varying_params": {"users_max": "5–100", "term_months": "24, 36",
+  "license_type": "Полная версия, Продление"}, "url": "https://store.softline.ru/alt-n-technologies-ltd/-477682/"}]}
+```
+
+- `group_id` — ключ карточки (`group_id` текстом или `o:<offerId>`), вход `get_product` / `pick_offer`.
+- `price_min`/`price_max` = `null`, если у карточки нет доступного варианта с ценой > 0: цену агент не называет.
+- `varying_params` — сжато (числа диапазоном, строки — первые 4 и «+N»), не больше 5 параметров; нет — поле опущено.
+- `mode`: `hybrid` (полнотекст + векторы) или `fulltext` (модель эмбеддингов не настроена, индекс пуст или запрос
+  не удалось эмбеддить за `Search:QueryEmbeddingTimeoutSeconds`).
+- Фильтры (все необязательные): `vendor` (подстрока, без регистра), `category_id` (категория и все подкатегории),
+  `in_ru_registry`, `org_type` (карточки без типов организаций не ограничены и проходят), `product_type`
+  (`софт` / `электроника`, понимает `software`/`hardware`/`железо`), `only_available` — **по умолчанию `false`**:
+  агент видит и недоступные карточки (без цены, «уточнит менеджер»), иначе на запрос известного продукта ответил бы
+  «нет такого». При равных очках доступная карточка выше (`Search:UnavailablePenalty` = 0.8).
+
+Как ранжируется (`src/Catalog/Search`):
+
+1. **Полнотекст** по `search_fts`: `russian` + `simple` по названию и вендору (вес A), `name_terms` (B), `search_text`
+   (C/D). Слова запроса — через OR; каждое ищется русской основой как префиксом («почту» → `почт:*` находит
+   «почтовый») или точным токеном (артикулы, версии, латиница). Очки — сумма `idf × ts_rank` по словам, поэтому
+   редкое «mdaemon» весит больше частого «standard»; голые числа («50 сотрудников») весят ¼. Стоп-слова отбрасываются.
+2. **Векторы**: cosine по HNSW в `catalog.group_embeddings` (с `hnsw.iterative_scan`, чтобы фильтры не съедали выдачу).
+3. **Точное упоминание**: название карточки целиком в запросе (или запрос в названии) — 2, значимое слово вендора — 1.
+4. Три списка (по 50 кандидатов) сливаются **RRF** (k = 60), фильтры применяются к каждому.
+
+Эмбеддинги — отдельная таблица `catalog.group_embeddings(key, text_hash, embedding vector(N))`, а не колонка
+`product_groups`: импорт фида перезаливает карточки, а эмбеддинги переживают его, и пересчитываются только карточки с
+изменившимся `md5(модель:размерность:search_text)`. Таблицу создаёт сервис, а не EF-миграция: `N` =
+`Llm:EmbeddingDimensions` известен только из конфига; при смене размерности таблица пересоздаётся. HNSW — только
+при `N ≤ 2000` (ограничение pgvector), иначе точный перебор (12,5 тыс. строк).
+
+Фоновая индексация (`GroupEmbeddingIndexer`) — при старте и раз в `Search:IndexIntervalSeconds` (60 с; поиск
+изменившихся карточек — один дешёвый запрос), пропускает время импорта. Вручную: `curl -XPOST localhost:5101/admin/index-embeddings`.
+Без `Llm:BaseUrl` / `Llm:EmbeddingModel` индексация выключена с предупреждением в логе, поиск работает по полнотексту.
+После обновления схемы на существующей базе нужен `rebuild-groups` (заполнит `name_terms`).
+
+| Ключ `Search:` | По умолчанию | Что это |
+| --- | --- | --- |
+| `CandidateLimit` | 50 | кандидатов от каждого ранжировщика до слияния |
+| `RrfK` | 60 | константа RRF |
+| `UnavailablePenalty` | 0.8 | множитель очков карточки без доступных вариантов |
+| `QueryEmbeddingTimeoutSeconds` | 5 | бюджет на эмбеддинг запроса, дальше — только полнотекст |
+| `IndexIntervalSeconds` | 60 | период фоновой индексации |
+| `IndexBatchSize` | 256 | карточек за раунд индексации |
+
+На реальном фиде (12 538 карточек, без эмбеддингов): p50 6 мс, p95 17 мс по HTTP на localhost (240 запросов, с фильтрами и без).
+Векторный запрос на 12,5 тыс. × 1536 по HNSW — 5–55 мс.
 
 ## Настройка модели
 
