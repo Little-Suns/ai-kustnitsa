@@ -51,7 +51,12 @@ public sealed record ProductGroupCard(
     string? Url,
     string? Picture,
     string SearchText,
-    string NameTerms = "");
+    string NameTerms = "",
+    // RussianSource values in priority order; empty = not known to be Russian (see Feed/RussianOrigin).
+    string[]? RussianSources = null)
+{
+    public bool IsRussian => RussianSources is { Length: > 0 };
+}
 
 // Pure: offers of one group -> card.
 public static partial class ProductGroupBuilder
@@ -89,7 +94,9 @@ public static partial class ProductGroupBuilder
 
     public static string KeyFor(long? groupId, long offerId) => groupId?.ToString(CultureInfo.InvariantCulture) ?? $"o:{offerId}";
 
-    public static ProductGroupCard Build(long? groupId, IReadOnlyList<GroupOffer> offers, IReadOnlyDictionary<long, CategoryNode> categories)
+    public static ProductGroupCard Build(
+        long? groupId, IReadOnlyList<GroupOffer> offers, IReadOnlyDictionary<long, CategoryNode> categories,
+        RussianVendors? russianVendors = null)
     {
         if (offers.Count == 0)
         {
@@ -137,7 +144,8 @@ public static partial class ProductGroupBuilder
             CommonParams: common,
             Url: cheapest?.Url ?? ordered.Select(o => o.Url).FirstOrDefault(u => !string.IsNullOrWhiteSpace(u)),
             Picture: cheapest?.Picture ?? ordered.Select(o => o.Picture).FirstOrDefault(p => !string.IsNullOrWhiteSpace(p)),
-            SearchText: "");
+            SearchText: "",
+            RussianSources: RussianOrigin.Sources(ordered, vendor, russianVendors ?? RussianVendors.Empty));
 
         return card with { SearchText = SearchText(card), NameTerms = NameTerms(ordered.Select(o => o.Name), name, vendor) };
     }
@@ -305,6 +313,7 @@ public static partial class ProductGroupBuilder
         if (card.CategoryPath is not null) parts.Add($"Категория: {card.CategoryPath}");
         if (card.ProductType is not null) parts.Add($"Тип продукта: {card.ProductType}");
         if (card.InRuRegistry) parts.Add("В реестре отечественного ПО");
+        if (card.IsRussian) parts.Add("Российский продукт");
 
         foreach (var (key, label) in NormalizedKeys)
         {

@@ -52,6 +52,30 @@ public sealed class ProductSearchTests(SearchFixture fx)
     }
 
     [Fact]
+    public async Task Russian_filter_adds_vendor_list_and_name_sources_to_registry()
+    {
+        var antivirus = await fx.SearchAsync("российский антивирус", new SearchFilters(IsRussian: true));
+        Assert.Equal(["20", "21", "40"], antivirus.Results.Where(r => r.GroupId is "20" or "21" or "40").Select(r => r.GroupId).Order());
+        Assert.All(antivirus.Results, r => Assert.True(r.IsRussian));
+        var kes = Assert.Single(antivirus.Results, r => r.GroupId == "21");
+        Assert.False(kes.InRuRegistry);
+        Assert.Equal(["vendor_list"], kes.RussianSources);
+
+        var os = await fx.SearchAsync("российская операционная система", new SearchFilters(IsRussian: true));
+        var astra = Assert.Single(os.Results, r => r.GroupId == "30");
+        Assert.Equal(["registry", "vendor_list"], astra.RussianSources);
+
+        var deals = await fx.SearchAsync("контролируемые сделки", new SearchFilters(IsRussian: true));
+        Assert.Equal(["name"], Assert.Single(deals.Results, r => r.GroupId == "60").RussianSources);
+
+        // "Росреестр" in the name is not the software registry; MDaemon / Exchange are foreign.
+        var foreign = await fx.SearchAsync("конвертер Росреестр почтовый сервер", new SearchFilters(IsRussian: false));
+        Assert.Contains(foreign.Results, r => r.GroupId == "70");
+        Assert.All(foreign.Results, r => Assert.False(r.IsRussian));
+        Assert.All(foreign.Results, r => Assert.Null(r.RussianSources));
+    }
+
+    [Fact]
     public async Task Unavailable_cards_are_found_by_default_without_prices_and_excluded_by_only_available()
     {
         var all = await fx.SearchAsync("Dr.Web антивирус");
@@ -167,6 +191,6 @@ public sealed class ProductSearchTests(SearchFixture fx)
         var removed = await fx.IndexAsync();
         Assert.Equal(0, removed.Indexed);
         Assert.Equal(1, removed.Removed);
-        Assert.Equal(8, removed.Total);
+        Assert.Equal(10, removed.Total);
     }
 }

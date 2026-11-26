@@ -79,13 +79,14 @@ public sealed class SearchFixture : IAsyncLifetime
     }
 
     // Category tree: 1 Сеть и интернет > 2 Почтовые клиенты; 3 Антивирусы и безопасность > 4 Антивирусы для организаций;
-    // 5 Российские операционные системы; 6 Ноутбуки.
+    // 5 Российские операционные системы; 6 Ноутбуки; 7 Учёт.
     private Task SeedAsync() => ExecuteAsync(
         """
         INSERT INTO catalog.categories (id, parent_id, name) VALUES
             (1, NULL, 'Сеть и интернет'), (2, 1, 'Почтовые клиенты'),
             (3, NULL, 'Антивирусы и безопасность'), (4, 3, 'Антивирусы для организаций'),
-            (5, NULL, 'Российские операционные системы'), (6, NULL, 'Ноутбуки');
+            (5, NULL, 'Российские операционные системы'), (6, NULL, 'Ноутбуки'),
+            (7, NULL, 'Учёт');
 
         INSERT INTO catalog.offers (id, group_id, name, vendor, category_id, url, price, available, description, params,
                                     users_max, term_months, license_type, org_type, in_ru_registry, product_type) VALUES
@@ -109,7 +110,11 @@ public sealed class SearchFixture : IAsyncLifetime
             (402, 40, 'Dr.Web Security Space', 'Доктор Веб', 4, 'https://store.test/drweb/', 0, false,
              'Антивирус для дома', '{}', NULL, NULL, '{}', '{}', false, 'софт'),
             (501, 50, 'Microsoft Exchange Server 2019 Standard', 'Microsoft Corporation', 2, 'https://store.test/exchange/',
-             90000, true, 'Почтовый сервер', '{}', NULL, NULL, '{}', '{}', false, 'софт');
+             90000, true, 'Почтовый сервер', '{}', NULL, NULL, '{}', '{}', false, 'софт'),
+            (601, 60, 'Модуль о контролируемых сделках, включено в реестр рос. ПО №5469', 'ООО «Тест Софт»', 7,
+             'https://store.test/deals/', 4000, true, 'Учёт сделок', '{}', NULL, NULL, '{}', '{}', false, 'софт'),
+            (701, 70, 'Конвертер XML-файлов, предоставляемых Росреестром', 'RosreestrXML', 7,
+             'https://store.test/rosreestr/', 1500, true, 'Конвертер выписок', '{}', NULL, NULL, '{}', '{}', false, 'софт');
         """);
 }
 

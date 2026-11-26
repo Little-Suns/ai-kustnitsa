@@ -60,7 +60,7 @@ public sealed class ToolsFixture : IAsyncLifetime
         await using var conn = new NpgsqlConnection(_postgres.GetConnectionString());
         await conn.OpenAsync();
         await using var tx = await conn.BeginTransactionAsync();
-        await ProductGroupsRebuilder.RebuildAsync(conn, tx, CancellationToken.None);
+        await ProductGroupsRebuilder.RebuildAsync(conn, tx, RussianVendors.Empty, CancellationToken.None);
         await tx.CommitAsync();
     }
 

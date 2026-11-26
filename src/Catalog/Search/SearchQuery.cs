@@ -48,7 +48,8 @@ public sealed record NormalizedFilters(
     bool? InRuRegistry,
     string? OrgType,
     string? ProductType,
-    bool OnlyAvailable)
+    bool OnlyAvailable,
+    bool? IsRussian = null)
 {
     public const string Software = "софт";
     public const string Hardware = "электроника";
@@ -63,7 +64,8 @@ public sealed record NormalizedFilters(
         InRuRegistry: f?.InRuRegistry,
         OrgType: Blank(f?.OrgType),
         ProductType: ProductTypeOf(f?.ProductType),
-        OnlyAvailable: f?.OnlyAvailable ?? OnlyAvailableDefault);
+        OnlyAvailable: f?.OnlyAvailable ?? OnlyAvailableDefault,
+        IsRussian: f?.IsRussian);
 
     // product_groups.product_type values are "софт" / "электроника"; the model may say it differently.
     public static string? ProductTypeOf(string? value)
@@ -101,6 +103,12 @@ public sealed record NormalizedFilters(
         {
             conditions.Add("g.in_ru_registry = @f_registry");
             parameters.Add(new NpgsqlParameter("f_registry", NpgsqlDbType.Boolean) { Value = registry });
+        }
+
+        if (IsRussian is { } russian)
+        {
+            conditions.Add("g.is_russian = @f_russian");
+            parameters.Add(new NpgsqlParameter("f_russian", NpgsqlDbType.Boolean) { Value = russian });
         }
 
         if (OrgType is not null)

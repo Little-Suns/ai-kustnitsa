@@ -167,6 +167,15 @@ public sealed class FilterSqlTests
     }
 
     [Fact]
+    public void Russian_filter_is_separate_from_registry()
+    {
+        var (sql, parameters) = NormalizedFilters.From(new SearchFilters(IsRussian: true)).ToSql();
+
+        Assert.Equal("g.is_russian = @f_russian", sql);
+        Assert.Equal(true, Assert.Single(parameters).Value);
+    }
+
+    [Fact]
     public void Registry_false_is_a_filter_too()
     {
         var (sql, _) = NormalizedFilters.From(new SearchFilters(InRuRegistry: false)).ToSql();

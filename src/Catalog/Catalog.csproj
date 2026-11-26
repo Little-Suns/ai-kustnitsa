@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Quotes\Fonts\*.ttf" />
+    <Content Include="Data\russian-vendors.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
