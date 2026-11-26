@@ -2,6 +2,7 @@ using Knowledge;
 using Knowledge.Crawling;
 using Knowledge.Data;
 using Knowledge.Indexing;
+using Knowledge.Learning;
 using Knowledge.Search;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -25,6 +26,14 @@ builder.Services.AddSingleton<EmbeddingSource>();
 builder.Services.AddSingleton<KnowledgeIndexer>();
 builder.Services.AddSingleton<KnowledgeSearch>();
 builder.Services.AddHostedService<IndexOnStartup>();
+
+// Auto-append of articles from resolved dialogs (docs/knowledge-learning.md); off without a chat model.
+builder.Services.Configure<LearningOptions>(builder.Configuration.GetSection(LearningOptions.Section));
+builder.Services.AddSingleton<ResolvedDialogSource>();
+builder.Services.AddSingleton<LearningModel>();
+builder.Services.AddSingleton<AutoArticleStore>();
+builder.Services.AddSingleton<KbLearner>();
+builder.Services.AddHostedService<LearningWorker>();
 
 var app = builder.Build();
 
@@ -56,6 +65,9 @@ app.MapPost("/admin/reindex", async (KnowledgeIndexer indexer, CancellationToken
         return Results.Problem(ex.Message, statusCode: StatusCodes.Status409Conflict);
     }
 });
+
+// Learned articles for the manager cabinet (proxied by the gateway) and a manual learner run.
+app.MapKbAdmin();
 
 await app.MigrateDbAsync<KnowledgeDbContext>();
 
