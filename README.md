@@ -2,7 +2,9 @@
 
 ИИ-агент в чате store.softline.ru: подбор продукта, ответы на вопросы, черновик КП, передача менеджеру.
 Постановка и архитектура — в [TZ.md](TZ.md), материалы организаторов — в [materials/](materials/README.md).
-API чата — [docs/chat-api.md](docs/chat-api.md), контракт gateway → agent — [docs/agent-contract.md](docs/agent-contract.md).
+API чата — [docs/chat-api.md](docs/chat-api.md), контракт gateway → agent — [docs/agent-contract.md](docs/agent-contract.md),
+кабинет менеджера (очередь обращений, ответы клиенту, метрики) — [docs/manager-api.md](docs/manager-api.md)
+(на стенде логин `manager`, пароль `manager`: `MANAGER_PASSWORD` в compose, `Manager__Password` в окружении).
 
 ## Требования
 

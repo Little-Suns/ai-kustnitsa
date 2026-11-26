@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="WireMock.Net" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Both services declare a global Program: the agent is referenced under an alias. -->
+    <ProjectReference Include="..\..\src\ChatGateway\ChatGateway.csproj" />
+    <ProjectReference Include="..\..\src\Agent\Agent.csproj" Aliases="AgentApp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\ChatGateway.Tests\Infrastructure\SseStream.cs" Link="Infrastructure\SseStream.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>
