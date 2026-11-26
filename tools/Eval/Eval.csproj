@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Quality benchmark (T-505): labeled support chats -> search top-5 and full agent runs via the public chat API. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Eval</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- fake-api: a rule-based stand-in for chat-gateway to check the runner without a model key. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The agent's own amount extraction: «цена вне фида» is checked with the same parser, against the journal. -->
+    <Compile Include="..\..\src\Agent\Dialog\PriceGuard.cs" Link="Shared\PriceGuard.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Only NpgsqlConnection is used (journal agent.turns / agent.tool_calls); the EF provider pins a compatible Npgsql. -->
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+  </ItemGroup>
+
+</Project>
