@@ -1,5 +1,6 @@
 # Stand without Aspire: 4 services + PostgreSQL with pgvector.
-# Ports on the host: chat-gateway 5100, catalog 5101, knowledge 5102, agent 5103, widget 5104, manager-ui 5105, postgres 5432.
+# Ports on the host: chat-gateway 5100, catalog 5101, knowledge 5102, agent 5103, widget 5104, manager-ui 5105, postgres 5432,
+# webim-mock 5106 (profile webim).
 name: ai-kustnitsa
 
 x-service: &service
@@ -89,6 +90,13 @@ services:
       # Manager cabinet: one account (docs/manager-api.md). Change the password outside the demo stand.
       Manager__Login: ${MANAGER_LOGIN:-manager}
       Manager__Password: ${MANAGER_PASSWORD:-manager}
+      # Webim "Smart bot 2.0" (docs/webim.md). Defaults point at webim-mock (profile webim); without the profile
+      # nobody calls the webhook and the adapter stays idle. Real account: WEBIM_BASE_URL=https://storesoftlineru.webim.ru.
+      Webim__BaseUrl: ${WEBIM_BASE_URL:-http://webim-mock:8080}
+      Webim__Token: ${WEBIM_TOKEN:-demo-token}
+      Webim__WebhookSecret: ${WEBIM_WEBHOOK_SECRET:-demo-secret}
+      Webim__DepartmentKey: ${WEBIM_DEPARTMENT_KEY:-sales}
+      Webim__PublicBaseUrl: ${WEBIM_PUBLIC_BASE_URL:-http://localhost:5100}   # quote PDFs: Webim downloads them by url
     ports:
       - "5100:8080"
 
@@ -110,6 +118,20 @@ services:
       - chat-gateway
     ports:
       - "5105:80"
+
+  # Webim stand-in for the demo (docs/webim.md): docker compose --profile webim up -d → http://localhost:5106
+  webim-mock:
+    profiles: [webim]
+    build: { context: ., dockerfile: tools/WebimMock/Dockerfile }
+    restart: unless-stopped
+    depends_on:
+      - chat-gateway
+    environment:
+      WebimMock__BotUrl: http://chat-gateway:8080/webim/bot/${WEBIM_WEBHOOK_SECRET:-demo-secret}
+      WebimMock__Token: ${WEBIM_TOKEN:-demo-token}
+      WebimMock__Departments: ${WEBIM_DEPARTMENT_KEY:-sales}
+    ports:
+      - "5106:8080"
 
 volumes:
   pgdata:

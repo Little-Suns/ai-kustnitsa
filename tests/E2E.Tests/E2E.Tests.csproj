@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <Compile Include="..\ChatGateway.Tests\Infrastructure\SseStream.cs" Link="Infrastructure\SseStream.cs" />
+    <Compile Include="..\ChatGateway.Tests\Infrastructure\WebimFake.cs" Link="Infrastructure\WebimFake.cs" />
   </ItemGroup>
 
   <ItemGroup>

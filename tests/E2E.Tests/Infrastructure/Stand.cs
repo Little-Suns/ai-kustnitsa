@@ -104,7 +104,8 @@ public sealed class AgentHost : WebApplicationFactory<AgentApp::Program>
 }
 
 /// <summary>The gateway talking to <see cref="AgentHost"/> in memory (turns and the journal).</summary>
-public sealed class GatewayHost(PostgresFixture postgres, AgentHost agent) : WebApplicationFactory<Program>
+public sealed class GatewayHost(PostgresFixture postgres, AgentHost agent, IDictionary<string, string?>? settings = null)
+    : WebApplicationFactory<Program>
 {
     public const string ManagerLogin = "manager";
     public const string ManagerPassword = "e2e-pass";
@@ -116,6 +117,11 @@ public sealed class GatewayHost(PostgresFixture postgres, AgentHost agent) : Web
         builder.UseSetting("Sse:HeartbeatSeconds", "1");
         builder.UseSetting("Manager:Login", ManagerLogin);
         builder.UseSetting("Manager:Password", ManagerPassword);
+        foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
+        {
+            builder.UseSetting(key, value);
+        }
+
         builder.ConfigureTestServices(services =>
         {
             services.AddHttpClient<AgentClient>().ConfigurePrimaryHttpMessageHandler(() => agent.Server.CreateHandler());
