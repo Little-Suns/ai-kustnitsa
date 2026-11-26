@@ -263,7 +263,8 @@ curl -s localhost:5102/tools/search_kb -H 'Content-Type: application/json' -d '{
 
 Полнотекст: слова запроса через OR (`ts_rank`; если в запросе только стоп-слова — конфигурация simple), разговорные
 формы раскрываются («физлицо» → фраза «физическое лицо», «купить» → «приобретать», ИП, юрлицо), ранг умножается на
-вес источника `Knowledge:SourceBoosts` (store.softline.ru ×2, docs.softline.com/ru-ru/lk ×1.5): большая часть
+вес источника `Knowledge:SourceBoosts` (store.softline.ru ×2, docs.softline.com/ru-ru/lk ×1.5, статьи из диалогов
+`kb://auto/` ×2.5): большая часть
 docs.softline.com — документация для вендоров и мерчантов, а не для покупателей магазина.
 
 Автопополнение из диалогов (T-509, [docs/knowledge-learning.md](docs/knowledge-learning.md)): закрытые менеджером

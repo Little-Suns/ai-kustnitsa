@@ -48,6 +48,9 @@ public sealed class KnowledgeOptions
     {
         ["store.softline.ru/"] = 2.0,
         ["docs.softline.com/ru-ru/lk"] = 1.5,
+        // Articles learned from resolved dialogs (Knowledge.Learning): a short answer to exactly such a question,
+        // confirmed by a manager — must not sink below long site pages that mention the same words more often.
+        ["kb://auto/"] = 2.5,
     };
 
     /// <summary>Constant k of Reciprocal Rank Fusion: score = Σ 1 / (k + rank).</summary>
