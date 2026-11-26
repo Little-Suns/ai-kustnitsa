@@ -60,12 +60,37 @@ public sealed partial class KnowledgeSearch(
     /// </summary>
     internal static string? OrQuery(string query)
     {
-        var terms = Word().Matches(query.ToLowerInvariant())
+        var terms = Word().Matches(query.ToLowerInvariant().Replace('ё', 'е'))
             .Select(m => m.Value)
+            .SelectMany(Expand)
             .Distinct()
             .Take(MaxQueryTerms)
             .ToList();
         return terms.Count == 0 ? null : string.Join(" | ", terms);
+    }
+
+    // Colloquial compounds that the stemmer cannot connect with the wording of the sites
+    // ("физлицу" vs "физическое лицо"). Prefix → words added to the query next to the original word.
+    private static readonly (string Prefix, string[] Words)[] Expansions =
+    [
+        ("физлиц", ["физическое", "лицо"]),
+        ("юрлиц", ["юридическое", "лицо"]),
+        ("ип", ["индивидуальный", "предприниматель"]),
+    ];
+
+    private static IEnumerable<string> Expand(string word)
+    {
+        yield return word;
+        foreach (var (prefix, words) in Expansions)
+        {
+            if (prefix.Length <= 2 ? word == prefix : word.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                foreach (var w in words)
+                {
+                    yield return w;
+                }
+            }
+        }
     }
 
     private static async Task<List<StoredChunk>> FullTextAsync(NpgsqlConnection connection, string query, int limit, CancellationToken ct)
