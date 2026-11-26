@@ -83,7 +83,8 @@ public static class YmlFeedReader
     {
         var id = ParseLong(reader.GetAttribute("id")) ?? throw Error(reader, "offer without id");
         var groupId = ParseLong(reader.GetAttribute("group_id"));
-        var available = string.Equals(reader.GetAttribute("available"), "true", StringComparison.OrdinalIgnoreCase);
+        // YML: an offer without the attribute is available; only an explicit "false" takes it off sale.
+        var available = !string.Equals(reader.GetAttribute("available")?.Trim(), "false", StringComparison.OrdinalIgnoreCase);
 
         string? name = null, vendor = null, url = null, picture = null, description = null, salesNotes = null;
         string? price = null, oldPrice = null, categoryId = null, groupIdElement = null;
@@ -161,8 +162,21 @@ public static class YmlFeedReader
     private static long? ParseLong(string? value) =>
         long.TryParse(value?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
 
-    private static decimal? ParseDecimal(string? value) =>
-        decimal.TryParse(value?.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var n) ? n : null;
+    // "690.30", "690,30" (decimal comma), "12 345,67", "1,234.50". A comma is a thousands separator only next to a dot:
+    // parsed as invariant, "690,30" would become 69030.
+    internal static decimal? ParseDecimal(string? value)
+    {
+        var text = value?.Trim().Replace(" ", "").Replace("\u00A0", "").Replace("\u202F", "");
+        if (string.IsNullOrEmpty(text))
+        {
+            return null;
+        }
+
+        text = text.Contains('.') ? text.Replace(",", "") : text.Replace(',', '.');
+        return decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var n)
+            ? n
+            : null;
+    }
 
     private static XmlException Error(XmlReader reader, string message) =>
         reader is IXmlLineInfo info ? new XmlException(message, null, info.LineNumber, info.LinePosition) : new XmlException(message);
