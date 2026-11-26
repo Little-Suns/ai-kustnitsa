@@ -14,12 +14,16 @@ public sealed class RateLimitSettings
     public int ConversationsPerIpPerMinute { get; set; } = 20;
 
     public int MessagesPerConversationPerMinute { get; set; } = 12;
+
+    // Manager login attempts from one IP (password guessing).
+    public int ManagerLoginsPerIpPerMinute { get; set; } = 10;
 }
 
 public static class RateLimitPolicies
 {
     public const string CreateConversation = "create-conversation";
     public const string SendMessage = "send-message";
+    public const string ManagerLogin = "manager-login";
 
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
 
@@ -47,6 +51,9 @@ public static class RateLimitPolicies
 
             options.AddPolicy(CreateConversation, http =>
                 FixedWindow("ip:" + ClientIp(http), settings.ConversationsPerIpPerMinute));
+
+            options.AddPolicy(ManagerLogin, http =>
+                FixedWindow("manager-login:" + ClientIp(http), settings.ManagerLoginsPerIpPerMinute));
 
             options.AddPolicy(SendMessage, http =>
                 FixedWindow("conversation:" + http.Request.RouteValues["id"], settings.MessagesPerConversationPerMinute));

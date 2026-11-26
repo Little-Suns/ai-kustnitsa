@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ChatGateway.Conversations;
 
 namespace ChatGateway.AgentApi;
@@ -19,7 +20,9 @@ public sealed record AgentEvent(
     string? TicketId = null,
     string? Reason = null,
     IReadOnlyList<ChatButton>? Buttons = null,
-    IReadOnlyList<ChatAttachment>? Attachments = null);
+    IReadOnlyList<ChatAttachment>? Attachments = null,
+    string? Summary = null,
+    JsonObject? Slots = null);
 
 public sealed class AgentProtocolException(string message, Exception? inner = null) : Exception(message, inner);
 

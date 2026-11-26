@@ -13,20 +13,39 @@ namespace ChatGateway.Tests.Infrastructure;
 public sealed class GatewayFactory(PostgresFixture postgres, IDictionary<string, string?>? settings = null)
     : WebApplicationFactory<Program>
 {
+    public const string ManagerLogin = "manager";
+    public const string ManagerPassword = "secret-pass";
+
     public FakeAgent Agent { get; } = new();
+
+    // A client with a manager session (bearer token from POST /api/manager/login).
+    public async Task<HttpClient> ManagerClientAsync()
+    {
+        var client = CreateClient();
+        var response = await client.PostAsJsonAsync("/api/manager/login", new { login = ManagerLogin, password = ManagerPassword });
+        response.EnsureSuccessStatusCode();
+        var token = (await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("token").GetString();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:db", postgres.ConnectionString);
         builder.UseSetting("services:agent:http:0", "http://agent.test");
         builder.UseSetting("Sse:HeartbeatSeconds", "1");
+        builder.UseSetting("Manager:Login", ManagerLogin);
+        builder.UseSetting("Manager:Password", ManagerPassword);
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
         {
             builder.UseSetting(key, value);
         }
 
         builder.ConfigureTestServices(services =>
-            services.AddHttpClient<AgentClient>().ConfigurePrimaryHttpMessageHandler(() => Agent));
+        {
+            services.AddHttpClient<AgentClient>().ConfigurePrimaryHttpMessageHandler(() => Agent);
+            services.AddHttpClient<AgentJournalClient>().ConfigurePrimaryHttpMessageHandler(() => Agent);
+        });
     }
 
     public async Task<(HttpClient Client, CreateConversationResponse Conversation)> StartConversationAsync()

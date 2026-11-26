@@ -91,11 +91,12 @@ public sealed class ChatApiTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task Handoff_and_agent_error_are_forwarded()
     {
+        var ticketId = "H-" + Guid.NewGuid().ToString("N")[..8];
         _factory.Agent.Script = async (request, send, _) =>
         {
             if (request.Text == "/handoff")
             {
-                await send(new AgentEvent("handoff", TicketId: "H-1", Reason: "no_price", Text: "Передано менеджеру"));
+                await send(new AgentEvent("handoff", TicketId: ticketId, Reason: "no_price", Text: "Передано менеджеру"));
                 await send(new AgentEvent("message", Text: "Менеджер свяжется с вами"));
             }
             else
@@ -103,16 +104,20 @@ public sealed class ChatApiTests(PostgresFixture postgres) : IAsyncLifetime
                 await send(new AgentEvent("error", Code: "llm_unavailable", Message: "Сервис временно недоступен"));
             }
         };
-        var (client, conversation) = await _factory.StartConversationAsync();
-        var url = $"/api/conversations/{conversation.Id}";
-        await using var sse = await SseStream.OpenAsync(client, $"{url}/events");
 
-        await client.PostAsJsonAsync($"{url}/messages", new { text = "/handoff" });
-        await client.PostAsJsonAsync($"{url}/messages", new { text = "/error" });
-        var events = await sse.ReadTurnsAsync(2);
+        // Separate conversations: after a handoff the conversation belongs to the manager (ManagerApiTests).
+        var events = new List<SseEvent>();
+        foreach (var text in new[] { "/handoff", "/error" })
+        {
+            var (client, conversation) = await _factory.StartConversationAsync();
+            var url = $"/api/conversations/{conversation.Id}";
+            await using var sse = await SseStream.OpenAsync(client, $"{url}/events");
+            await client.PostAsJsonAsync($"{url}/messages", new { text });
+            events.AddRange(await sse.ReadTurnsAsync(1));
+        }
 
         var handoff = Assert.Single(events, e => e.Type == "handoff");
-        Assert.Equal("H-1", handoff.Data.GetProperty("ticketId").GetString());
+        Assert.Equal(ticketId, handoff.Data.GetProperty("ticketId").GetString());
         Assert.Equal("no_price", handoff.Data.GetProperty("reason").GetString());
         var error = Assert.Single(events, e => e.Type == "error");
         Assert.Equal("llm_unavailable", error.Data.GetProperty("code").GetString());

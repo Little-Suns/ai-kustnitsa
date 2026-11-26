@@ -9,6 +9,7 @@ public sealed class GatewayDbContext(DbContextOptions<GatewayDbContext> options)
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<ConversationEvent> Events => Set<ConversationEvent>();
     public DbSet<ChatMessage> Messages => Set<ChatMessage>();
+    public DbSet<Ticket> Tickets => Set<Ticket>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -49,8 +50,35 @@ public sealed class GatewayDbContext(DbContextOptions<GatewayDbContext> options)
             e.Property(x => x.Text).HasColumnName("text").IsRequired();
             e.Property(x => x.Buttons).HasColumnName("buttons").HasColumnType("jsonb");
             e.Property(x => x.Attachments).HasColumnName("attachments").HasColumnType("jsonb");
+            e.Property(x => x.AuthorName).HasColumnName("author_name").HasMaxLength(128);
             e.Property(x => x.CreatedAt).HasColumnName("created_at");
             e.HasIndex(x => new { x.ConversationId, x.EventId }).IsUnique();
+            e.HasIndex(x => x.CreatedAt);
+            e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Ticket>(e =>
+        {
+            e.ToTable("tickets");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").HasMaxLength(32);
+            e.Property(x => x.ConversationId).HasColumnName("conversation_id");
+            e.Property(x => x.TurnId).HasColumnName("turn_id");
+            e.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(64).IsRequired();
+            e.Property(x => x.Summary).HasColumnName("summary").IsRequired();
+            e.Property(x => x.Slots).HasColumnName("slots").HasColumnType("jsonb");
+            e.Property(x => x.Status).HasColumnName("status").HasMaxLength(32).IsRequired();
+            e.Property(x => x.ManagerName).HasColumnName("manager_name").HasMaxLength(128);
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            e.Property(x => x.TakenAt).HasColumnName("taken_at");
+            e.Property(x => x.AnsweredAt).HasColumnName("answered_at");
+            e.Property(x => x.ClosedAt).HasColumnName("closed_at");
+            e.Property(x => x.LastClientMessageAt).HasColumnName("last_client_message_at");
+            e.Property(x => x.LastManagerMessageAt).HasColumnName("last_manager_message_at");
+            e.HasIndex(x => new { x.Status, x.CreatedAt });
+            e.HasIndex(x => x.ConversationId);
+            e.HasIndex(x => x.CreatedAt);
             e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
         });
     }
@@ -104,5 +132,45 @@ public sealed class ChatMessage
 
     public string? Attachments { get; set; }
 
+    // Manager messages: who answered (shown to the client as the signature).
+    public string? AuthorName { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+// Manager queue: a dialog handed off by the agent (docs/manager-api.md). Id is the agent's number, H-0001.
+// While the ticket is active (open / in_progress / answered) the agent does not answer in the conversation.
+public sealed class Ticket
+{
+    public required string Id { get; set; }
+
+    public Guid ConversationId { get; set; }
+
+    // The turn in which the agent handed the dialog off.
+    public Guid TurnId { get; set; }
+
+    public required string Reason { get; set; }
+
+    public required string Summary { get; set; }
+
+    // Slots of the dialog at the moment of the handoff (JSON object).
+    public string? Slots { get; set; }
+
+    public required string Status { get; set; }
+
+    public string? ManagerName { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    public DateTimeOffset? TakenAt { get; set; }
+
+    public DateTimeOffset? AnsweredAt { get; set; }
+
+    public DateTimeOffset? ClosedAt { get; set; }
+
+    public DateTimeOffset? LastClientMessageAt { get; set; }
+
+    public DateTimeOffset? LastManagerMessageAt { get; set; }
 }

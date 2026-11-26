@@ -20,6 +20,11 @@ public sealed class FakeAgent : HttpMessageHandler
 
     public AgentScript Script { get; set; } = Echo;
 
+    // GET /api/dialogs/{id}/journal and GET /api/stats answers (JSON); null — 404.
+    public string? Journal { get; set; }
+
+    public string? Stats { get; set; }
+
     // Same shape as the echo stub in src/Agent: status, word-by-word deltas, final message with buttons.
     public static async Task Echo(AgentTurnRequest request, Func<AgentEvent, Task> send, CancellationToken ct)
     {
@@ -37,7 +42,18 @@ public sealed class FakeAgent : HttpMessageHandler
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
-        if (request.RequestUri?.AbsolutePath != AgentClient.TurnsPath)
+        var path = request.RequestUri?.AbsolutePath ?? "";
+        if (request.Method == HttpMethod.Get)
+        {
+            var json = path.StartsWith("/api/dialogs/", StringComparison.Ordinal) ? Journal
+                : path == "/api/stats" ? Stats
+                : null;
+            return json is null
+                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+        }
+
+        if (path != AgentClient.TurnsPath)
         {
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         }
