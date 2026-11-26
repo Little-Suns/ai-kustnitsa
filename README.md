@@ -93,6 +93,8 @@ docker compose ps                        # все сервисы (healthy)
   `mcr.microsoft.com/dotnet/sdk:10.0.404` / `aspnet:10.0.15`.
 
 Один `Dockerfile` на все сервисы, сервис выбирается `--build-arg SERVICE=<Project>`.
+Служебные эндпоинты `/admin/*` Catalog и Knowledge требуют заголовок `X-Admin-Token` = `Admin:Token`
+(в compose — `ADMIN_TOKEN`, по умолчанию `demo-admin-token`; без настроенного токена — открыты, как в Aspire и тестах).
 
 ## Тесты
 
@@ -142,7 +144,7 @@ Catalog грузит YML-фид (`materials/feed/store-softline-feed.xml.gz`) в
 
 - Путь — конфиг `Feed:Path`. AppHost передаёт путь из корня репо, compose монтирует `./materials/feed` в `/feed` (read-only).
 - При старте импорт запускается в фоне, если `catalog.offers` пуста (`Feed:ImportOnStartup=false` — отключить).
-- Вручную: `curl -XPOST localhost:5101/admin/import-feed` (возвращает счётчики) или
+- Вручную: `curl -XPOST -H "X-Admin-Token: ${ADMIN_TOKEN:-demo-admin-token}" localhost:5101/admin/import-feed` (возвращает счётчики) или
   `dotnet run --project src/Catalog -- import-feed` (миграции + импорт + выход; нужны `ConnectionStrings__db` и `Feed__Path`).
 - `offers.params` — все `<param>` как есть: `{"имя": ["значение", ...]}`. Нормализованные колонки
   (`Feed/OfferNormalizer.cs`, «другое или отсутствует» → NULL): `users_max` (параметр «К-во пользователей до» или
@@ -156,7 +158,7 @@ Catalog грузит YML-фид (`materials/feed/store-softline-feed.xml.gz`) в
 Карточка = семейство вариантов одного продукта; по карточкам идёт поиск, `pick_offer` выбирает вариант внутри.
 Пересобираются в той же транзакции, что и импорт фида (~5 с из ~11 с импорта): `Feed/ProductGroupsRebuilder.cs` →
 чистые `Feed/ProductGroupBuilder.cs`, `Feed/GroupNamer.cs`. Только карточки: `dotnet run --project src/Catalog -- rebuild-groups`
-или `curl -XPOST localhost:5101/admin/rebuild-groups`.
+или `curl -XPOST -H "X-Admin-Token: ${ADMIN_TOKEN:-demo-admin-token}" localhost:5101/admin/rebuild-groups`.
 
 - `key` — `group_id` текстом; позиция без `group_id` — отдельная карточка с ключом `o:<offerId>`.
   Итого 12 538 = 4 413 групп + 8 125 одиночных позиций. `offer_ids[]` — варианты.
@@ -200,7 +202,9 @@ curl -s -XPOST localhost:5101/tools/search_products -H 'content-type: applicatio
   "license_type": "Полная версия, Продление"}, "url": "https://store.softline.ru/alt-n-technologies-ltd/-477682/"}]}
 ```
 
-- `group_id` — ключ карточки (`group_id` текстом или `o:<offerId>`), вход `get_product` / `pick_offer`.
+- `group_id` — ключ карточки (`group_id` текстом или `o:<offerId>`), вход `get_product` / `pick_offer`. Голое число в
+  `key` — только `group_id` (1 245 из 4 413 group_id совпадают с id позиций других групп); позиция — `o:<offerId>`
+  (карточка этой позиции, сама позиция выбрана); id позиции вместо ключа → `not_found` с подсказкой правильного ключа.
 - `price_min`/`price_max` = `null`, если у карточки нет доступного варианта с ценой > 0: цену агент не называет.
 - `varying_params` — сжато (числа диапазоном, строки — первые 4 и «+N»), не больше 5 параметров; нет — поле опущено.
 - `mode`: `hybrid` (полнотекст + векторы) или `fulltext` (модель эмбеддингов не настроена, индекс пуст или запрос
@@ -234,7 +238,7 @@ curl -s -XPOST localhost:5101/tools/search_products -H 'content-type: applicatio
 при `N ≤ 2000` (ограничение pgvector), иначе точный перебор (12,5 тыс. строк).
 
 Фоновая индексация (`GroupEmbeddingIndexer`) — при старте и раз в `Search:IndexIntervalSeconds` (60 с; поиск
-изменившихся карточек — один дешёвый запрос), пропускает время импорта. Вручную: `curl -XPOST localhost:5101/admin/index-embeddings`.
+изменившихся карточек — один дешёвый запрос), пропускает время импорта. Вручную: `curl -XPOST -H "X-Admin-Token: ${ADMIN_TOKEN:-demo-admin-token}" localhost:5101/admin/index-embeddings`.
 Без `Llm:BaseUrl` / `Llm:EmbeddingModel` индексация выключена с предупреждением в логе, поиск работает по полнотексту.
 После обновления схемы на существующей базе нужен `rebuild-groups` (заполнит `name_terms`, `is_russian`).
 
@@ -252,14 +256,19 @@ curl -s -XPOST localhost:5101/tools/search_products -H 'content-type: applicatio
 
 ### КП (`create_quote`)
 
-`POST /tools/create_quote {items: [{offer_id, qty}], customer_name, payment: prepay|postpay}` →
+`POST /tools/create_quote {items: [{offer_id, qty}], customer_name, payment: prepay|postpay, idempotency_key?}` →
 `{quote_id, number, url, total, vat, vat_note?, valid_until, items[]}`; PDF — `GET /quotes/{id}.pdf` в catalog,
 снаружи — через gateway `GET /api/quotes/{id}.pdf` (`url` в ответе относительный, базу подставляет агент/виджет).
 
 - Позиции только из `catalog.offers` с `available && price > 0`, иначе 400 `{status: "invalid", error, items: [{index, offer_id, reason}]}`
-  с причиной по каждой позиции. Одна позиция дважды — одна строка с суммой количеств.
+  с причиной по каждой позиции. Одна позиция дважды — одна строка с суммой количеств. Позиция-полоса узлов
+  («К-во узлов» 10…14, цена за узел) — `qty` = число узлов и должно лежать в полосе, иначе 400 с подсказкой.
+- `idempotency_key` (≤ 200 символов, передаёт агент): повтор с тем же ключом — то же КП (уникальный индекс
+  `catalog.quotes.idempotency_key`, гонка параллельных повторов тоже отдаёт одно КП).
 - Цена из фида итоговая и не пересчитывается: сумма строки = `price × qty`, «в т.ч. НДС» = сумма × 22/122 с округлением
-  до копеек по строке, итог = сумма строк. ПО из реестра (`in_ru_registry`) — «без НДС» (подп. 26 п. 2 ст. 149 НК РФ).
+  до копеек по строке, итог = сумма строк. ПО из реестра (`in_ru_registry`) — «без НДС» (подп. 26 п. 2 ст. 149 НК РФ),
+  кроме позиций, в названии которых «с НДС», «техподдерж», «поддержк», «услуг» (техподдержка и услуги не освобождены;
+  например offer 503172) — список `Quote:VatNotExemptMarkers` через `;`.
 - Номер `КП-ГГГГММДД-NNNN` (сквозная последовательность `catalog.quote_numbers`), дата по Москве.
 - PDF на QuestPDF (Community license) по структуре `materials/kp-template.pdf`, шрифт PT Sans (OFL) встроен в сборку.
   Без логотипа-картинки, печати и подписи; плашка и водяной знак «Черновик — проверяется менеджером».
@@ -270,6 +279,7 @@ curl -s -XPOST localhost:5101/tools/search_products -H 'content-type: applicatio
 | --- | --- |
 | `VatRate` | 22 |
 | `RuRegistryVatExempt` | true |
+| `VatNotExemptMarkers` | `с ндс;техподдерж;поддержк;услуг` |
 | `ValidDays` | 10 |
 | `DeliveryTerm` | «1–3 рабочих дня, электронная поставка» |
 | `NumberPrefix`, `TimeZone` | `КП`, `Europe/Moscow` |
@@ -288,10 +298,12 @@ curl -s -XPOST localhost:5101/tools/search_products -H 'content-type: applicatio
   (`Url`, `Scope`, `MaxDepth`). HTML → markdown: берётся `<article>`/`<main>`, навигация, шапка, подвал, хлебные
   крошки, картинки и оглавления из якорных ссылок вырезаются.
 - Индексация: при старте в фоне, если `knowledge.chunks` пуста (или модель настроена, а у части фрагментов нет
-  эмбеддингов); вручную — `curl -XPOST localhost:5102/admin/reindex` или `dotnet run --project src/Knowledge -- index`
+  эмбеддингов); вручную — `curl -XPOST -H "X-Admin-Token: ${ADMIN_TOKEN:-demo-admin-token}" localhost:5102/admin/reindex` или `dotnet run --project src/Knowledge -- index`
   (миграции + индексация + выход; нужен `ConnectionStrings__db`). Путь к снимку — `Knowledge:SnapshotPath`
   (AppHost передаёт путь из репо, compose монтирует `./materials/kb-snapshot` в `/kb-snapshot`), без него ищется
-  `materials/kb-snapshot` вверх от текущего каталога.
+  `materials/kb-snapshot` вверх от текущего каталога. Если у больше 10 % страниц из `index.json` нет файла в `pages/`
+  (недомонтированный том), индексация отказывается (409 / ошибка в логе) и фрагменты не трогает
+  (`Knowledge:MaxMissingPageShare`).
 - Нарезка по заголовкам, 500–800 токенов (оценка ~3 символа на токен), длинные разделы режутся по абзацам с
   перекрытием ~100 токенов, короткие соседние разделы склеиваются. Каждый фрагмент хранит url, заголовок страницы и
   путь заголовков («Раздел > Подраздел»). Страницы короче 200 символов (хабы из ссылок) не индексируются.
@@ -311,6 +323,8 @@ curl -s localhost:5102/tools/search_kb -H 'Content-Type: application/json' -d '{
 
 Гибрид: полнотекст и косинусная близость pgvector, по 20 кандидатов, слияние Reciprocal Rank Fusion (k = 60).
 `limit` по умолчанию 3, максимум 5 (5 фрагментов ≈ 11 000 символов — чуть меньше `Agent:MaxToolOutputChars`). Без эмбеддингов (`mode: fulltext`) — только полнотекст.
+Запрос длиннее 1000 символов — 400 (`Knowledge:SearchMaxQueryChars`). На эмбеддинг запроса — свой бюджет 5 с
+(`Knowledge:SearchEmbeddingTimeoutMs`), дальше ответ из полнотекста (`mode: fulltext`), а не ожидание ретраев модели.
 
 Полнотекст: слова запроса через OR (`ts_rank`; если в запросе только стоп-слова — конфигурация simple), разговорные
 формы раскрываются («физлицо» → фраза «физическое лицо», «купить» → «приобретать», ИП, юрлицо), ранг умножается на
@@ -323,7 +337,7 @@ docs.softline.com — документация для вендоров и мер
 статьи «вопрос — ответ» без персональных данных, цен и номеров (проверка регэкспами), сливает дубли, противоречия
 отправляет в кабинет «на проверку». Статьи (`knowledge.chunks.source = auto`, url `kb://auto/{id}`) сразу находит
 `search_kb`, откат — «Скрыть» в разделе «База знаний» кабинета. Без `Llm:ChatModel` выключено (предупреждение в логе);
-прогнать вручную — `curl -XPOST localhost:5102/admin/learn`.
+прогнать вручную — `curl -XPOST -H "X-Admin-Token: ${ADMIN_TOKEN:-demo-admin-token}" localhost:5102/admin/learn`.
 
 Снимок от 26.11.2026: 433 страницы (432 из docs.softline.com/ru-ru + delivery_info), 3,6 МБ; 425 страниц
 индексируются (короче 200 символов — хабы), 1 115 фрагментов. 11 страниц docs отдают пустой `<article>` без JS
