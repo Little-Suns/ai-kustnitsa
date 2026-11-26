@@ -2,7 +2,7 @@
 
 Очередь диалогов, которые агент передал человеку, ответы клиенту в тот же чат и метрики для дашборда.
 Живёт в chat-gateway рядом с [API чата](chat-api.md): `http://localhost:5100/api/manager/...`,
-спецификация — в общем `GET /openapi/v1.json` (тег `Manager`). Кабинет (UI) — T-504.
+спецификация — в общем `GET /openapi/v1.json` (тег `Manager`, только в `Development`). Кабинет (UI) — T-504.
 
 ## Как устроено
 
@@ -50,11 +50,11 @@
 ## Авторизация
 
 Одна учётная запись из конфигурации: `Manager:Login` (по умолчанию `manager`), `Manager:Password`
-(пусто — вход выключен, `POST /login` отвечает 503). На стенде compose — `manager` / `manager`
-(`MANAGER_LOGIN`, `MANAGER_PASSWORD`), в `Development` — пароль `manager`.
+(пусто — вход выключен, `POST /login` отвечает 503). В compose пароль обязателен и задаётся в `.env`
+(`MANAGER_LOGIN`, `MANAGER_PASSWORD`, `MANAGER_SECRET`, см. README); в `Development` и в `.env.dev` — `manager` / `manager`.
 
 `POST /api/manager/login` возвращает токен и ставит его же в cookie `manager_session` (HttpOnly, SameSite=Strict,
-Path=/api/manager). Остальные запросы — с заголовком `Authorization: Bearer <token>` или с этой cookie.
+Path=/api/manager, `Secure` вне `Development` или по https; `Manager:SecureCookie=false` — снять для стенда по http). Остальные запросы — с заголовком `Authorization: Bearer <token>` или с этой cookie.
 Токен подписан HMAC ключом из логина, пароля и `Manager:Secret`, живёт `Manager:SessionHours` (12 ч);
 смена пароля завершает все сессии. Попыток входа с одного IP — не больше `RateLimits:ManagerLoginsPerIpPerMinute` (10).
 

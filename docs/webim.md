@@ -79,13 +79,16 @@
 | `Webim:RedirectOnHandoff` | — | `true` (по умолчанию) — передавать чат операторам Webim; `false` — вести из нашего кабинета |
 | `Webim:Greeting` | — | первое сообщение бота, пустое — без приветствия |
 
-В compose значения по умолчанию указывают на мок (`demo-token`, `demo-secret`). Для боевого аккаунта задайте свои
-`WEBIM_*`. Без профиля `webim` вебхук никто не вызывает, и адаптер не работает.
+В `docker-compose.yml` адаптер выключен (`WEBIM_BASE_URL`, `WEBIM_TOKEN` пустые), а `WEBIM_WEBHOOK_SECRET` обязателен —
+без него compose не стартует, и угадываемого вебхука не бывает. Для боевого аккаунта задайте `WEBIM_*` в `.env`
+(секрет — `openssl rand -hex 16`). Локальный `.env.dev` указывает на мок (`http://webim-mock:8080`, `demo-token`,
+`demo-secret`). Мок наружу не публикуется: только `docker-compose.dev.yml` открывает его на `127.0.0.1:5106`.
 
 ## Демо через мок
 
 ```bash
 # модель: LLM_* в .env (см. README) или локальный OpenAI-совместимый фейк
+cp .env.dev .env   # мок + тестовые секреты, порты на 127.0.0.1
 docker compose --profile webim up -d --build
 open http://localhost:5106
 ```

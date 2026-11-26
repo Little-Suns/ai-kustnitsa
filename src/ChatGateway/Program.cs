@@ -4,10 +4,31 @@ using ChatGateway.Conversations;
 using ChatGateway.Data;
 using ChatGateway.Manager;
 using ChatGateway.Webim;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+
+// Behind a reverse proxy (manager-ui nginx, the stand's TLS proxy) the client IP and scheme come in X-Forwarded-*.
+// They are trusted only from ForwardedHeaders:KnownNetworks / KnownProxies (plus loopback), otherwise any client could
+// spoof its IP for the rate limiter. Do not set ASPNETCORE_FORWARDEDHEADERS_ENABLED: it trusts every sender.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // Walks X-Forwarded-For from the right and stops at the first untrusted hop, so a chain of trusted proxies works.
+    options.ForwardLimit = null;
+    var section = builder.Configuration.GetSection("ForwardedHeaders");
+    foreach (var network in section.GetSection("KnownNetworks").Get<string[]>() ?? [])
+    {
+        options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+    }
+
+    foreach (var proxy in section.GetSection("KnownProxies").Get<string[]>() ?? [])
+    {
+        options.KnownProxies.Add(System.Net.IPAddress.Parse(proxy));
+    }
+});
 builder.AddServiceDb<GatewayDbContext>(GatewayDbContext.Schema);
 
 builder.Services.AddProblemDetails();
@@ -71,32 +92,38 @@ builder.Services.AddGatewayRateLimiting(
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseCors();
 app.UseRateLimiter();
 
 app.MapDefaultEndpoints();
-app.MapOpenApi();
 app.MapGet("/", () => new { service = "chat-gateway" }).ExcludeFromDescription();
 
-// Smoke check of service discovery: calls /health of downstream services.
-app.MapGet("/api/deps", async (IHttpClientFactory httpClientFactory, CancellationToken ct) =>
+// The API description and the service discovery check are for developers: not exposed on the public stand.
+if (app.Environment.IsDevelopment())
 {
-    var result = new Dictionary<string, string>();
-    foreach (var dep in new[] { "agent" })
+    app.MapOpenApi();
+
+    // Smoke check of service discovery: calls /health of downstream services.
+    app.MapGet("/api/deps", async (IHttpClientFactory httpClientFactory, CancellationToken ct) =>
     {
-        try
+        var result = new Dictionary<string, string>();
+        foreach (var dep in new[] { "agent" })
         {
-            using var response = await httpClientFactory.CreateClient(dep).GetAsync("/health", ct);
-            result[dep] = ((int)response.StatusCode).ToString();
+            try
+            {
+                using var response = await httpClientFactory.CreateClient(dep).GetAsync("/health", ct);
+                result[dep] = ((int)response.StatusCode).ToString();
+            }
+            catch (Exception ex)
+            {
+                result[dep] = ex.GetType().Name;
+            }
         }
-        catch (Exception ex)
-        {
-            result[dep] = ex.GetType().Name;
-        }
-    }
-    return result;
-}).ExcludeFromDescription();
+        return result;
+    }).ExcludeFromDescription();
+}
 
 app.MapConversationApi();
 app.MapQuoteProxy();

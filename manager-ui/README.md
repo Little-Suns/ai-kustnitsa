@@ -38,11 +38,12 @@ npm run build       # tsc + vite build → dist/
 
 ## Docker
 
-`Dockerfile` — multi-stage: `node:22-alpine` собирает `dist/`, `nginx:1.27-alpine` раздаёт статику и проксирует `/api/`
+`Dockerfile` — multi-stage: `node:22.23.5-alpine` собирает `dist/`, `nginx:1.27.5-alpine` раздаёт статику и проксирует `/api/`
 на chat-gateway (`GATEWAY_UPSTREAM`, по умолчанию `http://chat-gateway:8080`; конфиг — `nginx.conf.template`).
 В `docker-compose.yml` это сервис `manager-ui` на порту **5105**: http://localhost:5105.
 
 ```bash
+cp .env.dev .env   # один раз: тестовые секреты для локального compose (см. корневой README)
 docker compose up -d --build manager-ui
 ```
 

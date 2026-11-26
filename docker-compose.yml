@@ -1,17 +1,22 @@
-# Stand without Aspire: 4 services + PostgreSQL with pgvector.
-# Ports on the host: chat-gateway 5100, catalog 5101, knowledge 5102, agent 5103, widget 5104, manager-ui 5105, postgres 5432,
-# webim-mock 5106 (profile webim).
+# Stand without Aspire: 4 services + PostgreSQL with pgvector. This file is the PUBLIC stand: safe by default.
+#   - Outside the compose network only chat-gateway 5100, widget 5104 and manager-ui 5105 are published
+#     (on ${PUBLISH_HOST}, 0.0.0.0 by default; 127.0.0.1 when a TLS proxy on the same host fronts them).
+#     postgres, catalog, knowledge, agent and webim-mock are reachable only from inside the network.
+#   - Secrets have no defaults: without .env `docker compose config` fails and names the missing variable
+#     (.env.example lists them).
+# Local development with ports of every service on 127.0.0.1 and test secrets: docker-compose.dev.yml + .env.dev
+# (cp .env.dev .env), see README «Запуск через docker compose».
 name: ai-kustnitsa
 
-x-service: &service
-  restart: unless-stopped
-  depends_on:
-    postgres:
-      condition: service_healthy
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
 
 x-env: &env
   ASPNETCORE_ENVIRONMENT: Production
-  ConnectionStrings__db: Host=postgres;Port=5432;Database=softline;Username=postgres;Password=${POSTGRES_PASSWORD:-postgres}
+  ConnectionStrings__db: Host=postgres;Port=5432;Database=softline;Username=postgres;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (see .env.example)}
   # Model provider: set LLM_* in the shell or in .env (git-ignored), see README «Настройка модели».
   Llm__BaseUrl: ${LLM_BASE_URL:-}
   Llm__ApiKey: ${LLM_API_KEY:-}
@@ -19,16 +24,25 @@ x-env: &env
   Llm__EmbeddingModel: ${LLM_EMBEDDING_MODEL:-}
   Llm__EmbeddingDimensions: ${LLM_EMBEDDING_DIMENSIONS:-1536}
 
+# Internal services: only the compose network calls them; the request body limit is generous but not Kestrel's 30 MB.
+x-internal-env: &internal-env
+  <<: *env
+  Kestrel__Limits__MaxRequestBodySize: "4194304"
+
+x-service: &service
+  restart: unless-stopped
+  logging: *logging
+  # healthcheck: HEALTHCHECK of the Dockerfile (GET /alive)
+
 services:
   postgres:
-    image: pgvector/pgvector:pg17
+    image: pgvector/pgvector:0.8.7-pg17
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (see .env.example)}
       POSTGRES_DB: softline
-    ports:
-      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -40,101 +54,122 @@ services:
   catalog:
     <<: *service
     build: { context: ., args: { SERVICE: Catalog } }
+    depends_on:
+      postgres: { condition: service_healthy }
     environment:
-      <<: *env
+      <<: *internal-env
       Feed__Path: /feed/store-softline-feed.xml.gz
     volumes:
       - ./materials/feed:/feed:ro   # materials/ is in .dockerignore, the feed is mounted, not baked in
-    ports:
-      - "5101:8080"
 
   knowledge:
     <<: *service
     build: { context: ., args: { SERVICE: Knowledge } }
+    depends_on:
+      postgres: { condition: service_healthy }
     environment:
-      <<: *env
+      <<: *internal-env
       Knowledge__SnapshotPath: /kb-snapshot
     volumes:
       - ./materials/kb-snapshot:/kb-snapshot:ro   # crawl snapshot, indexed at startup when knowledge.chunks is empty
-    ports:
-      - "5102:8080"
 
   agent:
     <<: *service
     build: { context: ., args: { SERVICE: Agent } }
+    depends_on:
+      postgres: { condition: service_healthy }
+      catalog: { condition: service_healthy }
+      knowledge: { condition: service_healthy }
     environment:
-      <<: *env
+      <<: *internal-env
       services__catalog__http__0: http://catalog:8080
       services__knowledge__http__0: http://knowledge:8080
-    ports:
-      - "5103:8080"
 
   chat-gateway:
-    restart: unless-stopped
+    <<: *service
     build: { context: ., args: { SERVICE: ChatGateway } }
     depends_on:
-      postgres:
-        condition: service_healthy
-      agent:
-        condition: service_started
-      catalog:
-        condition: service_started
-      knowledge:
-        condition: service_started
+      postgres: { condition: service_healthy }
+      agent: { condition: service_healthy }
+      catalog: { condition: service_healthy }
+      knowledge: { condition: service_healthy }
     environment:
       <<: *env
       services__agent__http__0: http://agent:8080
       services__catalog__http__0: http://catalog:8080   # quote PDFs: /api/quotes/{id}.pdf
       services__knowledge__http__0: http://knowledge:8080   # cabinet «База знаний»: /api/manager/kb → /api/kb
+      # X-Forwarded-For/Proto are trusted only from the compose network (manager-ui nginx, a TLS proxy container or the
+      # host via the bridge gateway), so the rate limiter sees the real client IP and clients cannot spoof it.
+      ForwardedHeaders__KnownNetworks__0: ${COMPOSE_SUBNET:-172.29.53.0/24}
       # Site allowed to embed the widget (CORS); more sites: Cors__AllowedOrigins__1, __2, ...
       Cors__AllowedOrigins__0: ${CHAT_ALLOWED_ORIGIN:-https://store.softline.ru}
       Cors__AllowedOrigins__1: ${CHAT_WIDGET_ORIGIN:-http://localhost:5104}   # demo page of the widget
       Cors__AllowedOrigins__2: ${MANAGER_UI_ORIGIN:-http://localhost:5105}    # manager cabinet on another domain (the manager-ui container proxies /api itself, same origin)
-      # Manager cabinet: one account (docs/manager-api.md). Change the password outside the demo stand.
+      # Manager cabinet: one account (docs/manager-api.md). Password and session key are required, no defaults.
       Manager__Login: ${MANAGER_LOGIN:-manager}
-      Manager__Password: ${MANAGER_PASSWORD:-manager}
-      # Webim "Smart bot 2.0" (docs/webim.md). Defaults point at webim-mock (profile webim); without the profile
-      # nobody calls the webhook and the adapter stays idle. Real account: WEBIM_BASE_URL=https://storesoftlineru.webim.ru.
-      Webim__BaseUrl: ${WEBIM_BASE_URL:-http://webim-mock:8080}
-      Webim__Token: ${WEBIM_TOKEN:-demo-token}
-      Webim__WebhookSecret: ${WEBIM_WEBHOOK_SECRET:-demo-secret}
+      Manager__Password: ${MANAGER_PASSWORD:?set MANAGER_PASSWORD in .env (see .env.example)}
+      Manager__Secret: ${MANAGER_SECRET:?set MANAGER_SECRET in .env, e.g. openssl rand -hex 32}
+      # Secure session cookie (default outside Development). false only for a stand on plain http without TLS.
+      Manager__SecureCookie: ${MANAGER_SECURE_COOKIE:-}
+      # Webim "Smart bot 2.0" (docs/webim.md). Off unless WEBIM_BASE_URL and WEBIM_TOKEN are set; the webhook path
+      # secret is required anyway, so the webhook is never guessable. Mock: WEBIM_BASE_URL=http://webim-mock:8080.
+      Webim__BaseUrl: ${WEBIM_BASE_URL:-}
+      Webim__Token: ${WEBIM_TOKEN:-}
+      Webim__WebhookSecret: ${WEBIM_WEBHOOK_SECRET:?set WEBIM_WEBHOOK_SECRET in .env, e.g. openssl rand -hex 16}
       Webim__DepartmentKey: ${WEBIM_DEPARTMENT_KEY:-sales}
       Webim__PublicBaseUrl: ${WEBIM_PUBLIC_BASE_URL:-http://localhost:5100}   # quote PDFs: Webim downloads them by url
     ports:
-      - "5100:8080"
+      - "${PUBLISH_HOST:-0.0.0.0}:5100:8080"
 
   # Static widget/: widget.js, demo.html, empty.html (see widget/README.md).
   widget:
-    image: nginx:1.27-alpine
+    image: nginx:1.27.5-alpine
     restart: unless-stopped
+    logging: *logging
     volumes:
       - ./widget:/usr/share/nginx/html:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/widget.js"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
     ports:
-      - "5104:80"
+      - "${PUBLISH_HOST:-0.0.0.0}:5104:80"
 
   # Manager cabinet (manager-ui/README.md): static build behind nginx, /api proxied to chat-gateway — one origin,
-  # the session cookie works and CORS is not involved.
+  # the session cookie works and CORS is not involved. healthcheck: HEALTHCHECK of manager-ui/Dockerfile.
   manager-ui:
     build: ./manager-ui
     restart: unless-stopped
+    logging: *logging
     depends_on:
-      - chat-gateway
+      chat-gateway: { condition: service_healthy }
     ports:
-      - "5105:80"
+      - "${PUBLISH_HOST:-0.0.0.0}:5105:80"
 
-  # Webim stand-in for the demo (docs/webim.md): docker compose --profile webim up -d → http://localhost:5106
+  # Webim stand-in for the demo (docs/webim.md): docker compose --profile webim up -d. Not published outside:
+  # docker-compose.dev.yml publishes it on 127.0.0.1:5106 for local runs.
   webim-mock:
+    <<: *service
     profiles: [webim]
     build: { context: ., dockerfile: tools/WebimMock/Dockerfile }
-    restart: unless-stopped
     depends_on:
-      - chat-gateway
+      chat-gateway: { condition: service_healthy }
     environment:
-      WebimMock__BotUrl: http://chat-gateway:8080/webim/bot/${WEBIM_WEBHOOK_SECRET:-demo-secret}
-      WebimMock__Token: ${WEBIM_TOKEN:-demo-token}
+      WebimMock__BotUrl: http://chat-gateway:8080/webim/bot/${WEBIM_WEBHOOK_SECRET:?set WEBIM_WEBHOOK_SECRET in .env}
+      WebimMock__Token: ${WEBIM_TOKEN:-}
       WebimMock__Departments: ${WEBIM_DEPARTMENT_KEY:-sales}
-    ports:
-      - "5106:8080"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /mock/config HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${COMPOSE_SUBNET:-172.29.53.0/24}
 
 volumes:
   pgdata:
