@@ -34,8 +34,10 @@ dotnet run --project tools/Eval -- run --api http://localhost:5199 --out /tmp/ev
 ```
 
 Лимиты gateway рассчитаны на людей: 20 новых диалогов в минуту с IP растянут 521 диалог на 26 минут. Для прогона
-поднимите лимит: `RateLimits__ConversationsPerIpPerMinute=1000` в окружении chat-gateway (раннер и так ждёт `Retry-After`
-на 429). С лимитом и `--concurrency 6` полный прогон укладывается в 30 минут при ходе агента до ~15 с.
+поднимите лимиты: `RateLimits__ConversationsPerIpPerMinute=1000` и `RateLimits__MessagesPerIpPerMinute=1000` в окружении
+chat-gateway (раннер и так ждёт `Retry-After` на 429). Одновременных ходов агента по умолчанию 8 (`Turns__MaxConcurrent`),
+открытых потоков с IP — 30 (`Sse__MaxConnectionsPerIp`): `--concurrency` больше 8 поднимайте вместе с ними.
+С лимитами и `--concurrency 6` полный прогон укладывается в 30 минут при ходе агента до ~15 с.
 
 ## Метрики
 

@@ -53,19 +53,22 @@
 (пусто — вход выключен, `POST /login` отвечает 503). В compose пароль обязателен и задаётся в `.env`
 (`MANAGER_LOGIN`, `MANAGER_PASSWORD`, `MANAGER_SECRET`, см. README); в `Development` и в `.env.dev` — `manager` / `manager`.
 
-`POST /api/manager/login` возвращает токен и ставит его же в cookie `manager_session` (HttpOnly, SameSite=Strict,
-Path=/api/manager, `Secure` вне `Development` или по https; `Manager:SecureCookie=false` — снять для стенда по http). Остальные запросы — с заголовком `Authorization: Bearer <token>` или с этой cookie.
-Токен подписан HMAC ключом из логина, пароля и `Manager:Secret`, живёт `Manager:SessionHours` (12 ч);
-смена пароля завершает все сессии. Попыток входа с одного IP — не больше `RateLimits:ManagerLoginsPerIpPerMinute` (10).
+`POST /api/manager/login` ставит cookie `manager_session` (HttpOnly, SameSite=Strict, Path=/api/manager, `Secure` вне
+`Development` или по https; `Manager:SecureCookie=false` — снять для стенда по http) и отвечает `{expiresAt, name}` —
+самого токена в теле нет, скрипты страницы его не видят. Остальные запросы идут с этой cookie (заголовок
+`Authorization` кабинет не принимает). Токен подписан HMAC ключом из логина, пароля и `Manager:Secret`, живёт
+`Manager:SessionHours` (12 ч); смена пароля завершает все сессии. `POST /logout` завершает сессию на сервере: её id
+попадает в `gateway.revoked_manager_sessions` до истечения токена, так что и скопированная cookie перестаёт работать;
+другие сессии живут. Попыток входа с одного IP — не больше `RateLimits:ManagerLoginsPerIpPerMinute` (10).
 
-Кабинет на другом домене: добавьте его в `Cors:AllowedOrigins` (в compose — `MANAGER_UI_ORIGIN`,
-по умолчанию `http://localhost:5105`) и ходите с bearer-токеном (cookie между доменами не отправится).
+Кабинет ходит в gateway с того же адреса (nginx или прокси Vite проксируют `/api`): cookie с SameSite=Strict
+между доменами не отправится.
 
 ## Эндпоинты
 
 ```
-POST /api/manager/login {login, password}        → 200 {token, expiresAt, name}
-POST /api/manager/logout                         → 204 (стирает cookie)
+POST /api/manager/login {login, password}        → 200 {expiresAt, name} + cookie manager_session
+POST /api/manager/logout                         → 204 (отзывает сессию, стирает cookie)
 GET  /api/manager/tickets?status=&reason=&sort=  → 200 {items, total, counts}
 GET  /api/manager/tickets/{ticketId}             → 200 {ticket, messages, quotes, otherTickets, journal}
 POST /api/manager/tickets/{ticketId}/take {name?}         → 200 {ticket, message: null}
@@ -238,36 +241,38 @@ say 'MDaemon Standard на 500 пользователей, сколько сто
 sleep 15; grep -A1 '^event: handoff' events.txt   # data: {"ticketId":"H-0001","reason":"no_price",…}
 # (если модель не передала диалог сама, попросите: say 'Позовите менеджера')
 
-# 2. Менеджер: вход и очередь
-MGR=$(curl -s -X POST $GW/api/manager/login -H 'Content-Type: application/json' \
-  -d '{"login":"manager","password":"manager"}' | jq -r .token)
-curl -s "$GW/api/manager/tickets?status=open" -H "Authorization: Bearer $MGR" \
+# 2. Менеджер: вход (сессия — cookie, curl хранит её в mgr.cookies) и очередь
+curl -s -c mgr.cookies -X POST $GW/api/manager/login -H 'Content-Type: application/json' \
+  -d '{"login":"manager","password":"manager"}' | jq
+curl -s "$GW/api/manager/tickets?status=open" -b mgr.cookies \
   | jq '.counts, (.items[] | {ticketId, reason, summary, slots})'
-TICKET=$(curl -s "$GW/api/manager/tickets?status=open" -H "Authorization: Bearer $MGR" \
+TICKET=$(curl -s "$GW/api/manager/tickets?status=open" -b mgr.cookies \
   | jq -r --arg id "$ID" '.items[] | select(.conversationId == $id) | .ticketId')
 
 # 3. Пока диалог у менеджера, агент молчит: в поток приходит status waiting_manager
 say 'Жду цену'; sleep 1; grep 'waiting_manager' events.txt
 
 # 4. Карточка: история, сводка, слоты, КП, журнал инструментов с источниками
-curl -s "$GW/api/manager/tickets/$TICKET" -H "Authorization: Bearer $MGR" \
+curl -s "$GW/api/manager/tickets/$TICKET" -b mgr.cookies \
   | jq '{ticket: .ticket.status, messages: [.messages[] | {role, text}], quotes,
          tools: [.journal.turns[].toolCalls[] | {tool, status}], sources: [.journal.turns[].sources[]]}'
 
 # 5. Ответ клиенту: приходит в тот же SSE как message с role manager и подписью
-curl -s -X POST "$GW/api/manager/tickets/$TICKET/take" -H "Authorization: Bearer $MGR" \
+curl -s -X POST "$GW/api/manager/tickets/$TICKET/take" -b mgr.cookies \
   -H 'Content-Type: application/json' -d '{"name":"Ольга"}' | jq .ticket.status
-curl -s -X POST "$GW/api/manager/tickets/$TICKET/reply" -H "Authorization: Bearer $MGR" \
+curl -s -X POST "$GW/api/manager/tickets/$TICKET/reply" -b mgr.cookies \
   -H 'Content-Type: application/json' -d '{"text":"Цена на 500 пользователей — по запросу у вендора, пришлю КП сегодня.","name":"Ольга"}' \
   | jq '.ticket.status, .message.author'
 sleep 1; grep '"role":"manager"' events.txt
 
 # 6. Вернуть агенту: следующий вопрос снова обрабатывает агент
-curl -s -X POST "$GW/api/manager/tickets/$TICKET/return" -H "Authorization: Bearer $MGR" | jq .ticket.status
+curl -s -X POST "$GW/api/manager/tickets/$TICKET/return" -b mgr.cookies | jq .ticket.status
 say 'Спасибо! А какие ещё почтовые серверы есть?'; sleep 15; kill $SSE
 grep '^event:' events.txt | sort | uniq -c
 
-# 7. Метрики дня и проверка авторизации (401 без токена)
-curl -s "$GW/api/manager/metrics" -H "Authorization: Bearer $MGR" | jq
+# 7. Метрики дня и проверка авторизации: 401 без cookie и после выхода
+curl -s "$GW/api/manager/metrics" -b mgr.cookies | jq
 curl -s -o /dev/null -w '%{http_code}\n' "$GW/api/manager/tickets"
+curl -s -X POST "$GW/api/manager/logout" -b mgr.cookies
+curl -s -o /dev/null -w '%{http_code}\n' "$GW/api/manager/tickets" -b mgr.cookies
 ```
