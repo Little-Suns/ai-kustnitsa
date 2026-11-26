@@ -33,6 +33,7 @@ public sealed class ProductSearchService(
 
         await using var conn = await db.OpenAsync(ct);
         var fullText = await FullTextAsync(conn, query, o.CandidateLimit, ct);
+        var category = await CategoryAsync(conn, query, o.CandidateLimit, ct);
         List<string> semantic = [];
         if (vector is not null)
         {
@@ -48,7 +49,7 @@ public sealed class ProductSearchService(
         }
 
         var exact = ExactMatch.Rank(query.Text, fullText.Select(c => (c.Key, c.Name, c.Vendor)));
-        var rankings = new List<IReadOnlyList<string>> { fullText.Select(c => c.Key).ToList(), exact };
+        var rankings = new List<IReadOnlyList<string>> { fullText.Select(c => c.Key).ToList(), exact, category };
         if (vector is not null)
         {
             rankings.Add(semantic);
@@ -142,6 +143,53 @@ public sealed class ProductSearchService(
         while (await r.ReadAsync(ct))
         {
             result.Add((r.GetString(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2)));
+        }
+
+        return result;
+    }
+
+    // Cards whose category names the thing asked for ("антивирус" -> "Антивирусы для организаций", "операционная
+    // система" -> "Российские операционные системы"): full-text ranks such cards low when the words are only in the
+    // category (weight C) and other cards have them in the name. Score = query words found in the leaf category (2)
+    // or higher up the path (1); ties go to cards with more variants (flagship products of a vendor have the most).
+    // Only for "российский аналог" (is_russian = true, ~800 software cards): over the whole catalog the variant-count
+    // tie-break lets software outrank hardware ("ноутбук для офиса" -> office suites), see T-510.
+    private static async Task<List<string>> CategoryAsync(NpgsqlConnection conn, SearchQuery query, int limit, CancellationToken ct)
+    {
+        if (query.Words.Count == 0 || query.Filters.IsRussian != true)
+        {
+            return [];
+        }
+
+        var (filter, parameters) = query.Filters.ToSql();
+        await using var cmd = new NpgsqlCommand(
+            $"""
+             WITH terms AS (
+                 SELECT DISTINCT to_tsquery('simple', ru) AS q
+                 FROM (SELECT (SELECT string_agg(quote_literal(l) || CASE WHEN length(l) >= {MinPrefixLength} THEN ':*' ELSE '' END, ' & ')
+                               FROM unnest(tsvector_to_array(to_tsvector('russian', w))) l) AS ru
+                       FROM unnest(@words) AS w
+                       WHERE w !~ '^[0-9]+$') words
+                 WHERE ru IS NOT NULL
+             )
+             SELECT g.key
+             FROM {Groups} g
+             JOIN terms t ON to_tsvector('russian', g.category_path) @@ t.q
+             WHERE g.category_path IS NOT NULL AND {filter}
+             GROUP BY g.key, g.offer_count
+             ORDER BY sum(CASE WHEN to_tsvector('russian', substring(g.category_path FROM '[^/]*$')) @@ t.q THEN 2 ELSE 1 END) DESC,
+                      g.offer_count DESC, g.key
+             LIMIT @limit
+             """, conn);
+        cmd.Parameters.Add(new NpgsqlParameter("words", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = query.Words.ToArray() });
+        cmd.Parameters.Add(new NpgsqlParameter("limit", NpgsqlDbType.Integer) { Value = limit });
+        cmd.Parameters.AddRange(parameters.ToArray());
+
+        var result = new List<string>();
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+        {
+            result.Add(r.GetString(0));
         }
 
         return result;

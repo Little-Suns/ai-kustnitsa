@@ -27,8 +27,26 @@ public sealed partial record SearchQuery(string Text, IReadOnlyList<string> Word
         }
 
         var limit = Math.Clamp(request.Limit ?? MaxLimit, 1, MaxLimit);
-        return new SearchQuery(text, QueryWords(text), NormalizedFilters.From(request.Filters), limit);
+        var filters = NormalizedFilters.From(request.Filters);
+        var words = QueryWords(text);
+        if (filters.IsRussian == true)
+        {
+            words = WithoutOriginWords(words);
+        }
+
+        return new SearchQuery(text, words, filters, limit);
     }
+
+    // With the is_russian filter "российский", "отечественный", "аналог" say nothing more: every candidate is Russian,
+    // while the words would pull up the few cards that have them in the name ("в реестре российских программ").
+    // The embedding still gets the whole query. A query of origin words only keeps them.
+    public static IReadOnlyList<string> WithoutOriginWords(IReadOnlyList<string> words)
+    {
+        var content = words.Where(w => !OriginWordPrefixes.Any(p => w.StartsWith(p, StringComparison.Ordinal)) && w != "рф").ToList();
+        return content.Count == 0 ? words : content;
+    }
+
+    private static readonly string[] OriginWordPrefixes = ["российск", "росси", "отечествен", "импортозамещ", "аналог"];
 
     // Lower-cased distinct words; dots/dashes inside a word are kept (versions "8.3", "1с-битрикс", article numbers).
     public static IReadOnlyList<string> QueryWords(string text) =>
