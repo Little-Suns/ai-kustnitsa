@@ -111,3 +111,52 @@ export interface Metrics {
 }
 
 export interface LoginResult { token: string; expiresAt: string; name: string }
+
+// «База знаний»: articles the knowledge service learned from resolved dialogs (docs/knowledge-learning.md).
+
+export type KbArticleStatus = 'active' | 'hidden'
+export type KbReviewStatus = 'pending' | 'accepted' | 'rejected'
+
+export interface KbArticle {
+  id: number
+  url: string
+  question: string
+  answer: string
+  status: KbArticleStatus
+  /** ticket | dialog */
+  sourceKind: string
+  /** ticket number (H-0001) or conversation id */
+  sourceRef: string
+  conversationId: string | null
+  /** every ticket / dialog merged into the article: ticket:H-0001, dialog:<id> */
+  sources: string[]
+  mergedCount: number
+  createdAt: string
+  updatedAt: string
+  hiddenAt: string | null
+  hiddenBy: string | null
+}
+
+export interface KbReview {
+  id: number
+  question: string
+  answer: string
+  sourceKind: string
+  sourceRef: string
+  conversationId: string | null
+  conflictUrl: string
+  conflictTitle: string
+  conflictText: string
+  reason: string
+  status: KbReviewStatus
+  articleId: number | null
+  createdAt: string
+  resolvedAt: string | null
+  resolvedBy: string | null
+}
+
+export interface KbStatus {
+  enabled: boolean
+  disabledReason: string | null
+  counts: { activeArticles: number; hiddenArticles: number; pendingReviews: number; processed: number; failed: number }
+}

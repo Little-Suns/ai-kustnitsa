@@ -1,24 +1,26 @@
 import { useEffect, type ReactNode } from 'react'
-import { BarChart3, Headset, Inbox, LogOut } from 'lucide-react'
+import { BarChart3, BookOpen, Headset, Inbox, LogOut } from 'lucide-react'
 import { Button, cx } from '../ui'
 import { api } from '../api/client'
 import { useHashRoute, usePolling } from '../lib/hooks'
 import { QueuePage } from '../features/queue/QueuePage'
 import { TicketPage } from '../features/ticket/TicketPage'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
+import { KbPage } from '../features/kb/KbPage'
 import { ThemeSwitch } from './ThemeSwitch'
 import { useSignature } from './signature'
 
-type Section = 'queue' | 'dashboard'
+type Section = 'queue' | 'kb' | 'dashboard'
 const SECTIONS: { id: Section; title: string; icon: ReactNode }[] = [
   { id: 'queue', title: 'Очередь', icon: <Inbox size={18} /> },
+  { id: 'kb', title: 'База знаний', icon: <BookOpen size={18} /> },
   { id: 'dashboard', title: 'Дашборд', icon: <BarChart3 size={18} /> },
 ]
 
 /** Layout after slidzy/app admin (Shell.tsx): islands on the shell surface; a side nav on desktop, tabs at the bottom on phones. */
 export function Shell({ onSignedOut }: { onSignedOut: () => void }) {
   const [page, ...rest] = useHashRoute()
-  const section: Section = page === 'dashboard' ? 'dashboard' : 'queue'
+  const section: Section = page === 'dashboard' ? 'dashboard' : page === 'kb' ? 'kb' : 'queue'
   const ticketId = page === 'ticket' ? rest[0] : undefined
   const [signature] = useSignature()
 
@@ -26,6 +28,9 @@ export function Shell({ onSignedOut }: { onSignedOut: () => void }) {
   const counts = usePolling(() => api.tickets({ status: 'open', limit: 1 }), [], 10_000)
   const open = counts.data?.counts.open ?? 0
   useEffect(() => { document.title = open ? `(${open}) Кабинет менеджера` : 'Кабинет менеджера' }, [open])
+  // Answers that contradict the knowledge base wait for the manager: shown next to «База знаний».
+  const kb = usePolling(() => api.kbStatus(), [], 30_000)
+  const pill = (id: Section) => (id === 'queue' ? open : id === 'kb' ? kb.data?.counts.pendingReviews ?? 0 : 0)
 
   const leave = async () => {
     try { await api.logout() } catch { /* the cookie expires anyway */ }
@@ -33,7 +38,7 @@ export function Shell({ onSignedOut }: { onSignedOut: () => void }) {
   }
 
   const body = ticketId ? <TicketPage key={ticketId} ticketId={ticketId} />
-    : section === 'dashboard' ? <DashboardPage /> : <QueuePage />
+    : section === 'dashboard' ? <DashboardPage /> : section === 'kb' ? <KbPage /> : <QueuePage />
 
   return (
     <div className="h-dvh flex flex-col md:flex-row md:gap-2 md:p-2 bg-shell text-fg font-sans text-ui">
@@ -43,7 +48,7 @@ export function Shell({ onSignedOut }: { onSignedOut: () => void }) {
           <a key={s.id} href={`#/${s.id}`} aria-current={s.id === section ? 'page' : undefined}
             className={cx('h-10 px-3 rounded-ctl flex items-center gap-2.5 transition-colors', s.id === section ? 'bg-selected text-strong' : 'text-fg-2 hover:bg-hover hover:text-fg')}>
             {s.icon}<span className="flex-1">{s.title}</span>
-            {s.id === 'queue' && open > 0 && <CountPill n={open} />}
+            {pill(s.id) > 0 && <CountPill n={pill(s.id)} />}
           </a>
         ))}
         <div className="flex-1" />
@@ -71,7 +76,7 @@ export function Shell({ onSignedOut }: { onSignedOut: () => void }) {
         {SECTIONS.map((s) => (
           <a key={s.id} href={`#/${s.id}`} aria-current={s.id === section ? 'page' : undefined}
             className={cx('flex-1 h-14 flex flex-col items-center justify-center gap-0.5 text-micro', s.id === section ? 'text-accent' : 'text-fg-2')}>
-            <span className="relative">{s.icon}{s.id === 'queue' && open > 0 && <span className="absolute -top-1.5 left-3"><CountPill n={open} /></span>}</span>
+            <span className="relative">{s.icon}{pill(s.id) > 0 && <span className="absolute -top-1.5 left-3"><CountPill n={pill(s.id)} /></span>}</span>
             {s.title}
           </a>
         ))}

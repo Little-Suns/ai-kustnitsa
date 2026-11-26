@@ -1,4 +1,4 @@
-import type { LoginResult, Metrics, TicketActionResult, TicketCard, TicketList } from './types'
+import type { KbArticle, KbReview, KbStatus, LoginResult, Metrics, TicketActionResult, TicketCard, TicketList } from './types'
 
 // The cabinet talks to chat-gateway on the same origin (nginx / the Vite dev server proxy /api), so the session is the
 // HttpOnly cookie `manager_session` set by /login: no token in JS storage.
@@ -60,4 +60,11 @@ export const api = {
   close: (id: string, text?: string, name?: string) =>
     request<TicketActionResult>('POST', `/tickets/${encodeURIComponent(id)}/close`, { text: text || undefined, name }),
   metrics: (q: { date?: string; from?: string; to?: string } = {}) => request<Metrics>('GET', `/metrics${qs(q)}`),
+  kbStatus: () => request<KbStatus>('GET', '/kb/status'),
+  kbArticles: (status?: string) => request<KbArticle[]>('GET', `/kb/articles${qs({ status })}`),
+  kbHide: (id: number, name?: string) => request<KbArticle>('POST', `/kb/articles/${id}/hide`, { name }),
+  kbRestore: (id: number) => request<KbArticle>('POST', `/kb/articles/${id}/restore`),
+  kbReviews: (status?: string) => request<KbReview[]>('GET', `/kb/reviews${qs({ status })}`),
+  kbAccept: (id: number, name?: string) => request<KbReview>('POST', `/kb/reviews/${id}/accept`, { name }),
+  kbReject: (id: number, name?: string) => request<KbReview>('POST', `/kb/reviews/${id}/reject`, { name }),
 }
