@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Защита рабочих станций Business — купить лицензию | Магазин ПО (демо)</title>
+  <style>
+    /* Deliberately aggressive host styles: the widget must not be affected by them (Shadow DOM + all: initial). */
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.5 Georgia, 'Times New Roman', serif; color: #1d2433; background: #f3f5f8; letter-spacing: .01em; }
+    button { font: inherit; border: 2px solid #c0392b; background: #ffe0dc; color: #c0392b; text-transform: uppercase; }
+    a { color: #0a58ca; }
+    textarea, input { font-family: 'Comic Sans MS', cursive; }
+    .bar { background: #1d2433; color: #fff; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+    .bar .wrap { display: flex; align-items: center; gap: 24px; height: 64px; }
+    .logo { font: 700 20px/1 system-ui, sans-serif; letter-spacing: .02em; }
+    .logo span { color: #7fd1a0; }
+    .search { flex: 1; height: 40px; border-radius: 8px; border: 0; padding: 0 14px; font: 15px system-ui, sans-serif; }
+    .nav { display: flex; gap: 18px; font: 14px system-ui, sans-serif; opacity: .85; }
+    .crumbs { font: 13px system-ui, sans-serif; color: #67708a; padding: 18px 0; }
+    .crumbs a { color: inherit; }
+    .product { display: grid; grid-template-columns: 1.1fr 1fr; gap: 32px; background: #fff; border-radius: 16px; padding: 28px; }
+    .gallery { aspect-ratio: 4/3; border-radius: 12px; background: linear-gradient(135deg, #20344f, #3a7a6b); display: grid; place-items: center; color: #fff; font: 600 28px/1.2 system-ui, sans-serif; text-align: center; padding: 20px; }
+    h1 { font: 700 28px/1.25 system-ui, sans-serif; margin: 0 0 8px; }
+    .sku { color: #67708a; font: 13px system-ui, sans-serif; }
+    .price { font: 700 32px/1 system-ui, sans-serif; margin: 20px 0 6px; }
+    .price small { font-size: 15px; font-weight: 400; color: #67708a; }
+    .opts { display: grid; gap: 10px; margin: 18px 0; font-family: system-ui, sans-serif; }
+    .opts label { display: flex; justify-content: space-between; gap: 12px; border: 1px solid #d5dae3; border-radius: 10px; padding: 10px 14px; }
+    .buy { display: flex; gap: 12px; flex-wrap: wrap; }
+    .buy button { height: 48px; padding: 0 24px; border-radius: 10px; }
+    .tabs { margin: 24px 0 60px; background: #fff; border-radius: 16px; padding: 24px 28px; }
+    .tabs h2 { font: 600 20px system-ui, sans-serif; margin: 0 0 12px; }
+    table { border-collapse: collapse; width: 100%; font-family: system-ui, sans-serif; font-size: 14px; }
+    td { border-bottom: 1px solid #e6e9ef; padding: 8px 0; vertical-align: top; }
+    td:first-child { color: #67708a; width: 40%; }
+    .demo-tip { font: 13px system-ui, sans-serif; background: #fff8db; border: 1px solid #f0dc8c; border-radius: 10px; padding: 10px 14px; margin-top: 20px; }
+    @media (max-width: 800px) {
+      .product { grid-template-columns: 1fr; padding: 18px; }
+      .nav, .search { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <div class="wrap">
+      <div class="logo">Магазин<span>ПО</span></div>
+      <input class="search" type="search" placeholder="Поиск по 50 000 программ" aria-label="Поиск">
+      <nav class="nav"><span>Каталог</span><span>Для бизнеса</span><span>Доставка и оплата</span><span>Контакты</span></nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="crumbs"><a href="#">Главная</a> / <a href="#">Безопасность</a> / <a href="#">Антивирусы для бизнеса</a></div>
+
+    <section class="product">
+      <div class="gallery">Защита рабочих станций<br>Business</div>
+      <div>
+        <h1>Защита рабочих станций Business, лицензия на 1 год</h1>
+        <div class="sku">Артикул: DEMO-EPB-1Y · Электронная поставка</div>
+        <div class="price">2 190 ₽ <small>за 1 устройство</small></div>
+        <div class="sku">Цена при покупке от 10 устройств, НДС не облагается</div>
+        <div class="opts" role="radiogroup" aria-label="Количество устройств">
+          <label><span><input type="radio" name="n" checked> 10–14 устройств</span><b>2 190 ₽</b></label>
+          <label><span><input type="radio" name="n"> 15–24 устройства</span><b>2 050 ₽</b></label>
+          <label><span><input type="radio" name="n"> 25–49 устройств</span><b>1 920 ₽</b></label>
+        </div>
+        <div class="buy">
+          <button type="button">В корзину</button>
+          <button type="button" onclick="SoftlineChat.open()">Спросить консультанта</button>
+        </div>
+        <div class="demo-tip">
+          Демо-страница виджета чата. Кнопка справа внизу открывает чат; на заглушке агента работают команды
+          <code>/handoff</code> и <code>/error</code>. Адрес gateway: параметр <code>?api=</code>, по умолчанию
+          <code>http://localhost:5100</code>.
+        </div>
+      </div>
+    </section>
+
+    <section class="tabs">
+      <h2>Описание</h2>
+      <p>Комплексная защита компьютеров и файловых серверов: антивирус, сетевой экран, контроль программ и устройств,
+        централизованное управление из облачной консоли. Подходит для малого и среднего бизнеса.</p>
+      <h2>Характеристики</h2>
+      <table>
+        <tr><td>Срок действия</td><td>1 год</td></tr>
+        <tr><td>Количество устройств</td><td>от 10</td></tr>
+        <tr><td>Платформы</td><td>Windows, macOS, Linux</td></tr>
+        <tr><td>Тип лицензии</td><td>Новая лицензия / продление</td></tr>
+        <tr><td>Способ поставки</td><td>Электронный ключ на e-mail</td></tr>
+      </table>
+    </section>
+  </main>
+
+  <!--
+    Embedding on a real site is one tag:
+    <script src="https://widget-host/widget.js" data-api="https://chat-gateway" data-title="Консультант" async></script>
+    Here the gateway address can be overridden with ?api=… so the same page works on any stand.
+  -->
+  <script>
+    (function () {
+      var api = new URLSearchParams(location.search).get('api') || 'http://localhost:5100';
+      var s = document.createElement('script');
+      s.src = 'widget.js';
+      s.async = true;
+      s.dataset.api = api;
+      s.dataset.title = 'Консультант';
+      document.body.appendChild(s);
+    })();
+  </script>
+</body>
+</html>

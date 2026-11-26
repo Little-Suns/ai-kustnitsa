@@ -36,6 +36,7 @@ curl localhost:5100/health
 docker compose down        # -v — удалить и данные Postgres
 ```
 
+Плюс сервис `widget` (nginx) раздаёт виджет чата и демо-страницу: http://localhost:5104/demo.html, см. [widget/README.md](widget/README.md).
 Те же порты, что и в Aspire, Postgres — на `localhost:5432` (`postgres` / `${POSTGRES_PASSWORD:-postgres}`, база `softline`).
 Один `Dockerfile` на все сервисы, сервис выбирается `--build-arg SERVICE=<Project>`.
 
@@ -61,6 +62,7 @@ src/
   Catalog/          фид, группы, поиск, pick_offer, КП          — схема catalog
   Knowledge/        обход базы знаний, поиск                    — схема knowledge
   Llm/              общий клиент LLM и эмбеддингов (AddLlm)
+widget/             виджет чата на чистом JS (widget.js) и демо-страница
 tests/<Service>.Tests/  xUnit; Llm.Tests — с фейковым OpenAI-совместимым сервером на WireMock
 ```
 

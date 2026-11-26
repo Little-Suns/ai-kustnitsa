@@ -1,0 +1,832 @@
+/*!
+ * Chat widget for the sales support agent (chat-gateway API, see docs/chat-api.md).
+ * Plain ES2020, no dependencies, no build step. Embed:
+ *   <script src="https://host/widget.js" data-api="https://gateway" data-title="Консультант" async></script>
+ * Public API: window.SoftlineChat.open(), window.SoftlineChat.close().
+ *
+ * Safety: server data never goes through innerHTML — only textContent / createElement.
+ * innerHTML is used for static markup and CSS defined in this file only.
+ */
+(() => {
+  'use strict';
+  if (window.SoftlineChat && window.SoftlineChat.__ready) return; // embedded twice
+
+  // ---------- config ----------
+  const script = document.currentScript
+    || document.querySelector('script[data-api][src*="widget"]')
+    || document.createElement('script');
+  const ds = script.dataset;
+  const scriptOrigin = (() => { try { return new URL(script.src, location.href).origin; } catch { return location.origin; } })();
+  const cfg = {
+    api: (ds.api || scriptOrigin).replace(/\/+$/, ''),
+    title: ds.title || 'Консультант',
+    subtitle: ds.subtitle || 'ИИ-помощник по подбору ПО',
+    greeting: ds.greeting || 'Здравствуйте! Помогу подобрать программы и лицензии, отвечу на вопросы и подготовлю коммерческое предложение.',
+    suggestions: (ds.suggestions ?? 'Нужен антивирус на 25 ПК|Подобрать офисный пакет|Позовите менеджера')
+      .split('|').map((s) => s.trim()).filter(Boolean),
+    position: ds.position === 'left' ? 'left' : 'right',
+    theme: ['light', 'dark'].includes(ds.theme) ? ds.theme : 'auto',
+    font: ds.font !== 'none',
+    openOnLoad: ds.open === 'true',
+  };
+  const STORE_KEY = 'slchat:' + cfg.api;
+  const MAX_LEN = 4000;
+
+  // ---------- storage (localStorage may be blocked: private mode, sandboxed iframes) ----------
+  const store = {
+    get() { try { return JSON.parse(localStorage.getItem(STORE_KEY) || 'null') || {}; } catch { return {}; } },
+    set(patch) { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...store.get(), ...patch })); } catch { /* ignore */ } },
+    clear() { try { localStorage.removeItem(STORE_KEY); } catch { /* ignore */ } },
+  };
+
+  // ---------- styles (slidzy packages/ui tokens as CSS variables) ----------
+  const CSS = `
+:host { all: initial; }
+.root {
+  --c-island: 247 244 238; --c-raised: 239 235 227; --c-control: 251 249 245; --c-control-border: 211 204 192;
+  --c-hover: 230 224 213; --c-accent: 42 127 71; --c-on-accent: 255 255 255; --c-accent-hover: 35 109 60;
+  --c-bubble: 220 235 216; --c-fg: 36 34 31; --c-fg-2: 106 101 93; --c-fg-3: 133 127 118;
+  --c-warning: 150 98 15; --c-danger: 194 69 47; --c-ov: 36 30 20; --a-line: .08; --a-line-strong: .12;
+  --c-scrim: 36 30 20;
+  --sh-xl: 0 12px 32px -6px rgb(60 45 20 / .16), 0 4px 10px -4px rgb(60 45 20 / .08);
+  --sh-2xl: 0 24px 64px -12px rgb(60 45 20 / .24), 0 6px 16px -6px rgb(60 45 20 / .08);
+  --r-xs: 4px; --r-ctl: 8px; --r-pop: 10px; --r-island: 14px; --r-group: 24px; --r-pill: 35px;
+  --font: 'Onest', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: light;
+  font: 400 16px/22px var(--font); color: rgb(var(--c-fg));
+  -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
+}
+.root.dark {
+  --c-island: 25 26 28; --c-raised: 43 45 48; --c-control: 30 31 34; --c-control-border: 62 65 72;
+  --c-hover: 53 55 62; --c-accent: 155 222 172; --c-on-accent: 17 18 20; --c-accent-hover: 174 231 188;
+  --c-bubble: 65 93 67; --c-fg: 228 230 235; --c-fg-2: 140 144 156; --c-fg-3: 92 96 107;
+  --c-warning: 229 168 75; --c-danger: 219 92 92; --c-ov: 255 255 255; --a-line: .08; --a-line-strong: .10;
+  --c-scrim: 0 0 0;
+  --sh-xl: 0 20px 25px -5px rgb(0 0 0 / .1), 0 8px 10px -6px rgb(0 0 0 / .1);
+  --sh-2xl: 0 25px 50px -12px rgb(0 0 0 / .45);
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+button, textarea, a { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; margin: 0; }
+:focus-visible { outline: 2px solid rgb(var(--c-accent)); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+svg { display: block; flex: none; }
+
+.launcher {
+  position: fixed; bottom: 20px; z-index: 2147483000; width: 60px; height: 60px; border-radius: 50%;
+  background: rgb(var(--c-accent)); color: rgb(var(--c-on-accent)); box-shadow: var(--sh-2xl);
+  display: grid; place-items: center; transition: transform .15s ease, background .15s ease;
+}
+.launcher:hover { background: rgb(var(--c-accent-hover)); transform: translateY(-1px); }
+.launcher:focus-visible { outline-color: rgb(var(--c-fg)); }
+.left .launcher, .left .panel { left: 20px; } .right .launcher, .right .panel { right: 20px; }
+.badge {
+  position: absolute; top: -2px; right: -2px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+  background: rgb(var(--c-danger)); color: #fff; font-size: 12px; line-height: 20px; font-weight: 600; text-align: center;
+}
+.badge[hidden] { display: none; }
+
+.panel {
+  position: fixed; bottom: 92px; z-index: 2147483001; width: 400px; height: min(640px, calc(100vh - 116px));
+  display: flex; flex-direction: column; overflow: hidden;
+  background: rgb(var(--c-island)); border: 1px solid rgb(var(--c-ov) / var(--a-line-strong));
+  border-radius: var(--r-group); box-shadow: var(--sh-2xl);
+  animation: pop .18s cubic-bezier(.16,.84,.3,1) both;
+}
+.panel[hidden] { display: none; }
+@keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+
+.head {
+  display: flex; align-items: center; gap: 12px; padding: 14px 12px 14px 16px;
+  border-bottom: 1px solid rgb(var(--c-ov) / var(--a-line));
+}
+.avatar {
+  width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: rgb(var(--c-bubble)); color: rgb(var(--c-accent));
+}
+.head-text { flex: 1; min-width: 0; }
+.title { font-size: 17px; line-height: 24px; font-weight: 600; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub { font-size: 14px; line-height: 18px; color: rgb(var(--c-fg-2)); display: flex; align-items: center; gap: 6px; }
+.sub span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--c-accent)); flex: none; }
+.sub.offline .dot { background: rgb(var(--c-warning)); animation: pulse 1.8s ease-in-out infinite; }
+.icon-btn {
+  width: 36px; height: 36px; border-radius: var(--r-ctl); display: grid; place-items: center; color: rgb(var(--c-fg-2));
+}
+.icon-btn:hover { background: rgb(var(--c-hover)); color: rgb(var(--c-fg)); }
+
+.list {
+  flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 16px; display: flex; flex-direction: column; gap: 10px;
+  scrollbar-width: thin; scrollbar-color: rgb(var(--c-control-border)) transparent;
+}
+.msg { display: flex; flex-direction: column; max-width: 88%; align-self: flex-start; gap: 6px; }
+.msg.user { align-self: flex-end; align-items: flex-end; }
+.bubble {
+  padding: 10px 14px; border-radius: 18px; border-bottom-left-radius: var(--r-xs);
+  background: rgb(var(--c-raised)); overflow-wrap: anywhere; font-size: 15px; line-height: 21px;
+}
+.msg.user .bubble {
+  background: rgb(var(--c-accent)); color: rgb(var(--c-on-accent));
+  border-radius: 18px; border-bottom-right-radius: var(--r-xs);
+}
+.msg.user .bubble a { color: inherit; }
+.msg.manager .bubble { background: rgb(var(--c-bubble)); }
+.msg.failed .bubble { opacity: .6; }
+.sign { font-size: 13px; line-height: 16px; color: rgb(var(--c-fg-2)); font-weight: 500; padding: 0 4px; }
+.meta { font-size: 12px; line-height: 16px; color: rgb(var(--c-fg-3)); padding: 0 4px; }
+.bubble p { margin: 0; } .bubble p + p, .bubble p + ul, .bubble p + ol, .bubble ul + p, .bubble ol + p { margin-top: 8px; }
+.bubble ul, .bubble ol { margin: 0; padding-left: 20px; } .bubble li + li { margin-top: 2px; }
+.bubble a { color: rgb(var(--c-accent)); text-decoration: underline; text-underline-offset: 2px; }
+.bubble strong { font-weight: 600; }
+.bubble code { font-family: ui-monospace, monospace; font-size: 13px; background: rgb(var(--c-ov) / var(--a-line)); padding: 1px 4px; border-radius: var(--r-xs); }
+.typing .bubble > :last-child::after { content: '▍'; margin-left: 1px; color: rgb(var(--c-accent)); animation: pulse 1s steps(2) infinite; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: var(--r-pill);
+  background: rgb(var(--c-control)); border: 1px solid rgb(var(--c-control-border));
+  font-size: 14px; line-height: 18px; text-decoration: none; color: rgb(var(--c-fg));
+}
+.chip:hover { background: rgb(var(--c-hover)); }
+.chip.reply { border-color: rgb(var(--c-accent) / .55); color: rgb(var(--c-accent)); }
+.chip.reply:hover { background: rgb(var(--c-accent)); color: rgb(var(--c-on-accent)); }
+.chip[disabled] { opacity: .5; cursor: default; }
+
+.file {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px; min-width: 240px; max-width: 100%;
+  background: rgb(var(--c-control)); border: 1px solid rgb(var(--c-control-border)); border-radius: var(--r-island);
+  text-decoration: none; color: rgb(var(--c-fg));
+}
+.file:hover { border-color: rgb(var(--c-accent)); }
+.file-ic {
+  width: 40px; height: 44px; border-radius: var(--r-ctl); display: grid; place-items: center; flex: none;
+  background: rgb(var(--c-danger) / .12); color: rgb(var(--c-danger)); font-size: 11px; font-weight: 700; letter-spacing: .02em;
+}
+.file-body { flex: 1; min-width: 0; }
+.file-kind { font-size: 12px; line-height: 16px; color: rgb(var(--c-fg-2)); }
+.file-name { font-size: 14px; line-height: 18px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-go { color: rgb(var(--c-accent)); }
+
+.note {
+  align-self: center; max-width: 92%; text-align: center; padding: 8px 14px; border-radius: var(--r-pop);
+  font-size: 13px; line-height: 18px; color: rgb(var(--c-fg-2)); background: rgb(var(--c-ov) / var(--a-line));
+}
+.note strong { color: rgb(var(--c-fg)); font-weight: 600; white-space: nowrap; }
+.note.err { color: rgb(var(--c-danger)); background: rgb(var(--c-danger) / .1); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.note.err .chip { color: rgb(var(--c-fg)); }
+
+.status { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 18px; color: rgb(var(--c-fg-2)); padding: 2px 4px; }
+.status[hidden] { display: none; }
+.dots { display: inline-flex; gap: 3px; }
+.dots i { width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--c-accent)); animation: pulse 1.2s ease-in-out infinite; }
+.dots i:nth-child(2) { animation-delay: .2s; } .dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes pulse { 0%,100% { opacity: .3; } 50% { opacity: 1; } }
+
+.composer { padding: 10px 12px 12px; border-top: 1px solid rgb(var(--c-ov) / var(--a-line)); }
+.field {
+  display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 14px; border-radius: var(--r-group);
+  background: rgb(var(--c-control)); border: 1px solid rgb(var(--c-control-border));
+}
+.field:focus-within { border-color: rgb(var(--c-accent)); }
+textarea {
+  flex: 1; resize: none; border: 0; outline: none; background: transparent; padding: 7px 0; margin: 0;
+  font-size: 15px; line-height: 20px; max-height: 120px; min-height: 34px; color: rgb(var(--c-fg));
+}
+textarea:focus-visible { outline: none; } /* the .field wrapper draws the ring */
+textarea::placeholder { color: rgb(var(--c-fg-3)); }
+.send {
+  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: rgb(var(--c-accent)); color: rgb(var(--c-on-accent));
+}
+.send:hover { background: rgb(var(--c-accent-hover)); }
+.send[disabled] { opacity: .4; cursor: default; }
+.foot { font-size: 12px; line-height: 16px; color: rgb(var(--c-fg-3)); text-align: center; margin-top: 6px; }
+
+@media (max-width: 480px) {
+  .panel { inset: 0; left: 0 !important; right: 0 !important; width: 100%; height: 100%; max-height: none; border-radius: 0; border: 0; }
+  .root.open .launcher { display: none; }
+  .launcher { bottom: 16px; } .left .launcher { left: 16px; } .right .launcher { right: 16px; }
+  .head { padding-top: max(14px, env(safe-area-inset-top)); }
+  .composer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  textarea { font-size: 16px; } /* no zoom-on-focus in iOS Safari */
+}
+@media (prefers-reduced-motion: reduce) { .panel, .dots i, .typing .bubble > :last-child::after, .sub.offline .dot { animation: none; } }
+`;
+
+  // Static icons (constant markup, never server data).
+  const ICON = {
+    chat: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.4A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01" stroke-width="2.6"/></svg>',
+    close: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    reset: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    send: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+    bot: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M18.5 15.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/></svg>',
+    arrow: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>',
+  };
+
+  // ---------- DOM helpers ----------
+  function h(tag, attrs, ...children) {
+    const el = document.createElement(tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v == null || v === false) continue;
+        if (k === 'class') el.className = v;
+        else if (k === 'text') el.textContent = v;
+        else if (k === 'icon') el.innerHTML = ICON[v]; // static markup only
+        else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+        else el.setAttribute(k, v === true ? '' : v);
+      }
+    }
+    for (const c of children) if (c != null) el.append(c);
+    return el;
+  }
+
+  function safeUrl(raw) {
+    try {
+      const u = new URL(String(raw), location.href);
+      return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null;
+    } catch { return null; }
+  }
+
+  function link(href, text, cls) {
+    return h('a', { class: cls, href, target: '_blank', rel: 'noopener noreferrer nofollow ugc', text });
+  }
+
+  // ---------- mini-markdown → DOM: **bold**, `code`, [text](url), bare urls, lists, paragraphs, line breaks ----------
+  const INLINE = /\*\*([^*]+?)\*\*|__([^_]+?)__|`([^`\n]+)`|\[([^\]\n]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'»])/g;
+
+  function inline(text, parent) {
+    const re = new RegExp(INLINE.source, 'g'); // fresh: inline() recurses
+    let last = 0;
+    for (let m; (m = re.exec(text));) {
+      if (m.index > last) parent.append(text.slice(last, m.index));
+      if (m[1] != null || m[2] != null) inline(m[1] ?? m[2], parent.appendChild(h('strong')));
+      else if (m[3] != null) parent.append(h('code', { text: m[3] }));
+      else if (m[4] != null) {
+        const href = safeUrl(m[5]);
+        if (href) inline(m[4], parent.appendChild(link(href)));
+        else parent.append(m[0]); // unsafe scheme: show as plain text
+      } else {
+        const href = safeUrl(m[6]);
+        parent.append(href ? link(href, m[6]) : m[6]);
+      }
+      last = re.lastIndex;
+    }
+    if (last < text.length) parent.append(text.slice(last));
+  }
+
+  function markdown(src) {
+    const frag = document.createDocumentFragment();
+    let para = null; let list = null;
+    for (const raw of String(src || '').replace(/\r\n?/g, '\n').split('\n')) {
+      const line = raw.trimEnd();
+      const ul = /^\s*[-*•]\s+(.*)$/.exec(line);
+      const ol = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+      if (ul || ol) {
+        const tag = ul ? 'UL' : 'OL';
+        if (!list || list.tagName !== tag) list = frag.appendChild(h(tag.toLowerCase()));
+        inline((ul || ol)[1], list.appendChild(h('li')));
+        para = null;
+      } else if (!line.trim()) {
+        para = null; list = null;
+      } else {
+        list = null;
+        const head = /^#{1,6}\s+(.*)$/.exec(line);
+        if (head) { para = null; inline(head[1], frag.appendChild(h('p')).appendChild(h('strong'))); continue; }
+        if (para) para.append(h('br')); else para = frag.appendChild(h('p'));
+        inline(line, para);
+      }
+    }
+    return frag;
+  }
+
+  const fmtTime = (iso) => {
+    const d = iso ? new Date(iso) : new Date();
+    return isNaN(d) ? '' : d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  };
+  const fmtSize = (n) => (typeof n === 'number' && n > 0
+    ? (n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + '\u00a0КБ' : (n / 1048576).toFixed(1).replace('.', ',') + '\u00a0МБ')
+    : '');
+
+  // ---------- shadow DOM shell ----------
+  const host = h('div', { id: 'softline-chat-widget' });
+  const shadow = host.attachShadow({ mode: 'open' });
+  const style = document.createElement('style');
+  style.textContent = CSS;
+  const root = h('div', { class: 'root ' + cfg.position });
+  shadow.append(style, root);
+
+  const badge = h('span', { class: 'badge', hidden: true, 'aria-hidden': 'true' });
+  const launcher = h('button', {
+    class: 'launcher', type: 'button', 'aria-label': 'Открыть чат с консультантом', 'aria-expanded': 'false',
+    'aria-controls': 'slc-panel', icon: 'chat', onclick: () => toggle(),
+  });
+  launcher.append(badge);
+
+  const subtitle = h('div', { class: 'sub' }, h('span', { class: 'dot' }), h('span', { text: cfg.subtitle }));
+  const list = h('div', { class: 'list', role: 'log', 'aria-live': 'off', 'aria-label': 'Сообщения', tabindex: '0' });
+  const statusRow = h('div', { class: 'status', hidden: true, role: 'status' },
+    h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), h('span'));
+  const live = h('div', { class: 'sr', 'aria-live': 'polite', 'aria-atomic': 'true' });
+  const input = h('textarea', {
+    rows: '1', maxlength: String(MAX_LEN), placeholder: 'Напишите сообщение…', 'aria-label': 'Сообщение',
+    oninput: () => { autosize(); sendBtn.disabled = !input.value.trim(); },
+    onkeydown: (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
+    },
+  });
+  const sendBtn = h('button', { class: 'send', type: 'button', 'aria-label': 'Отправить', icon: 'send', disabled: true, onclick: () => submit() });
+  const panel = h('div', { class: 'panel', id: 'slc-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': cfg.title, hidden: true },
+    h('div', { class: 'head' },
+      h('div', { class: 'avatar', icon: 'bot', 'aria-hidden': 'true' }),
+      h('div', { class: 'head-text' }, h('h2', { class: 'title', text: cfg.title }), subtitle),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Начать новый диалог', title: 'Новый диалог', icon: 'reset', onclick: () => resetConversation() }),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Закрыть чат', title: 'Закрыть', icon: 'close', onclick: () => close() })),
+    list,
+    h('div', { class: 'composer' },
+      h('div', { class: 'field' }, input, sendBtn),
+      h('div', { class: 'foot', text: 'Отвечает ИИ. Цены и наличие уточнит менеджер.' })),
+    live);
+  root.append(panel, launcher);
+
+  function autosize() {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+  }
+
+  // ---------- theme ----------
+  const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  function applyTheme() {
+    const dark = cfg.theme === 'dark' || (cfg.theme === 'auto' && !!(mq && mq.matches));
+    root.classList.toggle('dark', dark);
+  }
+  applyTheme();
+  if (mq) (mq.addEventListener ? mq.addEventListener('change', applyTheme) : mq.addListener(applyTheme));
+
+  // @font-face does not register inside a shadow root, so the font stylesheet goes to the document head.
+  if (cfg.font && !document.querySelector('link[data-slc-font]')) {
+    document.head.append(h('link', {
+      rel: 'stylesheet', 'data-slc-font': '',
+      href: 'https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap',
+    }));
+  }
+
+  // ---------- state ----------
+  const S = {
+    conv: null,            // { id, token }
+    lastEventId: 0,
+    started: false,        // history loaded / stream started
+    rendered: new Set(),   // message ids already on screen
+    drafts: new Map(),     // turnId -> { msg, bubble, text }
+    pending: [],           // local user bubbles waiting for the echo: { text, msg, id }
+    texts: new Map(),      // user message id (= turnId) -> text, for "retry"
+    active: new Set(),     // turnIds without a final event yet
+    unread: 0,
+    isOpen: false,
+  };
+
+  function scrollDown(force) {
+    const near = list.scrollHeight - list.scrollTop - list.clientHeight < 120;
+    if (force || near) list.scrollTop = list.scrollHeight;
+  }
+
+  function add(node) {
+    list.insertBefore(node, statusRow.parentNode === list ? statusRow : null);
+    if (statusRow.parentNode !== list) list.append(statusRow);
+    scrollDown(true);
+    return node;
+  }
+
+  function announce(text) { live.textContent = ''; setTimeout(() => { live.textContent = text; }, 30); }
+
+  function setStatus(text) {
+    if (text) { statusRow.lastChild.textContent = text; statusRow.hidden = false; scrollDown(); }
+    else statusRow.hidden = true;
+  }
+
+  function setOnline(ok) {
+    subtitle.classList.toggle('offline', !ok);
+    subtitle.lastChild.textContent = ok ? cfg.subtitle : 'Нет связи, переподключаюсь…';
+  }
+
+  // Only the last assistant message keeps its quick replies.
+  function pruneReplies() {
+    const all = list.querySelectorAll('.actions.replies');
+    all.forEach((el, i) => { el.hidden = i !== all.length - 1 || el.parentNode !== lastMessage(); });
+  }
+  function lastMessage() {
+    const msgs = list.querySelectorAll('.msg');
+    return msgs[msgs.length - 1];
+  }
+
+  // ---------- rendering ----------
+  function renderButtons(buttons) {
+    const replies = h('div', { class: 'actions replies' });
+    const links = h('div', { class: 'actions' });
+    for (const b of buttons || []) {
+      if (!b || !b.label) continue;
+      if (b.type === 'reply') {
+        replies.append(h('button', {
+          class: 'chip reply', type: 'button', text: b.label,
+          onclick: () => send(String(b.value || b.label)),
+        }));
+      } else if (b.type === 'link') {
+        const href = safeUrl(b.url);
+        if (href) links.append(link(href, b.label, 'chip'));
+      }
+    }
+    return [links.childNodes.length ? links : null, replies.childNodes.length ? replies : null];
+  }
+
+  function renderAttachment(a) {
+    const href = safeUrl(a && a.url);
+    if (!href) return null;
+    const name = String(a.name || 'Файл');
+    const isPdf = /pdf/i.test(a.contentType || '') || /\.pdf$/i.test(name);
+    const ext = isPdf ? 'PDF' : (name.split('.').pop() || 'FILE').slice(0, 4).toUpperCase();
+    const kind = [/^(кп|kp)/i.test(name) || isPdf ? 'Коммерческое предложение' : 'Файл', fmtSize(a.size)].filter(Boolean).join(' · ');
+    const card = link(href, null, 'file');
+    card.setAttribute('aria-label', 'Открыть ' + name);
+    card.append(
+      h('span', { class: 'file-ic', text: ext, 'aria-hidden': 'true' }),
+      h('span', { class: 'file-body' }, h('div', { class: 'file-kind', text: kind }), h('div', { class: 'file-name', text: name })),
+      h('span', { class: 'file-go', icon: 'arrow', 'aria-hidden': 'true' }));
+    return card;
+  }
+
+  function messageNode(role, extraClass) {
+    const r = role === 'user' ? 'user' : role === 'assistant' ? 'assistant' : 'manager';
+    return h('div', { class: 'msg ' + r + (extraClass ? ' ' + extraClass : '') });
+  }
+
+  function fillMessage(msg, m) {
+    msg.textContent = '';
+    if (m.role !== 'user' && m.role !== 'assistant') {
+      const who = m.author || m.authorName || m.name;
+      msg.append(h('div', { class: 'sign', text: 'Менеджер' + (who ? ' · ' + who : '') }));
+    }
+    const bubble = h('div', { class: 'bubble' });
+    if (m.role === 'user') bubble.textContent = m.text || ''; else bubble.append(markdown(m.text));
+    msg.append(bubble);
+    for (const a of m.attachments || []) { const c = renderAttachment(a); if (c) msg.append(c); }
+    if (m.role !== 'user') for (const el of renderButtons(m.buttons)) if (el) msg.append(el);
+    msg.append(h('div', { class: 'meta', text: fmtTime(m.createdAt) }));
+    return bubble;
+  }
+
+  function showMessage(m) {
+    if (!m || !m.id || S.rendered.has(m.id)) return;
+    S.rendered.add(m.id);
+    if (m.role === 'user') {
+      S.texts.set(m.id, m.text);
+      const i = S.pending.findIndex((p) => p.id === m.id || (!p.id && p.text === m.text));
+      if (i >= 0) { S.pending[i].msg.classList.remove('failed'); S.pending.splice(i, 1); return; } // our own bubble
+      add(fillMessage(messageNode('user'), m).parentNode);
+      return;
+    }
+    const draft = S.drafts.get(m.turnId);
+    let msg;
+    if (draft) { msg = draft.msg; msg.classList.remove('typing'); S.drafts.delete(m.turnId); }
+    else msg = add(messageNode(m.role));
+    msg.className = messageNode(m.role).className;
+    fillMessage(msg, m);
+    pruneReplies();
+    scrollDown(true);
+    return msg;
+  }
+
+  function handoffNote(ticket) {
+    return h('div', { class: 'note handoff', role: 'note' },
+      'Передано менеджеру', ticket ? ', обращение № ' : '', ticket ? h('strong', { text: ticket }) : null);
+  }
+
+  function errorNote(text, retryText) {
+    const note = h('div', { class: 'note err', role: 'alert' }, h('span', { text }));
+    if (retryText) {
+      note.append(h('button', {
+        class: 'chip', type: 'button', text: 'Повторить',
+        onclick: (e) => { e.currentTarget.disabled = true; note.remove(); send(retryText); },
+      }));
+    }
+    return add(note);
+  }
+
+  function finishTurn(turnId) {
+    S.active.delete(turnId);
+    if (!S.active.size) setStatus(null);
+  }
+
+  // ---------- SSE events ----------
+  function onEvent(type, data) {
+    switch (type) {
+      case 'message':
+        if (data.role === 'user') { showMessage(data); S.active.add(data.id); break; }
+        showMessage(data);
+        finishTurn(data.turnId);
+        if (!S.isOpen) bumpUnread();
+        announce(data.text || '');
+        break;
+      case 'status':
+        S.active.add(data.turnId);
+        setStatus(data.text || 'Думаю…');
+        break;
+      case 'text-delta': {
+        let d = S.drafts.get(data.turnId);
+        if (!d) {
+          const msg = add(messageNode('assistant', 'typing'));
+          d = { msg, bubble: msg.appendChild(h('div', { class: 'bubble' })), text: '' };
+          S.drafts.set(data.turnId, d);
+        }
+        d.text += data.text || '';
+        d.bubble.textContent = '';
+        d.bubble.append(markdown(d.text));
+        scrollDown();
+        break;
+      }
+      case 'handoff': {
+        const ticket = data.ticketId ? String(data.ticketId) : '';
+        S.handoffs = { ...(S.handoffs || {}), [data.turnId]: ticket };
+        store.set({ handoffs: S.handoffs });
+        add(handoffNote(ticket));
+        announce('Передано менеджеру' + (ticket ? ', обращение № ' + ticket : ''));
+        break;
+      }
+      case 'error': {
+        const d = S.drafts.get(data.turnId);
+        if (d) { d.msg.remove(); S.drafts.delete(data.turnId); }
+        finishTurn(data.turnId);
+        errorNote(data.message || 'Не получилось ответить. Попробуйте ещё раз.', S.texts.get(data.turnId));
+        announce(data.message || 'Ошибка');
+        if (!S.isOpen) bumpUnread();
+        break;
+      }
+      default: break; // unknown events are skipped by contract
+    }
+  }
+
+  // ---------- event stream: fetch + ReadableStream, manual SSE parsing, resume, backoff ----------
+  const stream = { ctrl: null, attempt: 0, timer: 0, watchdog: 0, retryMs: 2000 };
+
+  function stopStream() {
+    clearTimeout(stream.timer); clearTimeout(stream.watchdog);
+    if (stream.ctrl) stream.ctrl.abort();
+    stream.ctrl = null;
+  }
+
+  function scheduleReconnect() {
+    stopStream();
+    if (stream.attempt > 0) setOnline(false); // the first retry is quiet: the server may just have closed the stream
+    const base = Math.min(30000, Math.max(stream.retryMs, 1000) * 2 ** Math.min(stream.attempt, 5));
+    stream.attempt++;
+    stream.timer = setTimeout(connect, Math.round(base * (0.7 + Math.random() * 0.6)));
+  }
+
+  function kick() { // (re)arm the watchdog: heartbeat is 15 s, silence for 45 s means a dead connection
+    clearTimeout(stream.watchdog);
+    stream.watchdog = setTimeout(() => scheduleReconnect(), 45000);
+  }
+
+  async function connect() {
+    if (!S.conv) return;
+    stopStream();
+    const ctrl = new AbortController();
+    stream.ctrl = ctrl;
+    const conv = S.conv;
+    try {
+      const res = await fetch(`${cfg.api}/api/conversations/${encodeURIComponent(conv.id)}/events?lastEventId=${S.lastEventId}`, {
+        headers: { Authorization: 'Bearer ' + conv.token, Accept: 'text/event-stream' },
+        cache: 'no-store', signal: ctrl.signal,
+      });
+      if (res.status === 401 || res.status === 404) { lostConversation(); return; }
+      if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+      setOnline(true);
+      kick();
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buf = ''; let ev = { data: [], type: '', id: null };
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        kick();
+        buf += value;
+        const lines = buf.split(/\r\n|\r|\n/);
+        buf = lines.pop();
+        for (const line of lines) {
+          if (line === '') { // dispatch
+            if (ev.id != null) { const n = Number(ev.id); if (Number.isFinite(n)) S.lastEventId = n; }
+            if (ev.data.length) {
+              stream.attempt = 0;
+              let data = null;
+              try { data = JSON.parse(ev.data.join('\n')); } catch { /* malformed — skip */ }
+              if (data && typeof data === 'object') {
+                try { onEvent(ev.type || 'message', data); } catch (e) { console.error('[chat-widget]', e); }
+              }
+            }
+            ev = { data: [], type: '', id: null };
+            continue;
+          }
+          if (line[0] === ':') continue; // comment / ping
+          const i = line.indexOf(':');
+          const field = i < 0 ? line : line.slice(0, i);
+          let val = i < 0 ? '' : line.slice(i + 1);
+          if (val[0] === ' ') val = val.slice(1);
+          if (field === 'data') ev.data.push(val);
+          else if (field === 'event') ev.type = val;
+          else if (field === 'id') ev.id = val;
+          else if (field === 'retry' && /^\d+$/.test(val)) stream.retryMs = Number(val);
+        }
+      }
+      throw new Error('stream closed');
+    } catch (e) {
+      if (ctrl.signal.aborted && stream.ctrl !== ctrl) return; // replaced or stopped on purpose
+      if (stream.ctrl === ctrl) scheduleReconnect();
+    }
+  }
+
+  window.addEventListener('online', () => { if (S.conv && S.started) { stream.attempt = 0; connect(); } });
+  window.addEventListener('offline', () => setOnline(false));
+
+  // ---------- REST ----------
+  async function api(path, opts = {}) {
+    const headers = { ...(opts.body ? { 'Content-Type': 'application/json' } : {}) };
+    if (S.conv && opts.auth !== false) headers.Authorization = 'Bearer ' + S.conv.token;
+    const res = await fetch(cfg.api + path, { method: opts.method || 'GET', headers, body: opts.body, cache: 'no-store' });
+    let body = null;
+    try { body = await res.json(); } catch { /* empty */ }
+    if (!res.ok) {
+      const err = new Error((body && (body.detail || body.title)) || 'HTTP ' + res.status);
+      err.status = res.status;
+      err.retryAfter = Number(res.headers.get('Retry-After')) || 0;
+      throw err;
+    }
+    return body;
+  }
+
+  function lostConversation() { // token rejected or conversation gone: start over silently
+    stopStream();
+    store.set({ conv: null, handoffs: null });
+    S.conv = null; S.lastEventId = 0; S.handoffs = {};
+    setOnline(true);
+  }
+
+  async function start() {
+    if (S.started) return;
+    S.started = true;
+    const saved = store.get();
+    S.handoffs = saved.handoffs || {};
+    if (saved.conv && saved.conv.id && saved.conv.token) {
+      S.conv = saved.conv;
+      try {
+        const hist = await api(`/api/conversations/${encodeURIComponent(S.conv.id)}/messages`);
+        list.textContent = '';
+        if (!hist.messages.length) greet();
+        for (const m of hist.messages) {
+          const msg = showMessage(m);
+          // handoff events are not in the history: the widget remembers their tickets per turn
+          if (msg && m.turnId in S.handoffs) list.insertBefore(handoffNote(S.handoffs[m.turnId]), msg);
+        }
+        S.lastEventId = Number(hist.lastEventId) || 0;
+        connect();
+        return;
+      } catch (e) {
+        if (e.status === 401 || e.status === 404) lostConversation();
+        else { S.started = false; errorNote('Не удалось загрузить историю. Проверьте соединение.'); return; }
+      }
+    }
+    greet();
+  }
+
+  function greet() {
+    const msg = add(messageNode('assistant', 'greeting'));
+    msg.append(h('div', { class: 'bubble', text: cfg.greeting }));
+    if (cfg.suggestions.length) {
+      msg.append(h('div', { class: 'actions replies' },
+        ...cfg.suggestions.map((s) => h('button', { class: 'chip reply', type: 'button', text: s, onclick: () => send(s) }))));
+    }
+  }
+
+  async function ensureConversation() {
+    if (S.conv) return S.conv;
+    const c = await api('/api/conversations', { method: 'POST', auth: false });
+    S.conv = { id: c.id, token: c.token };
+    S.lastEventId = 0;
+    store.set({ conv: S.conv, handoffs: {} });
+    S.handoffs = {};
+    connect();
+    return S.conv;
+  }
+
+  function submit() {
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    autosize();
+    sendBtn.disabled = true;
+    send(text);
+    input.focus();
+  }
+
+  async function send(raw) {
+    const text = String(raw).trim().slice(0, MAX_LEN);
+    if (!text) return;
+    list.querySelectorAll('.actions.replies').forEach((el) => { el.hidden = true; });
+    const msg = add(messageNode('user'));
+    fillMessage(msg, { role: 'user', text });
+    const p = { text, msg, id: null };
+    S.pending.push(p);
+    setStatus('Отправляю…');
+    try {
+      await ensureConversation();
+      const r = await api(`/api/conversations/${encodeURIComponent(S.conv.id)}/messages`, {
+        method: 'POST', body: JSON.stringify({ text }),
+      });
+      S.texts.set(r.messageId, text);
+      if (S.rendered.has(r.messageId)) return; // echo already matched this bubble
+      p.id = r.messageId;
+      S.active.add(r.messageId);
+      if (statusRow.lastChild.textContent === 'Отправляю…') setStatus('Думаю…');
+    } catch (e) {
+      const i = S.pending.indexOf(p);
+      if (i >= 0) S.pending.splice(i, 1);
+      msg.classList.add('failed');
+      if (!S.active.size) setStatus(null);
+      if (e.status === 401 || e.status === 404) lostConversation();
+      const why = e.status === 429
+        ? `Слишком много сообщений подряд. Попробуйте через ${e.retryAfter || 30} с.`
+        : e.status === 400 ? 'Сообщение не отправлено: ' + e.message
+          : 'Сообщение не отправлено — нет связи с сервером.';
+      errorNote(why, e.status === 400 ? null : text);
+    }
+  }
+
+  function resetConversation() {
+    stopStream();
+    store.set({ conv: null, handoffs: null });
+    Object.assign(S, { conv: null, lastEventId: 0, handoffs: {}, pending: [] });
+    S.rendered.clear(); S.drafts.clear(); S.texts.clear(); S.active.clear();
+    list.textContent = '';
+    setStatus(null); setOnline(true);
+    greet();
+    input.focus();
+  }
+
+  // ---------- open / close, focus trap ----------
+  let returnFocus = null;
+  function bumpUnread() {
+    S.unread++;
+    badge.textContent = S.unread > 9 ? '9+' : String(S.unread);
+    badge.hidden = false;
+    launcher.setAttribute('aria-label', `Открыть чат с консультантом, новых сообщений: ${S.unread}`);
+  }
+
+  function open() {
+    if (S.isOpen) return;
+    S.isOpen = true;
+    returnFocus = document.activeElement;
+    panel.hidden = false;
+    root.classList.add('open');
+    launcher.setAttribute('aria-expanded', 'true');
+    launcher.setAttribute('aria-label', 'Закрыть чат');
+    S.unread = 0; badge.hidden = true;
+    store.set({ open: true });
+    start();
+    scrollDown(true);
+    setTimeout(() => input.focus({ preventScroll: true }), 30);
+  }
+
+  function close() {
+    if (!S.isOpen) return;
+    S.isOpen = false;
+    panel.hidden = true;
+    root.classList.remove('open');
+    launcher.setAttribute('aria-expanded', 'false');
+    launcher.setAttribute('aria-label', 'Открыть чат с консультантом');
+    store.set({ open: false });
+    const back = returnFocus && returnFocus !== document.body && returnFocus !== host && returnFocus.isConnected
+      ? returnFocus : launcher;
+    if (back === launcher) launcher.focus(); else back.focus({ preventScroll: true });
+  }
+
+  function toggle() { if (S.isOpen) close(); else open(); }
+
+  panel.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
+    if (e.key !== 'Tab') return;
+    const items = [...panel.querySelectorAll('button:not([disabled]), a[href], textarea, [tabindex="0"]')]
+      .filter((el) => el.offsetParent !== null || el === input);
+    if (!items.length) return;
+    const first = items[0]; const lastEl = items[items.length - 1];
+    const active = shadow.activeElement;
+    if (e.shiftKey && (active === first || !panel.contains(active))) { e.preventDefault(); lastEl.focus(); }
+    else if (!e.shiftKey && (active === lastEl || !panel.contains(active))) { e.preventDefault(); first.focus(); }
+  });
+
+  // ---------- mount ----------
+  function mount() {
+    (document.body || document.documentElement).append(host);
+    if (cfg.openOnLoad || store.get().open) open();
+  }
+  if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount, { once: true });
+
+  window.SoftlineChat = Object.freeze({ open, close, __ready: true });
+})();
