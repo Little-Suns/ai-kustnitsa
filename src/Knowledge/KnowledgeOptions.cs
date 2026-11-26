@@ -35,6 +35,18 @@ public sealed class KnowledgeOptions
     /// <summary>Max number of fragments search_kb returns whatever the request says.</summary>
     public int SearchMaxLimit { get; set; } = 10;
 
+    /// <summary>
+    /// Full-text rank multipliers by URL prefix. The agent serves store.softline.ru customers, while most of
+    /// docs.softline.com is documentation for vendors and merchants (allsoft, checkout, payment, merchant-portal);
+    /// the customer cabinet (/lk) is the exception. Keys are URLs without the scheme (":" is a section separator in
+    /// configuration); configured entries are added to (or override) these defaults.
+    /// </summary>
+    public Dictionary<string, double> SourceBoosts { get; set; } = new()
+    {
+        ["store.softline.ru/"] = 2.0,
+        ["docs.softline.com/ru-ru/lk"] = 1.5,
+    };
+
     /// <summary>Constant k of Reciprocal Rank Fusion: score = Σ 1 / (k + rank).</summary>
     public int RrfK { get; set; } = 60;
 }

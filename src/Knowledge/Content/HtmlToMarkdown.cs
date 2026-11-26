@@ -128,7 +128,11 @@ public static partial class HtmlToMarkdown
     {
         foreach (var a in root.Descendants("a").ToList())
         {
-            if (TryResolve(a.GetAttributeValue("href", ""), pageUrl, out var uri))
+            if (string.IsNullOrWhiteSpace(a.InnerText))
+            {
+                a.Remove(); // icon-only links ("[](…#anchor)" next to docs.softline.com API parameters)
+            }
+            else if (TryResolve(a.GetAttributeValue("href", ""), pageUrl, out var uri))
             {
                 a.SetAttributeValue("href", uri.ToString());
             }
