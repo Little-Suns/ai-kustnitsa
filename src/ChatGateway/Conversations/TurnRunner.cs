@@ -160,14 +160,36 @@ public sealed class TurnRunner(
             return false;
         }
 
+        // The ticket may be closed between the read above and this write: then the status event is rolled back
+        // and the agent answers — a message "for the manager" of a closed ticket would never be read.
         var now = time.GetUtcNow();
-        await events.AppendAsync(conversationId, ChatEventTypes.Status,
-            new StatusEventData(turnId, WaitingManagerText, ChatStatusCodes.WaitingManager),
-            ct: CancellationToken.None,
-            inTransaction: (tx, c) => tx.Tickets.Where(t => t.Id == ticketId).ExecuteUpdateAsync(u => u
-                .SetProperty(t => t.LastClientMessageAt, now)
-                .SetProperty(t => t.UpdatedAt, now)
-                .SetProperty(t => t.Status, t => t.Status == TicketStatuses.Answered ? TicketStatuses.InProgress : t.Status), c));
+        try
+        {
+            await events.AppendAsync(conversationId, ChatEventTypes.Status,
+                new StatusEventData(turnId, WaitingManagerText, ChatStatusCodes.WaitingManager),
+                ct: CancellationToken.None,
+                inTransaction: async (tx, c) =>
+                {
+                    var updated = await tx.Tickets
+                        .Where(t => t.Id == ticketId && TicketStatuses.Active.Contains(t.Status))
+                        .ExecuteUpdateAsync(u => u
+                            .SetProperty(t => t.LastClientMessageAt, now)
+                            .SetProperty(t => t.UpdatedAt, now)
+                            .SetProperty(t => t.Status,
+                                t => t.Status == TicketStatuses.Answered ? TicketStatuses.InProgress : t.Status), c);
+                    if (updated == 0)
+                    {
+                        throw new TicketClosedMeanwhileException();
+                    }
+                });
+        }
+        catch (TicketClosedMeanwhileException)
+        {
+            logger.LogInformation("Ticket {TicketId} was closed while turn {TurnId} was routed to it; the agent answers",
+                ticketId, turnId);
+            return false;
+        }
+
         logger.LogInformation("Turn {TurnId} of conversation {ConversationId} goes to the manager (ticket {TicketId})",
             turnId, conversationId, ticketId);
         return true;
@@ -200,4 +222,6 @@ public sealed class TurnRunner(
     private Task AppendErrorAsync(Guid conversationId, Guid turnId, string code, string message) =>
         // Not cancellable: the client must learn that the turn is over even during shutdown.
         events.AppendAsync(conversationId, ChatEventTypes.Error, new ErrorEventData(turnId, code, message), ct: CancellationToken.None);
+
+    private sealed class TicketClosedMeanwhileException() : Exception("Ticket is not active any more");
 }
