@@ -93,7 +93,7 @@ gateway и агент для этого не менялись. Нет табли
 API — в [manager-api.md](manager-api.md#база-знаний-get-kb): gateway `/api/manager/kb/...` (сессия менеджера)
 проксирует во внутренний API Knowledge `/api/kb/...`.
 
-Внутренние эндпоинты Knowledge (не для клиентов, как `/admin/reindex`):
+Внутренние эндпоинты Knowledge (не для клиентов, как `/admin/reindex`; `/admin/*` — с заголовком `X-Admin-Token`, если задан `Admin:Token`):
 
 ```
 POST /admin/learn                         → прогнать обучатель сейчас: {enabled, dialogs, created, merged, queued, rejected, skipped, failed}
