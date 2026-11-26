@@ -152,6 +152,40 @@ public sealed class LlmClientTests : IDisposable
         Assert.Equal(2, _fake.Server.LogEntries.Count());
     }
 
+    // T-524: an unknown tool name (or any call while no tools are offered) used to loop up to 40 paid model calls.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Unknown_tool_call_costs_exactly_one_request(bool withTools)
+    {
+        _fake.Server.Given(Request.Create().WithPath(ChatPath).UsingPost())
+            .RespondWith(Json(FakeOpenAiServer.ToolCallCompletion("call_1", "made_up", new { x = 1 }, 10, 5)));
+        using var host = _fake.CreateHost();
+        var chat = host.Services.GetRequiredService<IChatClient>();
+        var options = withTools
+            ? new ChatOptions { Tools = [AIFunctionFactory.Create(() => 1, "get_price", "Price")] }
+            : new ChatOptions();
+
+        var response = await chat.GetResponseAsync("ping", options);
+
+        Assert.Single(_fake.Server.LogEntries);
+        Assert.Equal("made_up", Assert.Single(response.Messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>()).Name);
+    }
+
+    [Fact]
+    public async Task Chat_does_not_retry_429_insufficient_quota()
+    {
+        _fake.Server.Given(Request.Create().WithPath(ChatPath).UsingPost())
+            .RespondWith(Response.Create().WithStatusCode(429).WithHeader("Content-Type", "application/json")
+                .WithBody("""{"error":{"message":"You exceeded your current quota","type":"insufficient_quota","code":"insufficient_quota"}}"""));
+        using var host = _fake.CreateHost();
+        var chat = host.Services.GetRequiredService<IChatClient>();
+
+        await Assert.ThrowsAnyAsync<Exception>(() => chat.GetResponseAsync("ping"));
+
+        Assert.Single(_fake.Server.LogEntries);
+    }
+
     [Fact]
     public async Task Only_llm_retries_apply_standard_resilience_handler_is_removed()
     {

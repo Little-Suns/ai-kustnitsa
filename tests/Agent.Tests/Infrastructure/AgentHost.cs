@@ -40,11 +40,13 @@ public sealed class AgentHost : WebApplicationFactory<Program>
     public const string PublicBaseUrl = "https://chat.example.test";
 
     private readonly PostgresFixture _postgres;
+    private readonly IReadOnlyDictionary<string, string?> _settings;
     private readonly ConcurrentQueue<string> _completions = new();
 
-    public AgentHost(PostgresFixture postgres)
+    public AgentHost(PostgresFixture postgres, IReadOnlyDictionary<string, string?>? settings = null)
     {
         _postgres = postgres;
+        _settings = settings ?? new Dictionary<string, string?>();
         Llm.Given(Request.Create().WithPath("/v1/chat/completions").UsingPost())
             .RespondWith(Response.Create().WithCallback(_ => new WireMock.ResponseMessage
             {
@@ -88,7 +90,7 @@ public sealed class AgentHost : WebApplicationFactory<Program>
         Catalog.LogEntries.Where(e => e.RequestMessage!.Path == $"/tools/{tool}")
             .Select(e => JsonNode.Parse(e.RequestMessage!.Body!)!).ToList();
 
-    public async Task<List<JsonElement>> TurnAsync(Guid conversationId, string text, Guid? turnId = null)
+    public async Task<List<JsonElement>> TurnAsync(Guid conversationId, string text, Guid? turnId = null, object[]? history = null)
     {
         var client = CreateClient();
         var response = await client.PostAsJsonAsync("/api/turns", new
@@ -96,7 +98,7 @@ public sealed class AgentHost : WebApplicationFactory<Program>
             conversationId,
             turnId = turnId ?? Guid.NewGuid(),
             text,
-            history = Array.Empty<object>(),
+            history = history ?? [],
         });
         response.EnsureSuccessStatusCode();
         Assert.StartsWith("application/x-ndjson", response.Content.Headers.ContentType?.ToString());
@@ -119,6 +121,10 @@ public sealed class AgentHost : WebApplicationFactory<Program>
         builder.UseSetting("services:knowledge:http:0", Knowledge.Url);
         builder.UseSetting("Agent:DeltaDelayMs", "0");
         builder.UseSetting("Agent:PublicBaseUrl", PublicBaseUrl);
+        foreach (var (key, value) in _settings)
+        {
+            builder.UseSetting(key, value);
+        }
     }
 
     public override async ValueTask DisposeAsync()
