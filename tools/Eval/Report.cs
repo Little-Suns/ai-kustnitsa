@@ -341,7 +341,7 @@ public static class Report
     {
         if (agent.Top.Count == 0)
         {
-            return "пустая выдача: артикулы не ищутся (vendorCode в фиде пуст, артикул есть только в адресе карточки).";
+            return "пустая выдача: ни одного слова запроса нет в фиде (ни в названиях, ни в артикулах из адресов карточек).";
         }
 
         var hintWords = HintMatcher.Normalize(row.Hint.Split('|')[0]).Split(' ', StringSplitOptions.RemoveEmptyEntries);
