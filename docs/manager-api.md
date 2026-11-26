@@ -26,6 +26,8 @@
 - **Журнал агента** (ходы, вызовы инструментов, источники, токены) gateway берёт у агента по HTTP
   (`GET /api/dialogs/{id}/journal`, `GET /api/stats`), в чужую схему не ходит. Агент недоступен — `journal: null`,
   в метриках поля агента `null`.
+- **База знаний из диалогов** — у сервиса Knowledge (`GET /api/kb/...`), gateway только проксирует под сессией
+  менеджера ([knowledge-learning.md](knowledge-learning.md)).
 
 ### Статусы обращения
 
@@ -71,6 +73,7 @@ POST /api/manager/tickets/{ticketId}/reply {text, name?}  → 200 {ticket, messa
 POST /api/manager/tickets/{ticketId}/return {text?, name?} → 200 {ticket, message?}
 POST /api/manager/tickets/{ticketId}/close {text?, name?}  → 200 {ticket, message?}
 GET  /api/manager/metrics?date=YYYY-MM-DD | ?from=&to=    → 200 {...}
+GET  /api/manager/kb/status | /kb/articles | /kb/reviews   → база знаний из диалогов, см. ниже
 ```
 
 Ошибки — `application/problem+json`: 400 (пустой/длинный текст, неизвестный статус, неверные даты),
@@ -198,6 +201,25 @@ data: {"id":"…","turnId":"…","role":"manager","text":"Цена на 500 по
 | `quotesCreated`, `agentTurns`, `tokens`, `cost` | из журнала агента (`agent.turns`, `agent.tool_calls`: успешные `create_quote`); `cost` — в валюте цен `Llm:*PricePerMillionTokens`; агент недоступен — `null` |
 | `savedHours` | `((conversations − handedOff) × Metrics:MinutesPerConversation + quotesCreated × Metrics:MinutesPerQuote) / 60`, 10 и 15 минут по умолчанию — оценка времени менеджера на подбор в чате и на КП вручную |
 | `days` | по дням периода: диалоги и обращения |
+
+### База знаний: `GET /kb/...`
+
+Статьи, которые сервис Knowledge сам написал по решённым обращениям и диалогам, и очередь ответов, противоречащих
+базе ([как устроено](knowledge-learning.md)). Gateway проксирует во внутренний API Knowledge (`/api/kb/...`) как есть;
+Knowledge недоступен — 503.
+
+```
+GET  /api/manager/kb/status                      → 200 {enabled, disabledReason, counts: {activeArticles, hiddenArticles, pendingReviews, processed, failed}}
+GET  /api/manager/kb/articles?status=active|hidden|all   → 200 [{id, url, question, answer, status, sourceKind, sourceRef, conversationId, sources, mergedCount, createdAt, updatedAt, hiddenAt, hiddenBy}]
+POST /api/manager/kb/articles/{id}/hide {name?}  → 200 статья (status: hidden) — откат: из поиска сразу | 404 | 409 уже скрыта
+POST /api/manager/kb/articles/{id}/restore       → 200 статья (status: active) | 404 | 409
+GET  /api/manager/kb/reviews?status=pending|accepted|rejected|all → 200 [{id, question, answer, sourceKind, sourceRef, conflictUrl, conflictTitle, conflictText, reason, status, articleId, …}]
+POST /api/manager/kb/reviews/{id}/accept {name?} → 200 (status: accepted, articleId — новая статья; конфликтующая авто-статья скрывается) | 404 | 409
+POST /api/manager/kb/reviews/{id}/reject {name?} → 200 (status: rejected) | 404 | 409
+```
+
+`sourceKind` — `ticket` (`sourceRef` — номер обращения) или `dialog` (`sourceRef` — id диалога).
+`name` — кто откатил / решил (по умолчанию `Manager:Name`).
 
 ## curl-сценарий
 
