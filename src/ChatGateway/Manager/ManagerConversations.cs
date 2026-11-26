@@ -9,9 +9,12 @@ namespace ChatGateway.Manager;
 
 // One dialog in the cabinet list: every conversation with at least one message, handed off or not.
 // ticket: the latest ticket of the dialog (null — the agent has never handed it off).
+// endedAt / endReason: the dialog is over (idle: no messages for Conversations:IdleEndHours); null — still going.
 public sealed record ConversationSummaryDto(
     Guid ConversationId,
     DateTimeOffset CreatedAt,
+    DateTimeOffset? EndedAt,
+    string? EndReason,
     DateTimeOffset LastMessageAt,
     int MessageCount,
     string? FirstUserText,
@@ -20,7 +23,7 @@ public sealed record ConversationSummaryDto(
     int QuoteCount,
     TicketDto? Ticket);
 
-// counts: by filter (agent | tickets | quotes | all), regardless of the filter of the request.
+// counts: by filter (agent | tickets | quotes | ended | all), regardless of the filter of the request.
 public sealed record ConversationListResponse(
     IReadOnlyList<ConversationSummaryDto> Items, int Total, IReadOnlyDictionary<string, int> Counts);
 
@@ -41,7 +44,7 @@ public static class ManagerConversations
 {
     public static class Filters
     {
-        // No active ticket: the agent is answering.
+        // Not ended and no active ticket: the agent is answering.
         public const string Agent = "agent";
 
         // Handed off at least once.
@@ -50,9 +53,12 @@ public static class ManagerConversations
         // At least one quote (PDF) sent to the client.
         public const string Quotes = "quotes";
 
+        // Ended (idle).
+        public const string Ended = "ended";
+
         public const string All = "all";
 
-        public static readonly string[] Values = [Agent, Tickets, Quotes, All];
+        public static readonly string[] Values = [Agent, Tickets, Quotes, Ended, All];
     }
 
     // A quote is a PDF attachment or a link to /api/quotes/ (same rule as the ticket card).
@@ -60,7 +66,7 @@ public static class ManagerConversations
 
     // One row per conversation with messages. Active statuses are inlined: they are constants, not user input.
     private static readonly string BaseSql = $"""
-        SELECT c.id AS "ConversationId", c.created_at AS "CreatedAt",
+        SELECT c.id AS "ConversationId", c.created_at AS "CreatedAt", c.ended_at AS "EndedAt", c.end_reason AS "EndReason",
                m.last_message_at AS "LastMessageAt", m.message_count AS "MessageCount", m.quote_count AS "QuoteCount",
                (SELECT x.text FROM gateway.messages x WHERE x.conversation_id = c.id AND x.role = 'user'
                 ORDER BY x.turn_event_id, x.event_id LIMIT 1) AS "FirstUserText",
@@ -84,6 +90,8 @@ public static class ManagerConversations
     private sealed record Row(
         Guid ConversationId,
         DateTimeOffset CreatedAt,
+        DateTimeOffset? EndedAt,
+        string? EndReason,
         DateTimeOffset LastMessageAt,
         int MessageCount,
         int QuoteCount,
@@ -93,14 +101,18 @@ public static class ManagerConversations
         string? TicketId,
         bool? HasActiveTicket);
 
-    private sealed record CountsRow(int Agent, int Tickets, int Quotes, int All);
+    private sealed record CountsRow(int Agent, int Tickets, int Quotes, int Ended, int All);
+
+    // The agent leads the dialog: it is not over and no manager holds it (a ticket returned to the agent or closed counts
+    // as the agent's again, same as the «ведёт ассистент» state of the cabinet).
+    private const string AgentWhere = """b."EndedAt" IS NULL AND NOT coalesce(b."HasActiveTicket", false)""";
 
     public static RouteGroupBuilder MapManagerConversations(this RouteGroupBuilder secured)
     {
         secured.MapGet("/conversations", ListAsync)
             .WithSummary("All dialogs, handed off or not")
-            .WithDescription("filter: agent (no active ticket) | tickets (handed off at least once) | quotes (with a quote) | "
-                + "all (default). sort: updated (default, last message) | newest | oldest.");
+            .WithDescription("filter: agent (not ended, no active ticket) | tickets (handed off at least once) | "
+                + "quotes (with a quote) | ended (ended as idle) | all (default). sort: updated (default, last message) | newest | oldest.");
         secured.MapGet("/conversations/{conversationId:guid}", GetAsync)
             .WithSummary("Dialog card: history, quotes, tickets, agent journal");
         return secured;
@@ -120,7 +132,8 @@ public static class ManagerConversations
 
         var where = filter switch
         {
-            Filters.Agent => """WHERE NOT coalesce(b."HasActiveTicket", false)""",
+            Filters.Agent => "WHERE " + AgentWhere,
+            Filters.Ended => """WHERE b."EndedAt" IS NOT NULL""",
             Filters.Tickets => """WHERE b."TicketId" IS NOT NULL""",
             Filters.Quotes => """WHERE b."QuoteCount" > 0""",
             _ => "",
@@ -138,9 +151,10 @@ public static class ManagerConversations
             .SqlQueryRaw<Row>($$"""SELECT b.* FROM ({{BaseSql}}) b {{where}} ORDER BY {{order}}, b."ConversationId" LIMIT {0} OFFSET {1}""", take, skip)
             .ToListAsync(ct);
         var counts = await db.Database.SqlQueryRaw<CountsRow>($"""
-            SELECT (count(*) FILTER (WHERE NOT coalesce(b."HasActiveTicket", false)))::int AS "Agent",
+            SELECT (count(*) FILTER (WHERE {AgentWhere}))::int AS "Agent",
                    (count(*) FILTER (WHERE b."TicketId" IS NOT NULL))::int AS "Tickets",
                    (count(*) FILTER (WHERE b."QuoteCount" > 0))::int AS "Quotes",
+                   (count(*) FILTER (WHERE b."EndedAt" IS NOT NULL))::int AS "Ended",
                    count(*)::int AS "All"
             FROM ({BaseSql}) b
             """).SingleAsync(ct);
@@ -151,6 +165,7 @@ public static class ManagerConversations
             [Filters.Agent] = counts.Agent,
             [Filters.Tickets] = counts.Tickets,
             [Filters.Quotes] = counts.Quotes,
+            [Filters.Ended] = counts.Ended,
             [Filters.All] = counts.All,
         };
         return TypedResults.Ok(new ConversationListResponse(
@@ -213,6 +228,8 @@ public static class ManagerConversations
     private static ConversationSummaryDto ToDto(Row r, Dictionary<string, TicketDto> tickets) => new(
         r.ConversationId,
         r.CreatedAt,
+        r.EndedAt,
+        r.EndReason,
         r.LastMessageAt,
         r.MessageCount,
         r.FirstUserText,

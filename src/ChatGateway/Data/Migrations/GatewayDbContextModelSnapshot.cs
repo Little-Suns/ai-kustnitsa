@@ -97,6 +97,15 @@ namespace ChatGateway.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("EndReason")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("end_reason");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
                     b.Property<long>("LastEventId")
                         .HasColumnType("bigint")
                         .HasColumnName("last_event_id");
@@ -107,6 +116,8 @@ namespace ChatGateway.Data.Migrations
                         .HasColumnName("token_hash");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("EndedAt");
 
                     b.ToTable("conversations", "gateway");
                 });

@@ -75,4 +75,11 @@ public sealed record SendMessageRequest(string? Text);
 
 public sealed record SendMessageResponse(Guid MessageId, long EventId);
 
-public sealed record HistoryResponse(IReadOnlyList<MessageDto> Messages, long LastEventId);
+// EndedAt: when the conversation ended (null — still active); a new message to it gets 409 conversation_ended.
+public sealed record HistoryResponse(IReadOnlyList<MessageDto> Messages, long LastEventId, DateTimeOffset? EndedAt = null);
+
+// Machine-readable "code" of problem responses of the chat API.
+public static class ConversationErrorCodes
+{
+    public const string ConversationEnded = "conversation_ended";
+}

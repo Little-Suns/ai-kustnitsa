@@ -24,6 +24,9 @@ public sealed class GatewayDbContext(DbContextOptions<GatewayDbContext> options)
             e.Property(x => x.TokenHash).HasColumnName("token_hash").IsRequired();
             e.Property(x => x.CreatedAt).HasColumnName("created_at");
             e.Property(x => x.LastEventId).HasColumnName("last_event_id");
+            e.Property(x => x.EndedAt).HasColumnName("ended_at");
+            e.Property(x => x.EndReason).HasColumnName("end_reason").HasMaxLength(16);
+            e.HasIndex(x => x.EndedAt);
         });
 
         modelBuilder.Entity<ConversationEvent>(e =>
@@ -115,6 +118,13 @@ public sealed class Conversation
 
     // Per-conversation event counter: the id of the last appended event (SSE "id:").
     public long LastEventId { get; set; }
+
+    // Set when the conversation is over (IdleConversations): a client message to it gets 409 conversation_ended and the
+    // widget starts a new conversation. Never set for Webim conversations — Webim has its own chat lifecycle.
+    public DateTimeOffset? EndedAt { get; set; }
+
+    // Why it ended: ConversationEndReasons (only "idle" for now).
+    public string? EndReason { get; set; }
 }
 
 // Append-only log of everything sent to the client over SSE. Replayed on reconnect (Last-Event-ID).

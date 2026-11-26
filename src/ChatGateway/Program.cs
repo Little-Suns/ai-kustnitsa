@@ -66,6 +66,11 @@ builder.Services.AddScoped<EventStore>();
 builder.Services.AddScoped<TurnRunner>();
 builder.Services.AddScoped<ConversationAuthFilter>();
 
+// Idle web chat conversations end after Conversations:IdleEndHours (docs/chat-api.md, «Завершение диалога»).
+builder.Services.Configure<ConversationOptions>(builder.Configuration.GetSection(ConversationOptions.Section));
+builder.Services.AddSingleton<IdleConversationSweeper>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<IdleConversationSweeper>());
+
 // CORS: origins of the sites the widget is embedded into. "*" allows any origin (dev only).
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
