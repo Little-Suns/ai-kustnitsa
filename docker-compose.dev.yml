@@ -11,7 +11,7 @@ x-dev-env: &dev-env
 services:
   postgres:
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${POSTGRES_DEV_PORT:-5432}:5432"
 
   catalog:
     environment: *dev-env
