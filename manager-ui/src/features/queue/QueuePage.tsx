@@ -59,16 +59,16 @@ export function QueuePage() {
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <select value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Причина передачи" className={cx(inputClass, 'h-10 flex-1 min-w-0 sm:flex-none sm:w-56')}>
+      <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
+        <select value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Причина передачи" className={cx(inputClass, 'h-10 w-full sm:w-56')}>
           <option value="">Все причины</option>
           {Object.entries(REASON_LABELS).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
         </select>
-        <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Сортировка" className={cx(inputClass, 'h-10 flex-1 min-w-0 sm:flex-none sm:w-60')}>
+        <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Сортировка" className={cx(inputClass, 'h-10 w-full sm:w-60')}>
           {SORTS.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
         </select>
         {waiting > 0 && (
-          <span className="self-center text-meta text-warning">
+          <span className="sm:self-center text-meta text-warning">
             {waiting} {plural(waiting, 'ждёт', 'ждут', 'ждут')} ответа
           </span>
         )}
@@ -100,7 +100,7 @@ function Row({ t, now }: { t: Ticket; now: number }) {
   return (
     <li>
       <a href={`#/ticket/${encodeURIComponent(t.ticketId)}`}
-        className="block px-3 py-3 -mx-1 rounded-ctl hover:bg-hover transition-colors lg:grid lg:grid-cols-queue lg:gap-4 lg:items-start">
+        className="block px-3 py-3 rounded-ctl hover:bg-hover transition-colors lg:grid lg:grid-cols-queue lg:gap-4 lg:items-start">
         <div className="flex items-center gap-2 lg:block">
           <span className="font-mono font-medium text-fg">{t.ticketId}</span>
           {t.awaitingManager && (

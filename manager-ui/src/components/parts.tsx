@@ -64,5 +64,5 @@ export const inputClass =
 export function Freshness({ updatedAt, error }: { updatedAt: Date | null; error: string | null }) {
   if (error && updatedAt) return <span className="text-micro text-warning" role="status">нет связи, данные на {updatedAt.toLocaleTimeString('ru-RU')}</span>
   if (!updatedAt) return null
-  return <span className="text-micro text-fg-3">обновлено {updatedAt.toLocaleTimeString('ru-RU')}</span>
+  return <span className="hidden sm:inline text-micro text-fg-3">обновлено {updatedAt.toLocaleTimeString('ru-RU')}</span>
 }

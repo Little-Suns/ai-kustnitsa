@@ -75,6 +75,8 @@ export function useHashRoute(): string[] {
   return parts
 }
 
+const STORED_EVENT = 'manager-ui:stored'
+
 /** A value kept in localStorage (per-browser convenience: the manager's signature, filters). */
 export function useStoredState<T>(key: string, initial: T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(() => {
@@ -83,9 +85,16 @@ export function useStoredState<T>(key: string, initial: T): [T, (v: T) => void] 
       return s === null ? initial : (JSON.parse(s) as T)
     } catch { return initial }
   })
+  // other components using the same key follow the change (e.g. the signature in the menu and under the reply box)
+  useEffect(() => {
+    const h = (e: Event) => { const d = (e as CustomEvent<{ key: string; value: T }>).detail; if (d.key === key) setV(d.value) }
+    window.addEventListener(STORED_EVENT, h)
+    return () => window.removeEventListener(STORED_EVENT, h)
+  }, [key])
   const set = useCallback((nv: T) => {
     setV(nv)
     try { localStorage.setItem(key, JSON.stringify(nv)) } catch { /* storage unavailable */ }
+    window.dispatchEvent(new CustomEvent(STORED_EVENT, { detail: { key, value: nv } }))
   }, [key])
   return [v, set]
 }
