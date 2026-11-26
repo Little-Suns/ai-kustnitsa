@@ -1,0 +1,36 @@
+# Local development on top of docker-compose.yml (never on the public stand):
+#   cp .env.dev .env && docker compose up -d --build      (.env.dev sets COMPOSE_FILE to both files)
+# or explicitly: docker compose --env-file .env.dev -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+# What it adds: internal services on 127.0.0.1 with the same ports as Aspire, Development environment
+# (/openapi/v1.json, /api/deps, CORS "*", non-Secure manager cookie), the Webim mock on 127.0.0.1:5106.
+# Test secrets live in .env.dev; the safe file itself has no defaults for them.
+
+x-dev-env: &dev-env
+  ASPNETCORE_ENVIRONMENT: Development
+
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  catalog:
+    environment: *dev-env
+    ports:
+      - "127.0.0.1:5101:8080"
+
+  knowledge:
+    environment: *dev-env
+    ports:
+      - "127.0.0.1:5102:8080"
+
+  agent:
+    environment: *dev-env
+    ports:
+      - "127.0.0.1:5103:8080"
+
+  chat-gateway:
+    environment: *dev-env
+
+  webim-mock:
+    ports:
+      - "127.0.0.1:5106:8080"

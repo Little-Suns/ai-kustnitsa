@@ -104,6 +104,7 @@ window.SoftlineChat.close(); // закрыть
 (`demo.html`, `empty.html`, `widget.js`). Его origin уже добавлен в CORS gateway (`CHAT_WIDGET_ORIGIN`, по умолчанию `http://localhost:5104`).
 
 ```bash
+cp .env.dev .env   # один раз: тестовые секреты для локального compose (см. корневой README)
 docker compose up -d --build postgres agent chat-gateway widget
 open http://localhost:5104/demo.html
 ```

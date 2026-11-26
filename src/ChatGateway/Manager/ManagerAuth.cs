@@ -22,6 +22,10 @@ public sealed class ManagerOptions
 
     // Optional extra key for session tokens; changing it (or the password) logs everybody out.
     public string Secret { get; set; } = "";
+
+    // Secure flag of the session cookie. Not set — Secure everywhere but Development (the stand is behind HTTPS).
+    // false only for a stand served over plain http on a non-localhost address; the cookie then travels unencrypted.
+    public bool? SecureCookie { get; set; }
 }
 
 // Stateless session token: base64url("login|expiresUnix") + "." + base64url(HMAC-SHA256). The key is derived from the

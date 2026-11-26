@@ -7,3 +7,5 @@
 materials/
 manager-ui/
 widget/
+.env
+.env.*

@@ -105,7 +105,8 @@ public static class ManagerEndpoints
         http.Response.Cookies.Append(ManagerAuth.CookieName, token, new CookieOptions
         {
             HttpOnly = true,
-            Secure = http.Request.IsHttps,
+            Secure = http.Request.IsHttps
+                || (o.SecureCookie ?? !http.RequestServices.GetRequiredService<IHostEnvironment>().IsDevelopment()),
             SameSite = SameSiteMode.Strict,
             Path = "/api/manager",
             Expires = expires,

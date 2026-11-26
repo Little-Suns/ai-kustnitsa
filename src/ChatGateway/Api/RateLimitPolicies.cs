@@ -27,7 +27,7 @@ public static class RateLimitPolicies
 
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
 
-    // Behind a reverse proxy set ASPNETCORE_FORWARDEDHEADERS_ENABLED=true so RemoteIpAddress is the client IP.
+    // Behind a reverse proxy RemoteIpAddress is the client IP only if the proxy is in ForwardedHeaders:KnownNetworks (Program.cs).
     public static IServiceCollection AddGatewayRateLimiting(this IServiceCollection services, RateLimitSettings settings)
     {
         return services.AddRateLimiter(options =>

@@ -4,7 +4,7 @@
 Постановка и архитектура — в [TZ.md](TZ.md), материалы организаторов — в [materials/](materials/README.md).
 API чата — [docs/chat-api.md](docs/chat-api.md), контракт gateway → agent — [docs/agent-contract.md](docs/agent-contract.md),
 кабинет менеджера (очередь обращений, ответы клиенту, метрики) — [docs/manager-api.md](docs/manager-api.md)
-(на стенде логин `manager`, пароль `manager`: `MANAGER_PASSWORD` в compose, `Manager__Password` в окружении).
+(логин `manager`; пароль — `MANAGER_PASSWORD` в `.env` для compose, локально `manager` из `.env.dev` и `Development`).
 Подключение к чату Webim как «Умный бот 2.0» и мок Webim для демо — [docs/webim.md](docs/webim.md).
 
 ## Требования
@@ -24,23 +24,74 @@ dotnet run --project src/AppHost
 
 | Сервис | URL | Health |
 | --- | --- | --- |
-| chat-gateway | http://localhost:5100 (OpenAPI: `/openapi/v1.json`) | `/health` |
+| chat-gateway | http://localhost:5100 (OpenAPI: `/openapi/v1.json`, только в `Development`) | `/health` |
 | catalog | http://localhost:5101 | `/health` |
 | knowledge | http://localhost:5102 | `/health` |
 | agent | http://localhost:5103 | `/health` |
 
-Проверка service discovery: `curl localhost:5103/api/deps` (agent → catalog, knowledge), `curl localhost:5100/api/deps` (gateway → agent).
+Проверка service discovery: `curl localhost:5103/api/deps` (agent → catalog, knowledge), `curl localhost:5100/api/deps` (gateway → agent;
+только в `Development`).
 
-## Запуск через docker compose (стенд)
+## Запуск через docker compose
+
+`docker-compose.yml` — **безопасный вариант для публичного стенда**: наружу публикуются только chat-gateway (5100),
+widget (5104) и manager-ui (5105); postgres, catalog, knowledge, agent и мок Webim доступны только внутри сети compose.
+Секретов по умолчанию нет: без `.env` команда падает с именем переменной
+(`required variable POSTGRES_PASSWORD is missing a value: set POSTGRES_PASSWORD in .env (see .env.example)`).
+
+### Локально (разработка)
 
 ```bash
-docker compose up -d --build
+cp .env.dev .env                 # тестовые секреты + COMPOSE_FILE=docker-compose.yml:docker-compose.dev.yml
+docker compose up -d --build     # с моком Webim: docker compose --profile webim up -d --build
 curl localhost:5100/health
-docker compose down        # -v — удалить и данные Postgres
+docker compose down              # -v — удалить и данные Postgres
 ```
 
-Плюс сервис `widget` (nginx) раздаёт виджет чата и демо-страницу: http://localhost:5104/demo.html, см. [widget/README.md](widget/README.md).
-Те же порты, что и в Aspire, Postgres — на `localhost:5432` (`postgres` / `${POSTGRES_PASSWORD:-postgres}`, база `softline`).
+Без копирования: `docker compose --env-file .env.dev up -d --build`. `docker-compose.dev.yml` добавляет:
+
+- порты всех сервисов на `127.0.0.1` — те же, что в Aspire: gateway 5100, catalog 5101, knowledge 5102, agent 5103,
+  widget 5104 (http://localhost:5104/demo.html, см. [widget/README.md](widget/README.md)), manager-ui 5105,
+  мок Webim 5106, Postgres `localhost:5432` (`postgres` / `postgres`, база `softline`);
+- `ASPNETCORE_ENVIRONMENT=Development` у сервисов: `/openapi/v1.json` и `/api/deps` открыты, cookie кабинета без `Secure`;
+- вход в кабинет `manager` / `manager`, Webim смотрит на мок (`demo-token`, `demo-secret`).
+
+`.env.dev` закоммичен и годится только для локального запуска. Ключ модели (`LLM_*`) допишите в свой `.env`.
+
+### Стенд
+
+```bash
+cp .env.example .env && chmod 600 .env   # заполнить секреты: openssl rand -hex 32
+docker compose up -d --build
+docker compose ps                        # все сервисы (healthy)
+```
+
+| Переменная | Обязательна | Что это |
+| --- | --- | --- |
+| `POSTGRES_PASSWORD` | да | пароль Postgres (hex: он входит в строку подключения). Меняется только на новом томе, иначе `ALTER USER` |
+| `MANAGER_PASSWORD` | да | пароль кабинета менеджера (логин `MANAGER_LOGIN`, по умолчанию `manager`) |
+| `MANAGER_SECRET` | да | ключ подписи сессий кабинета; смена завершает все сессии |
+| `WEBIM_WEBHOOK_SECRET` | да | секрет в пути вебхука Webim; адаптер включается только с `WEBIM_BASE_URL` и `WEBIM_TOKEN` |
+| `PUBLISH_HOST` | нет | интерфейс для 5100/5104/5105: `127.0.0.1`, если перед ними TLS-прокси на этом же хосте; по умолчанию `0.0.0.0` |
+| `COMPOSE_SUBNET` | нет | подсеть сети compose (`172.29.53.0/24`); только из неё gateway доверяет `X-Forwarded-*` |
+| `MANAGER_SECURE_COOKIE` | нет | пусто — cookie кабинета `Secure`; `false` — только для стенда по http не на localhost |
+| `CHAT_ALLOWED_ORIGIN`, `CHAT_WIDGET_ORIGIN`, `MANAGER_UI_ORIGIN` | нет | CORS: сайты с виджетом, демо-страница, кабинет |
+
+Что ещё сделано для открытого стенда:
+
+- `X-Forwarded-For`/`-Proto` gateway принимает только от прокси из `ForwardedHeaders:KnownNetworks`/`KnownProxies`
+  (в compose — подсеть сети compose: nginx кабинета, TLS-прокси в контейнере или на хосте через docker-proxy).
+  **Не задавайте `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`**: он доверяет заголовкам от кого угодно, и клиент обходит
+  rate limit подменой IP. Если 5100 опубликован напрямую на Docker Desktop (не Linux), внешние запросы приходят с адреса
+  шлюза сети compose — заголовки тоже будут доверенными; на стенде используйте Linux или TLS-прокси.
+- Тело запроса к gateway — не больше 64 КБ (`Kestrel:Limits:MaxRequestBodySize`), к внутренним сервисам — 4 МБ.
+- `/openapi/v1.json` и `/api/deps` в gateway — только в `Development`.
+- Cookie кабинета — `Secure` вне `Development` (кабинет по http на localhost браузер всё равно принимает).
+- Логи Docker: `json-file`, 5 файлов по 20 МБ на контейнер. Healthcheck: .NET-сервисы — `GET /alive`
+  (`HEALTHCHECK` в `Dockerfile`), nginx — `wget`; зависимости стартуют по `service_healthy`.
+- Теги образов закреплены: `pgvector/pgvector:0.8.7-pg17`, `nginx:1.27.5-alpine`, `node:22.23.5-alpine`,
+  `mcr.microsoft.com/dotnet/sdk:10.0.404` / `aspnet:10.0.15`.
+
 Один `Dockerfile` на все сервисы, сервис выбирается `--build-arg SERVICE=<Project>`.
 
 ## Тесты
@@ -308,7 +359,7 @@ dotnet user-secrets set "Parameters:llm-embedding-model" "<модель>" --proj
 ```
 
 docker compose: переменные `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_CHAT_MODEL`, `LLM_EMBEDDING_MODEL`,
-`LLM_EMBEDDING_DIMENSIONS` в окружении или в `.env` рядом с `docker-compose.yml` (он в `.gitignore`).
+`LLM_EMBEDDING_DIMENSIONS` в окружении или в `.env` рядом с `docker-compose.yml` (он в `.gitignore`; шаблон — `.env.example`).
 
 Без настроек сервисы стартуют, а ошибка с именем недостающего ключа возникает при первом обращении к модели.
 
