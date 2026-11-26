@@ -68,10 +68,16 @@ services:
   chat-gateway:
     restart: unless-stopped
     build: { context: ., args: { SERVICE: ChatGateway } }
-    depends_on: [agent]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      agent:
+        condition: service_started
     environment:
-      ASPNETCORE_ENVIRONMENT: Production
+      <<: *env
       services__agent__http__0: http://agent:8080
+      # Site allowed to embed the widget (CORS); more sites: Cors__AllowedOrigins__1, __2, ...
+      Cors__AllowedOrigins__0: ${CHAT_ALLOWED_ORIGIN:-https://store.softline.ru}
     ports:
       - "5100:8080"
 

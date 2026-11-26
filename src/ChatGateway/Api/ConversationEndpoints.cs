@@ -1,0 +1,175 @@
+using ChatGateway.Conversations;
+using ChatGateway.Data;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace ChatGateway.Api;
+
+public static class ConversationEndpoints
+{
+    public const int MaxMessageLength = 4000;
+    public const int MaxHistoryMessages = 500;
+    private const int EventBatchSize = 200;
+
+    public static IEndpointRouteBuilder MapConversationApi(this IEndpointRouteBuilder app)
+    {
+        var api = app.MapGroup("/api/conversations").WithTags("Conversations");
+
+        api.MapPost("", CreateConversation)
+            .RequireRateLimiting(RateLimitPolicies.CreateConversation)
+            .WithSummary("Start a conversation")
+            .WithDescription("Returns the conversation id and its access token. The token is required by every other "
+                + "endpoint: \"Authorization: Bearer <token>\" or \"?access_token=<token>\".");
+
+        var conversation = api.MapGroup("/{id:guid}")
+            .AddEndpointFilter<ConversationAuthFilter>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        conversation.MapPost("/messages", SendMessage)
+            .RequireRateLimiting(RateLimitPolicies.SendMessage)
+            .WithSummary("Send a user message")
+            .WithDescription("Saves the message and starts a turn of the agent. The answer arrives via /events.");
+
+        conversation.MapGet("/messages", GetHistory)
+            .WithSummary("Message history")
+            .WithDescription("Final user and assistant messages. lastEventId — pass it to /events to continue "
+                + "from this point without gaps or duplicates.");
+
+        conversation.MapGet("/events", StreamEvents)
+            .WithSummary("Event stream (SSE)")
+            .WithDescription("text/event-stream with events status, text-delta, message, handoff, error. "
+                + "Resume with the Last-Event-ID header or ?lastEventId=N. Heartbeat: comment line every 15 s.")
+            .Produces(StatusCodes.Status200OK, contentType: "text/event-stream");
+
+        return app;
+    }
+
+    private static async Task<Created<CreateConversationResponse>> CreateConversation(
+        GatewayDbContext db, TimeProvider time, CancellationToken ct)
+    {
+        var token = ConversationToken.Generate();
+        var conversation = new Conversation
+        {
+            Id = Guid.CreateVersion7(),
+            TokenHash = ConversationToken.Hash(token),
+            CreatedAt = time.GetUtcNow(),
+        };
+        db.Conversations.Add(conversation);
+        await db.SaveChangesAsync(ct);
+
+        return TypedResults.Created(
+            $"/api/conversations/{conversation.Id}",
+            new CreateConversationResponse(conversation.Id, token, conversation.CreatedAt));
+    }
+
+    private static async Task<Results<Accepted<SendMessageResponse>, ValidationProblem>> SendMessage(
+        Guid id, SendMessageRequest request, EventStore events, TurnDispatcher turns, TimeProvider time, CancellationToken ct)
+    {
+        var text = request.Text?.Trim() ?? "";
+        if (text.Length is 0 or > MaxMessageLength)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["text"] = [$"Text must be 1..{MaxMessageLength} characters"],
+            });
+        }
+
+        var messageId = Guid.CreateVersion7();
+        var eventId = await events.AppendMessageAsync(new ChatMessage
+        {
+            Id = messageId,
+            ConversationId = id,
+            TurnId = messageId,
+            Role = ChatRoles.User,
+            Text = text,
+            CreatedAt = time.GetUtcNow(),
+        }, ct);
+        turns.Enqueue(id, messageId);
+
+        return TypedResults.Accepted($"/api/conversations/{id}/messages", new SendMessageResponse(messageId, eventId));
+    }
+
+    private static async Task<Ok<HistoryResponse>> GetHistory(Guid id, GatewayDbContext db, CancellationToken ct)
+    {
+        var lastEventId = await db.Conversations.AsNoTracking()
+            .Where(c => c.Id == id).Select(c => c.LastEventId).SingleAsync(ct);
+        var messages = await db.Messages.AsNoTracking()
+            .Where(m => m.ConversationId == id)
+            .OrderByDescending(m => m.EventId)
+            .Take(MaxHistoryMessages)
+            .ToListAsync(ct);
+        messages.Reverse();
+
+        return TypedResults.Ok(new HistoryResponse(messages.Select(EventStore.ToDto).ToList(), lastEventId));
+    }
+
+    private static async Task StreamEvents(
+        Guid id,
+        HttpContext http,
+        GatewayDbContext db,
+        ConversationNotifier notifier,
+        IConfiguration config,
+        [FromHeader(Name = "Last-Event-ID")] string? lastEventIdHeader,
+        [FromQuery] long? lastEventId)
+    {
+        var ct = http.RequestAborted;
+        var heartbeat = TimeSpan.FromSeconds(config.GetValue("Sse:HeartbeatSeconds", 15));
+        var last = long.TryParse(lastEventIdHeader, out var fromHeader) ? fromHeader : lastEventId ?? 0;
+
+        http.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
+        http.Response.ContentType = "text/event-stream; charset=utf-8";
+        http.Response.Headers.CacheControl = "no-cache, no-transform";
+        http.Response.Headers["X-Accel-Buffering"] = "no";
+
+        var writer = new StreamWriter(http.Response.Body) { NewLine = "\n" };
+        try
+        {
+            await writer.WriteAsync("retry: 2000\n\n");
+            await writer.FlushAsync(ct);
+
+            while (!ct.IsCancellationRequested)
+            {
+                // Take the signal before reading so an event committed in between wakes us up.
+                var signal = notifier.WaitAsync(id);
+                var batch = await db.Events.AsNoTracking()
+                    .Where(e => e.ConversationId == id && e.Id > last)
+                    .OrderBy(e => e.Id)
+                    .Take(EventBatchSize)
+                    .ToListAsync(ct);
+
+                foreach (var ev in batch)
+                {
+                    await writer.WriteAsync($"id: {ev.Id}\nevent: {ev.Type}\ndata: {ev.Data}\n\n");
+                    last = ev.Id;
+                }
+
+                if (batch.Count > 0)
+                {
+                    await writer.FlushAsync(ct);
+                }
+
+                if (batch.Count == EventBatchSize)
+                {
+                    continue;
+                }
+
+                var woke = await Task.WhenAny(signal, Task.Delay(heartbeat, ct));
+                if (woke != signal && !ct.IsCancellationRequested)
+                {
+                    await writer.WriteAsync(": ping\n\n");
+                    await writer.FlushAsync(ct);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Client went away.
+        }
+        catch (IOException) when (ct.IsCancellationRequested)
+        {
+        }
+    }
+}

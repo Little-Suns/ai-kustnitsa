@@ -2,6 +2,7 @@
 
 ИИ-агент в чате store.softline.ru: подбор продукта, ответы на вопросы, черновик КП, передача менеджеру.
 Постановка и архитектура — в [TZ.md](TZ.md), материалы организаторов — в [materials/](materials/README.md).
+API чата — [docs/chat-api.md](docs/chat-api.md), контракт gateway → agent — [docs/agent-contract.md](docs/agent-contract.md).
 
 ## Требования
 
@@ -20,7 +21,7 @@ dotnet run --project src/AppHost
 
 | Сервис | URL | Health |
 | --- | --- | --- |
-| chat-gateway | http://localhost:5100 | `/health` |
+| chat-gateway | http://localhost:5100 (OpenAPI: `/openapi/v1.json`) | `/health` |
 | catalog | http://localhost:5101 | `/health` |
 | knowledge | http://localhost:5102 | `/health` |
 | agent | http://localhost:5103 | `/health` |
@@ -45,7 +46,8 @@ dotnet build
 dotnet test
 ```
 
-Тесты не требуют Docker: сервис поднимается через `WebApplicationFactory` с `Database:MigrateOnStartup=false`.
+Smoke-тесты не требуют Docker: сервис поднимается через `WebApplicationFactory` с `Database:MigrateOnStartup=false`.
+Интеграционные тесты `ChatGateway.Tests` поднимают Postgres через Testcontainers — нужен запущенный Docker.
 
 ## Раскладка
 
@@ -54,7 +56,7 @@ src/
   AppHost/          Aspire: Postgres + сервисы, связи
   ServiceDefaults/  OpenTelemetry, health checks (/health, /alive), service discovery, resilience HttpClient,
                     подключение к БД (AddServiceDb) и миграции при старте (MigrateDbAsync)
-  ChatGateway/      API чата (REST + SSE)
+  ChatGateway/      API чата (REST + SSE), диалоги и журнал событий   — схема gateway
   Agent/            диалог, слоты, инструменты, журнал        — схема agent
   Catalog/          фид, группы, поиск, pick_offer, КП          — схема catalog
   Knowledge/        обход базы знаний, поиск                    — схема knowledge
@@ -64,7 +66,7 @@ tests/<Service>.Tests/  xUnit; Llm.Tests — с фейковым OpenAI-совм
 
 ## База данных
 
-- Одна PostgreSQL с pgvector, база `softline`, **схема на сервис** (`catalog`, `knowledge`, `agent`; gateway без БД).
+- Одна PostgreSQL с pgvector, база `softline`, **схема на сервис** (`gateway`, `catalog`, `knowledge`, `agent`).
 - Строка подключения у всех одна: `ConnectionStrings:db` (Aspire передаёт через `WithReference`, compose — через `ConnectionStrings__db`).
 - EF Core + Npgsql + `Pgvector.EntityFrameworkCore`. У каждого сервиса свой `DbContext` со своей схемой
   и своей таблицей `__EFMigrationsHistory` в ней. Миграции применяются при старте сервиса (с ретраями).
