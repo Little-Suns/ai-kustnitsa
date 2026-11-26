@@ -11,13 +11,15 @@ public sealed record CreateQuoteItem([property: JsonPropertyName("offer_id")] Js
 public sealed record CreateQuoteRequest(
     List<CreateQuoteItem>? Items,
     [property: JsonPropertyName("customer_name")] string? CustomerName,
-    string? Payment);
+    string? Payment,
+    [property: JsonPropertyName("idempotency_key")] string? IdempotencyKey = null);
 
 public static class QuoteEndpoints
 {
     public const int MaxItems = 50;
     public const int MaxQty = 100_000;
     public const int MaxCustomerName = 300;
+    public const int MaxIdempotencyKey = 200;
 
     // Relative on purpose: the gateway (the public entry point) proxies it, the agent prefixes its own base.
     public static string PublicUrl(Guid id) => $"/api/quotes/{id}.pdf";
@@ -72,6 +74,12 @@ public static class QuoteEndpoints
             return (null, Error($"customer_name is longer than {MaxCustomerName} characters"));
         }
 
+        var idempotencyKey = string.IsNullOrWhiteSpace(request.IdempotencyKey) ? null : request.IdempotencyKey.Trim();
+        if (idempotencyKey is { Length: > MaxIdempotencyKey })
+        {
+            return (null, Error($"idempotency_key is longer than {MaxIdempotencyKey} characters"));
+        }
+
         var payment = request.Payment?.Trim().ToLowerInvariant();
         if (payment is not (QuoteService.Prepay or QuoteService.Postpay))
         {
@@ -110,7 +118,7 @@ public static class QuoteEndpoints
 
         return errors.Count > 0
             ? (null, Rejected("Некорректные позиции", errors))
-            : (new QuoteInput(parsed, customer, payment), null);
+            : (new QuoteInput(parsed, customer, payment, idempotencyKey), null);
     }
 
     private static object Created(QuoteCreated c) => new

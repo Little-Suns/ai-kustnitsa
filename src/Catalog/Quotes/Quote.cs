@@ -24,6 +24,9 @@ public sealed class Quote
     public decimal Total { get; set; }
     public decimal Vat { get; set; }
     public required byte[] Pdf { get; set; }
+
+    // Set by the caller (the agent: turn + positions): a retried create_quote returns this quote instead of a new one.
+    public string? IdempotencyKey { get; set; }
 }
 
 public sealed class QuoteConfiguration : IEntityTypeConfiguration<Quote>
@@ -44,6 +47,8 @@ public sealed class QuoteConfiguration : IEntityTypeConfiguration<Quote>
         e.Property(x => x.Total).HasColumnName("total").HasColumnType("numeric(16,2)");
         e.Property(x => x.Vat).HasColumnName("vat").HasColumnType("numeric(16,2)");
         e.Property(x => x.Pdf).HasColumnName("pdf");
+        e.Property(x => x.IdempotencyKey).HasColumnName("idempotency_key");
         e.HasIndex(x => x.Number).IsUnique();
+        e.HasIndex(x => x.IdempotencyKey).IsUnique().HasFilter("idempotency_key IS NOT NULL");
     }
 }
