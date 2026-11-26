@@ -5,6 +5,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 builder.AddServiceDb<CatalogDbContext>(CatalogDbContext.Schema);
+builder.AddLlm();
 
 builder.Services.Configure<FeedOptions>(builder.Configuration.GetSection(FeedOptions.Section));
 builder.Services.AddSingleton<FeedImporter>();

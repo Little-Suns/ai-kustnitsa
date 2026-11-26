@@ -11,6 +11,12 @@ x-service: &service
 x-env: &env
   ASPNETCORE_ENVIRONMENT: Production
   ConnectionStrings__db: Host=postgres;Port=5432;Database=softline;Username=postgres;Password=${POSTGRES_PASSWORD:-postgres}
+  # Model provider: set LLM_* in the shell or in .env (git-ignored), see README «Настройка модели».
+  Llm__BaseUrl: ${LLM_BASE_URL:-}
+  Llm__ApiKey: ${LLM_API_KEY:-}
+  Llm__ChatModel: ${LLM_CHAT_MODEL:-}
+  Llm__EmbeddingModel: ${LLM_EMBEDDING_MODEL:-}
+  Llm__EmbeddingDimensions: ${LLM_EMBEDDING_DIMENSIONS:-1536}
 
 services:
   postgres:

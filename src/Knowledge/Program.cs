@@ -4,6 +4,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 builder.AddServiceDb<KnowledgeDbContext>(KnowledgeDbContext.Schema);
+builder.AddLlm();
 
 var app = builder.Build();
 
