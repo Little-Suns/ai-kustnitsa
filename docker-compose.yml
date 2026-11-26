@@ -35,6 +35,9 @@ services:
     build: { context: ., args: { SERVICE: Catalog } }
     environment:
       <<: *env
+      Feed__Path: /feed/store-softline-feed.xml.gz
+    volumes:
+      - ./materials/feed:/feed:ro   # materials/ is in .dockerignore, the feed is mounted, not baked in
     ports:
       - "5101:8080"
 
