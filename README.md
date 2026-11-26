@@ -363,6 +363,10 @@ OpenAI-совместимый API. Провайдер меняется толь�
 | `EmbeddingBatchSize` | 64 | сколько текстов в одном запросе эмбеддингов |
 | `InputPricePerMillionTokens`, `OutputPricePerMillionTokens` | — | цена за 1M токенов, если задана — считается стоимость |
 
+Выбранный провайдер — [polza.ai](https://polza.ai) (OpenAI-совместимый агрегатор, оплата в рублях):
+`BaseUrl=https://api.polza.ai/api/v1`, `ChatModel=minimax/minimax-m3.1-flash`,
+`EmbeddingModel=openai/text-embedding-3-small`, `EmbeddingDimensions=1536`. Ключ — у владельца аккаунта, в репо его нет.
+
 Aspire: значения — параметры AppHost (`llm-base-url`, `llm-api-key`, `llm-chat-model`, `llm-embedding-model`,
 `llm-embedding-dimensions`, ключ — секретный). В сервисы передаются только заданные параметры, незаданные не блокируют
 запуск. Значения кладём в user-secrets:
