@@ -382,6 +382,7 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
     pending: [],           // local user bubbles waiting for the echo: { text, msg, id }
     texts: new Map(),      // user message id (= turnId) -> text, for "retry"
     active: new Set(),     // turnIds without a final event yet
+    done: new Set(),       // turnIds that already got their final event (or went to the manager)
     unread: 0,
     isOpen: false,
   };
@@ -463,8 +464,9 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
   function fillMessage(msg, m) {
     msg.textContent = '';
     if (m.role !== 'user' && m.role !== 'assistant') {
-      const who = m.author || m.authorName || m.name;
-      msg.append(h('div', { class: 'sign', text: 'Менеджер' + (who ? ' · ' + who : '') }));
+      // manager message: signed with the manager's name (author: {role: "manager", name})
+      const who = String((m.author && typeof m.author === 'object' ? m.author.name : m.author) || '').trim();
+      msg.append(h('div', { class: 'sign', text: who || 'Менеджер' }));
     }
     const bubble = h('div', { class: 'bubble' });
     if (m.role === 'user') bubble.textContent = m.text || ''; else bubble.append(markdown(m.text));
@@ -513,6 +515,7 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
   }
 
   function finishTurn(turnId) {
+    S.done.add(turnId);
     S.active.delete(turnId);
     if (!S.active.size) setStatus(null);
   }
@@ -528,6 +531,7 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
         announce(data.text || '');
         break;
       case 'status':
+        if (data.code === 'waiting_manager') { finishTurn(data.turnId); break; } // the dialog is with a manager
         S.active.add(data.turnId);
         setStatus(data.text || 'Думаю…');
         break;
@@ -743,6 +747,7 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
       S.texts.set(r.messageId, text);
       if (S.rendered.has(r.messageId)) return; // echo already matched this bubble
       p.id = r.messageId;
+      if (S.done.has(r.messageId)) { if (!S.active.size) setStatus(null); return; } // already answered / with the manager
       S.active.add(r.messageId);
       if (statusRow.lastChild.textContent === 'Отправляю…') setStatus('Думаю…');
     } catch (e) {
