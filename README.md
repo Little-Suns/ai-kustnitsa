@@ -181,6 +181,32 @@ curl -s -XPOST localhost:5101/tools/search_products -H 'content-type: applicatio
 На реальном фиде (12 538 карточек, без эмбеддингов): p50 6 мс, p95 17 мс по HTTP на localhost (240 запросов, с фильтрами и без).
 Векторный запрос на 12,5 тыс. × 1536 по HNSW — 5–55 мс.
 
+### КП (`create_quote`)
+
+`POST /tools/create_quote {items: [{offer_id, qty}], customer_name, payment: prepay|postpay}` →
+`{quote_id, number, url, total, vat, vat_note?, valid_until, items[]}`; PDF — `GET /quotes/{id}.pdf` в catalog,
+снаружи — через gateway `GET /api/quotes/{id}.pdf` (`url` в ответе относительный, базу подставляет агент/виджет).
+
+- Позиции только из `catalog.offers` с `available && price > 0`, иначе 400 `{status: "invalid", error, items: [{index, offer_id, reason}]}`
+  с причиной по каждой позиции. Одна позиция дважды — одна строка с суммой количеств.
+- Цена из фида итоговая и не пересчитывается: сумма строки = `price × qty`, «в т.ч. НДС» = сумма × 22/122 с округлением
+  до копеек по строке, итог = сумма строк. ПО из реестра (`in_ru_registry`) — «без НДС» (подп. 26 п. 2 ст. 149 НК РФ).
+- Номер `КП-ГГГГММДД-NNNN` (сквозная последовательность `catalog.quote_numbers`), дата по Москве.
+- PDF на QuestPDF (Community license) по структуре `materials/kp-template.pdf`, шрифт PT Sans (OFL) встроен в сборку.
+  Без логотипа-картинки, печати и подписи; плашка и водяной знак «Черновик — проверяется менеджером».
+- Хранение: `catalog.quotes` — позиции (jsonb), суммы и сам PDF (`bytea`); КП не меняется, даже если цены в фиде поменялись.
+- Настройки — секция `Quote` в `src/Catalog/appsettings.json`:
+
+| Ключ | По умолчанию |
+| --- | --- |
+| `VatRate` | 22 |
+| `RuRegistryVatExempt` | true |
+| `ValidDays` | 10 |
+| `DeliveryTerm` | «1–3 рабочих дня, электронная поставка» |
+| `NumberPrefix`, `TimeZone` | `КП`, `Europe/Moscow` |
+| `CompanyName`, `LegalName`, `Address` (строки через `\n`), `Contacts`, `Sites` | реквизиты из шаблона |
+| `SignerName`, `SignerTitle`, `DraftMark` | подписант из шаблона, текст плашки |
+
 ## Настройка модели
 
 Доступ к LLM и эмбеддингам — библиотека `src/Llm` поверх Microsoft.Extensions.AI и OpenAI SDK, подходит любой

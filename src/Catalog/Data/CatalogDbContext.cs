@@ -1,3 +1,4 @@
+using Catalog.Quotes;
 using Microsoft.EntityFrameworkCore;
 
 namespace Catalog.Data;
@@ -9,6 +10,7 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Offer> Offers => Set<Offer>();
     public DbSet<ProductGroup> ProductGroups => Set<ProductGroup>();
+    public DbSet<Quote> Quotes => Set<Quote>();
 
     private const string SearchFtsSql =
         "setweight(to_tsvector('russian'::regconfig, name || ' ' || coalesce(vendor, '')), 'A') || " +
@@ -22,6 +24,8 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.HasPostgresExtension("vector");
+        modelBuilder.HasSequence<long>(QuoteConfiguration.NumberSequence);
+        modelBuilder.ApplyConfiguration(new QuoteConfiguration());
 
         // Column names are spelled out: the feed importer writes these tables with binary COPY (Feed/FeedImporter).
         modelBuilder.Entity<Category>(e =>
