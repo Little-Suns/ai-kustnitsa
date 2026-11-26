@@ -77,12 +77,15 @@ public static class ToolCatalog
             },"required":["items"]}
             """),
         Declare(ToolNames.Handoff,
-            "Передать диалог менеджеру: нет цены или товар недоступен, госзакупка/тендер, документы по старым заказам, " +
-            "жалоба, клиент просит человека, вопрос вне каталога и базы знаний.",
+            "Передать диалог менеджеру. Причины: no_price — нет цены или товар недоступен; public_procurement — госзакупка, " +
+            "тендер, 44-ФЗ/223-ФЗ; special_terms — особые условия (отсрочка, скидка, нестандартный договор, большой объём); " +
+            "complaint — жалоба; human_requested — клиент просит человека; not_found — нет в каталоге и базе знаний; " +
+            "other — прочее (документы по старым заказам и т. п.). После передачи диалог ведёт менеджер.",
             """
             {"type":"object","properties":{
-              "reason":{"type":"string","enum":["no_price","gov_procurement","old_order","complaint","user_request","out_of_scope","other"]},
-              "summary":{"type":"string","description":"Кратко для менеджера: что нужно клиенту, что уже подобрано"}
+              "reason":{"type":"string","enum":["no_price","public_procurement","special_terms","complaint","human_requested","not_found","other"]},
+              "summary":{"type":"string","description":"Кратко для менеджера: что нужно клиенту, что уже подобрано"},
+              "slots":{"type":"object","description":"Что известно о потребности (как в update_slots), если ещё не записано","additionalProperties":{"type":"string"}}
             },"required":["reason","summary"]}
             """),
         Declare(ToolNames.UpdateSlots,

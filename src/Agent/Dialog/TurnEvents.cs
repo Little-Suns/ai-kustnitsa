@@ -1,5 +1,6 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Unicode;
 
@@ -24,7 +25,9 @@ public sealed record TextDeltaEvent(string Text) : TurnEvent("text-delta");
 public sealed record MessageEvent(string Text, IReadOnlyList<Button>? Buttons = null, IReadOnlyList<Attachment>? Attachments = null)
     : TurnEvent("message");
 
-public sealed record HandoffEvent(string? TicketId, string? Reason, string? Text) : TurnEvent("handoff");
+/// <summary>The dialog goes to a manager: the gateway opens the ticket from it (summary and slots are for the manager).</summary>
+public sealed record HandoffEvent(string? TicketId, string? Reason, string? Text, string? Summary = null, JsonObject? Slots = null)
+    : TurnEvent("handoff");
 
 public sealed record ErrorEvent(string Code, string? Message) : TurnEvent("error");
 

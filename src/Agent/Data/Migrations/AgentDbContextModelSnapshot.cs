@@ -23,6 +23,8 @@ namespace Agent.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("ticket_number_seq");
+
             modelBuilder.Entity("Agent.Data.DialogMessageRow", b =>
                 {
                     b.Property<long>("Id")
