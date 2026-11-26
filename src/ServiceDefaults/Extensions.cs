@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
@@ -17,6 +19,7 @@ public static class Extensions
 {
     private const string HealthEndpointPath = "/health";
     private const string AlivenessEndpointPath = "/alive";
+    public const string MaxRequestBodySizeKey = "Kestrel:Limits:MaxRequestBodySize";
 
     public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
@@ -25,6 +28,14 @@ public static class Extensions
         builder.AddDefaultHealthChecks();
 
         builder.Services.AddServiceDiscovery();
+
+        // Request body limit from Kestrel:Limits:MaxRequestBodySize (bytes). The generic host does not bind Kestrel
+        // limits from configuration, so it is applied here; not set — Kestrel's default (30 MB).
+        var maxRequestBodySize = builder.Configuration.GetValue<long?>(MaxRequestBodySizeKey);
+        if (maxRequestBodySize is not null)
+        {
+            builder.Services.Configure<KestrelServerOptions>(o => o.Limits.MaxRequestBodySize = maxRequestBodySize);
+        }
 
         builder.Services.ConfigureHttpClientDefaults(http =>
         {
