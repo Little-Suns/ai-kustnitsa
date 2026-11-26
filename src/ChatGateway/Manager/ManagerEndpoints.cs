@@ -12,7 +12,8 @@ namespace ChatGateway.Manager;
 
 public sealed record LoginRequest(string? Login, string? Password);
 
-public sealed record LoginResponse(string Token, DateTimeOffset ExpiresAt, string Name);
+// The session itself is only in the HttpOnly cookie: a token in the body would be readable by any script on the page.
+public sealed record LoginResponse(DateTimeOffset ExpiresAt, string Name);
 
 public sealed record TicketDto(
     string TicketId,
@@ -59,9 +60,9 @@ public static class ManagerEndpoints
         api.MapPost("/login", Login)
             .RequireRateLimiting(RateLimitPolicies.ManagerLogin)
             .WithSummary("Log in to the manager cabinet")
-            .WithDescription("One login/password from the configuration (Manager:Login, Manager:Password). Returns a bearer "
-                + "token and also sets it as an HttpOnly cookie.");
-        api.MapPost("/logout", Logout).WithSummary("Clear the session cookie");
+            .WithDescription("One login/password from the configuration (Manager:Login, Manager:Password). The session is "
+                + "an HttpOnly cookie; the body has only its expiry and the manager name.");
+        api.MapPost("/logout", Logout).WithSummary("End the session: revoked on the server, cookie cleared");
 
         var secured = api.MapGroup("").AddEndpointFilter<ManagerAuthFilter>()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
@@ -111,11 +112,25 @@ public static class ManagerEndpoints
             Path = "/api/manager",
             Expires = expires,
         });
-        return TypedResults.Ok(new LoginResponse(token, expires, o.Name));
+        return TypedResults.Ok(new LoginResponse(expires, o.Name));
     }
 
-    private static NoContent Logout(HttpContext http)
+    // The token stays valid by signature until it expires, so logout records its session id as revoked (a copied cookie
+    // stops working too). Expired revocations are cleaned up here — logouts are rare.
+    private static async Task<NoContent> Logout(
+        HttpContext http, GatewayDbContext db, IOptions<ManagerOptions> options, TimeProvider time, CancellationToken ct)
     {
+        var now = time.GetUtcNow();
+        if (ManagerAuth.Validate(options.Value, ManagerAuth.Read(http.Request), now) is { } session)
+        {
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO gateway.revoked_manager_sessions (session_id, expires_at)
+                VALUES ({session.Id}, {session.ExpiresAt})
+                ON CONFLICT (session_id) DO NOTHING
+                """, ct);
+            await db.RevokedManagerSessions.Where(r => r.ExpiresAt < now).ExecuteDeleteAsync(ct);
+        }
+
         http.Response.Cookies.Delete(ManagerAuth.CookieName, new CookieOptions { Path = "/api/manager" });
         return TypedResults.NoContent();
     }
@@ -199,28 +214,24 @@ public static class ManagerEndpoints
         string ticketId, TicketActionRequest? request, GatewayDbContext db, IOptions<ManagerOptions> options, TimeProvider time,
         CancellationToken ct)
     {
-        var ticket = await db.Tickets.FirstOrDefaultAsync(t => t.Id == ticketId, ct);
+        // One conditional UPDATE: a ticket closed or returned meanwhile by someone else is not reopened.
+        var now = time.GetUtcNow();
+        var name = Name(request?.Name, options.Value);
+        var updated = await db.Tickets
+            .Where(t => t.Id == ticketId && TicketStatuses.Active.Contains(t.Status))
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(t => t.Status, t => t.Status == TicketStatuses.Open ? TicketStatuses.InProgress : t.Status)
+                .SetProperty(t => t.ManagerName, name)
+                .SetProperty(t => t.TakenAt, t => t.TakenAt ?? now)
+                .SetProperty(t => t.UpdatedAt, now), ct);
+
+        var ticket = await db.Tickets.AsNoTracking().FirstOrDefaultAsync(t => t.Id == ticketId, ct);
         if (ticket is null)
         {
             return TypedResults.NotFound();
         }
 
-        if (!TicketStatuses.IsActive(ticket.Status))
-        {
-            return NotActive(ticket);
-        }
-
-        var now = time.GetUtcNow();
-        if (ticket.Status == TicketStatuses.Open)
-        {
-            ticket.Status = TicketStatuses.InProgress;
-        }
-
-        ticket.ManagerName = Name(request?.Name, options.Value);
-        ticket.TakenAt ??= now;
-        ticket.UpdatedAt = now;
-        await db.SaveChangesAsync(ct);
-        return TypedResults.Ok(new TicketActionResponse(ToDto(ticket), null));
+        return updated == 0 ? NotActive(ticket) : TypedResults.Ok(new TicketActionResponse(ToDto(ticket), null));
     }
 
     private static async Task<Results<Ok<TicketActionResponse>, NotFound, ProblemHttpResult, ValidationProblem>> Reply(

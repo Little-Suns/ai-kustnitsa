@@ -141,6 +141,24 @@ namespace ChatGateway.Data.Migrations
                     b.ToTable("events", "gateway");
                 });
 
+            modelBuilder.Entity("ChatGateway.Data.RevokedManagerSession", b =>
+                {
+                    b.Property<string>("SessionId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("session_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.HasKey("SessionId");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.ToTable("revoked_manager_sessions", "gateway");
+                });
+
             modelBuilder.Entity("ChatGateway.Data.Ticket", b =>
                 {
                     b.Property<string>("Id")

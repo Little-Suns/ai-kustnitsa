@@ -10,6 +10,7 @@ public sealed class GatewayDbContext(DbContextOptions<GatewayDbContext> options)
     public DbSet<ConversationEvent> Events => Set<ConversationEvent>();
     public DbSet<ChatMessage> Messages => Set<ChatMessage>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
+    public DbSet<RevokedManagerSession> RevokedManagerSessions => Set<RevokedManagerSession>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -83,7 +84,24 @@ public sealed class GatewayDbContext(DbContextOptions<GatewayDbContext> options)
             e.HasIndex(x => x.CreatedAt);
             e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
         });
+
+        modelBuilder.Entity<RevokedManagerSession>(e =>
+        {
+            e.ToTable("revoked_manager_sessions");
+            e.HasKey(x => x.SessionId);
+            e.Property(x => x.SessionId).HasColumnName("session_id").HasMaxLength(64);
+            e.Property(x => x.ExpiresAt).HasColumnName("expires_at");
+            e.HasIndex(x => x.ExpiresAt);
+        });
     }
+}
+
+// A manager session ended by logout before its token expired (ManagerAuth). Kept until the token would expire anyway.
+public sealed class RevokedManagerSession
+{
+    public required string SessionId { get; set; }
+
+    public DateTimeOffset ExpiresAt { get; set; }
 }
 
 public sealed class Conversation

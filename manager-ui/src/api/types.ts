@@ -110,7 +110,7 @@ export interface Metrics {
   days: { date: string; conversations: number; tickets: number }[]
 }
 
-export interface LoginResult { token: string; expiresAt: string; name: string }
+export interface LoginResult { expiresAt: string; name: string }
 
 // «База знаний»: articles the knowledge service learned from resolved dialogs (docs/knowledge-learning.md).
 

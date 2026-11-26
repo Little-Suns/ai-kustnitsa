@@ -2,6 +2,8 @@ using System.Buffers.Text;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using ChatGateway.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace ChatGateway.Manager;
@@ -28,8 +30,9 @@ public sealed class ManagerOptions
     public bool? SecureCookie { get; set; }
 }
 
-// Stateless session token: base64url("login|expiresUnix") + "." + base64url(HMAC-SHA256). The key is derived from the
-// login, the password and Manager:Secret, so a new password invalidates old sessions. Sent as a bearer token or cookie.
+// Session token: base64url("login|expiresUnix|sessionId") + "." + base64url(HMAC-SHA256). The key is derived from the
+// login, the password and Manager:Secret, so a new password invalidates old sessions. Logout puts the session id into
+// gateway.revoked_manager_sessions until the token would expire. Travels only as an HttpOnly cookie: never in a body.
 public static class ManagerAuth
 {
     public const string CookieName = "manager_session";
@@ -44,16 +47,18 @@ public static class ManagerAuth
     public static (string Token, DateTimeOffset ExpiresAt) Issue(ManagerOptions o, DateTimeOffset now)
     {
         var expires = now.AddHours(Math.Max(1, o.SessionHours));
-        var payload = $"{o.Login}|{expires.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)}";
+        var sessionId = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
+        var payload = $"{o.Login}|{expires.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)}|{sessionId}";
         var body = Encoding.UTF8.GetBytes(payload);
         return (Base64Url.EncodeToString(body) + "." + Base64Url.EncodeToString(Sign(o, body)), expires);
     }
 
-    public static bool Validate(ManagerOptions o, string? token, DateTimeOffset now)
+    // The session of a well-signed, unexpired token; null otherwise. Revocation is checked by the caller (database).
+    public static ManagerSession? Validate(ManagerOptions o, string? token, DateTimeOffset now)
     {
         if (!IsConfigured(o) || string.IsNullOrEmpty(token) || token.Split('.') is not [var payload, var signature])
         {
-            return false;
+            return null;
         }
 
         try
@@ -61,32 +66,26 @@ public static class ManagerAuth
             var body = Base64Url.DecodeFromChars(payload);
             if (!CryptographicOperations.FixedTimeEquals(Sign(o, body), Base64Url.DecodeFromChars(signature)))
             {
-                return false;
+                return null;
             }
 
-            var parts = Encoding.UTF8.GetString(body).Split('|');
-            return parts.Length == 2
-                && parts[0] == o.Login
-                && long.TryParse(parts[1], CultureInfo.InvariantCulture, out var exp)
-                && DateTimeOffset.FromUnixTimeSeconds(exp) > now;
+            return Encoding.UTF8.GetString(body).Split('|') is [var login, var exp, var sessionId]
+                && login == o.Login
+                && sessionId.Length > 0
+                && long.TryParse(exp, CultureInfo.InvariantCulture, out var expUnix)
+                && DateTimeOffset.FromUnixTimeSeconds(expUnix) is var expires
+                && expires > now
+                    ? new ManagerSession(sessionId, expires)
+                    : null;
         }
         catch (FormatException)
         {
-            return false;
+            return null;
         }
     }
 
-    // "Authorization: Bearer <token>" or the session cookie.
-    public static string? Read(HttpRequest request)
-    {
-        var header = request.Headers.Authorization.ToString();
-        if (header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-        {
-            return header["Bearer ".Length..].Trim();
-        }
-
-        return request.Cookies.TryGetValue(CookieName, out var cookie) ? cookie : null;
-    }
+    public static string? Read(HttpRequest request) =>
+        request.Cookies.TryGetValue(CookieName, out var cookie) ? cookie : null;
 
     private static byte[] Sign(ManagerOptions o, byte[] body)
     {
@@ -98,15 +97,18 @@ public static class ManagerAuth
         CryptographicOperations.FixedTimeEquals(SHA256.HashData(Encoding.UTF8.GetBytes(a)), SHA256.HashData(Encoding.UTF8.GetBytes(b)));
 }
 
-// Guards /api/manager/* except login: 401 without a valid session.
-public sealed class ManagerAuthFilter(IOptions<ManagerOptions> options, TimeProvider time) : IEndpointFilter
+public sealed record ManagerSession(string Id, DateTimeOffset ExpiresAt);
+
+// Guards /api/manager/* except login: 401 without a valid, not logged-out session.
+public sealed class ManagerAuthFilter(IOptions<ManagerOptions> options, GatewayDbContext db, TimeProvider time) : IEndpointFilter
 {
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         var http = context.HttpContext;
-        if (!ManagerAuth.Validate(options.Value, ManagerAuth.Read(http.Request), time.GetUtcNow()))
+        var session = ManagerAuth.Validate(options.Value, ManagerAuth.Read(http.Request), time.GetUtcNow());
+        if (session is null
+            || await db.RevokedManagerSessions.AsNoTracking().AnyAsync(r => r.SessionId == session.Id, http.RequestAborted))
         {
-            http.Response.Headers.WWWAuthenticate = "Bearer";
             return Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Manager session required");
         }
 
