@@ -19,7 +19,8 @@ public static class ToolJson
     };
 }
 
-// "key" is the card key (product_groups.key: group_id or "o:<offerId>"); "group_id" is accepted as an alias.
+// "key" is the card key: a bare number is a group_id only, "o:<offerId>" names an offer (its card, that offer chosen);
+// "group_id" is accepted as an alias.
 public sealed record GetProductRequest(JsonElement? Key, [property: JsonPropertyName("group_id")] JsonElement? GroupId);
 
 public sealed record PickOfferRequest(
@@ -46,9 +47,9 @@ public static class ToolEndpoints
             return Results.BadRequest(new { error = "key is required" });
         }
 
-        var (card, variants) = await LoadAsync(db, key, ct);
+        var (card, variants, _, missing) = await LoadAsync(db, key, ct);
         return card is null
-            ? Results.Json(new { status = "not_found", reason = $"Товар {key} не найден" }, ToolJson.Options, statusCode: 404)
+            ? Results.Json(new { status = "not_found", reason = missing }, ToolJson.Options, statusCode: 404)
             : Results.Json(ProductSummary.Build(card, variants), ToolJson.Options);
     }
 
@@ -65,13 +66,19 @@ public static class ToolEndpoints
             return Results.BadRequest(new { error = "qty must be >= 1" });
         }
 
-        var (card, variants) = await LoadAsync(db, key, ct);
+        var (card, variants, offerId, missing) = await LoadAsync(db, key, ct);
         if (card is null)
         {
-            return Results.Json(Answer(key, new PickNotFound($"Товар {key} не найден")), ToolJson.Options);
+            return Results.Json(Answer(key, new PickNotFound(missing!)), ToolJson.Options);
         }
 
         var slots = (request.Slots ?? []).ToDictionary(kv => kv.Key, kv => SlotText(kv.Value));
+        if (offerId is { } chosen && variants.Count > 1)
+        {
+            // "o:<offerId>": that very offer (unless the slots name another one).
+            slots.TryAdd(OfferPicker.OfferIdSlot, chosen.ToString(CultureInfo.InvariantCulture));
+        }
+
         return Results.Json(Answer(card.Key, OfferPicker.Pick(variants, slots, request.Qty)), ToolJson.Options);
     }
 
@@ -125,29 +132,40 @@ public static class ToolEndpoints
         _ => throw new ArgumentOutOfRangeException(nameof(result)),
     };
 
-    // Card by key; a bare offer id is accepted too (resolved to the card the offer belongs to).
-    private static async Task<(ProductGroup? Card, IReadOnlyList<GroupOffer> Variants)> LoadAsync(CatalogDbContext db, string key, CancellationToken ct)
+    // Card by key. A bare number is a group_id only: 1 245 of 4 413 group ids are also ids of offers of other groups,
+    // so guessing would open the wrong card. "o:<offerId>" opens the card of that offer (OfferId is set).
+    // Missing: why nothing was found, with the right key when the number is an offer id.
+    private static async Task<(ProductGroup? Card, IReadOnlyList<GroupOffer> Variants, long? OfferId, string? Missing)> LoadAsync(
+        CatalogDbContext db, string key, CancellationToken ct)
     {
         var card = await db.ProductGroups.AsNoTracking().FirstOrDefaultAsync(g => g.Key == key, ct);
-        if (card is null && long.TryParse(key.StartsWith("o:", StringComparison.Ordinal) ? key[2..] : key,
-                NumberStyles.None, CultureInfo.InvariantCulture, out var offerId))
+        long? chosen = null;
+        string? missing = null;
+        var isOfferKey = key.StartsWith("o:", StringComparison.Ordinal);
+        if (card is null && long.TryParse(isOfferKey ? key[2..] : key, NumberStyles.None, CultureInfo.InvariantCulture, out var offerId))
         {
             var offer = await db.Offers.AsNoTracking().Where(o => o.Id == offerId).Select(o => new { o.Id, o.GroupId }).FirstOrDefaultAsync(ct);
-            if (offer is not null)
+            var offerKey = offer is null ? null : ProductGroupBuilder.KeyFor(offer.GroupId, offer.Id);
+            if (offerKey is not null && isOfferKey)
             {
-                var offerKey = ProductGroupBuilder.KeyFor(offer.GroupId, offer.Id);
                 card = await db.ProductGroups.AsNoTracking().FirstOrDefaultAsync(g => g.Key == offerKey, ct);
+                chosen = offerId;
+            }
+            else if (offerKey is not null)
+            {
+                missing = $"Товара с key={key} нет: {key} — это id позиции (offer_id), а не товара. " +
+                          $"Позиция: key=\"o:{offerId}\"; весь товар: key=\"{offerKey}\"";
             }
         }
 
         if (card is null)
         {
-            return (null, []);
+            return (null, [], null, missing ?? $"Товар {key} не найден");
         }
 
         var ids = card.OfferIds;
         var offers = await db.Offers.AsNoTracking().Where(o => ids.Contains(o.Id)).OrderBy(o => o.Id).ToListAsync(ct);
-        return (card, offers.Select(ToGroupOffer).ToList());
+        return (card, offers.Select(ToGroupOffer).ToList(), chosen, null);
     }
 
     public static GroupOffer ToGroupOffer(Offer o) => new(

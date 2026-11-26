@@ -25,12 +25,13 @@ public static class SlotSynonyms
         [OfferDims.OrgType] =
         [
             new(["некоммерч", "нко", "благотвор", "nonprofit", "non-profit"], ["Некоммерческая"]),
-            new(["коммерч", "бизнес", "компан", "ооо", "ао", "ип", "юр", "commerc", "частн", "корпор", "предприят", "business"],
+            // No "частн": «частное лицо» is a home license, «частная компания» is commercial (by its other word).
+            new(["коммерч", "бизнес", "компан", "ооо", "ао", "ип", "юр", "commerc", "корпор", "предприят", "business"],
                 ["Коммерческая"]),
             new(["гос", "бюджет", "муницип", "government", "gov"], ["Государственная"]),
             new(["образ", "академ", "вуз", "школ", "универс", "учеб", "студ", "колледж", "education", "academ"],
                 ["Академическая"]),
-            new(["дом", "физ", "личн", "home"], ["Для дома"]),
+            new(["дом", "физ", "личн", "home", "лицо", "лица", "лицу"], ["Для дома"]),
         ],
         [OfferDims.Platform] =
         [
@@ -46,6 +47,11 @@ public static class SlotSynonyms
     };
 
     public static bool IsAny(string text) => AnyMarkers.Contains(Norm(text));
+
+    // "частный", "частник": a private person or a private company — the org type must be asked, not guessed.
+    public static bool MentionsPrivate(string text) =>
+        Norm(text).Split([' ', ',', '-', '/', '(', ')', '.'], StringSplitOptions.RemoveEmptyEntries)
+            .Any(t => t.StartsWith("частн", StringComparison.Ordinal));
 
     // The value among `values` the text means: exact (case/ё-insensitive) -> synonym concept -> unique substring.
     // null when nothing fits or the text is ambiguous.

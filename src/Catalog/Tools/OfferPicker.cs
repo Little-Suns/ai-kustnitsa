@@ -91,7 +91,7 @@ public static partial class OfferPicker
             return byId is null
                 ? new PickNotFound($"Варианта {offerIdText} нет у этого товара", OfferIdSlot,
                     variants.Select(v => (object)v.Id).Take(MaxOptions).ToList())
-                : Final(byId, null, qty, adjusted, ignored);
+                : Final(byId, null, qty, adjusted, ignored, variants);
         }
 
         // Choices narrow first, then sizes pick their step among what is left.
@@ -132,7 +132,7 @@ public static partial class OfferPicker
 
         if (candidates.Count == 1)
         {
-            return Final(candidates[0], nodesRequested, qty, adjusted, ignored);
+            return Final(candidates[0], nodesRequested, qty, adjusted, ignored, variants);
         }
 
         var asked = requests.Select(r => r.Dim.Key).Concat(anyDims).ToHashSet(StringComparer.Ordinal);
@@ -161,7 +161,7 @@ public static partial class OfferPicker
             {
                 var prices = candidates.Where(ProductGroupBuilder.IsSellable).Select(c => c.Price).Distinct().Count();
                 return prices <= 1
-                    ? Final(Cheapest(candidates), nodesRequested, qty, adjusted, ignored)
+                    ? Final(Cheapest(candidates), nodesRequested, qty, adjusted, ignored, variants)
                     : new PickUnavailable(Cheapest(candidates),
                         $"В фиде {candidates.Count} одинаковых позиций с разной ценой (вероятно, ступени по количеству) — цену уточнит менеджер",
                         adjusted);
@@ -226,7 +226,9 @@ public static partial class OfferPicker
         var value = SlotSynonyms.Resolve(dim.Key, text, left);
 
         // Gov / academic / non-profit prices are special programs; a commercial license is sold to any organization.
-        if (value is null && dim.Key == OfferDims.OrgType && left.FirstOrDefault(v => SlotSynonyms.Norm(v) == "коммерческая") is { } commercial)
+        // Not to "частный" when a home license exists: that may be a private person.
+        if (value is null && dim.Key == OfferDims.OrgType && left.FirstOrDefault(v => SlotSynonyms.Norm(v) == "коммерческая") is { } commercial
+            && !(SlotSynonyms.MentionsPrivate(text) && left.Any(v => SlotSynonyms.Norm(v) == "для дома")))
         {
             var matched = candidates.Where(c => dim.ChoicesOf(c).Contains(commercial)).ToList();
             return new Step(matched, commercial, $"{dim.Key}: для «{text}» отдельного варианта нет → «{commercial}»");
@@ -280,7 +282,8 @@ public static partial class OfferPicker
         return new Step(stepped, stepLabel, $"{dim.Key}: {wanted} → ближайшая ступень сверху {stepLabel}", Requested: wanted);
     }
 
-    private static PickResult Final(GroupOffer offer, int? nodesRequested, int? qty, List<string> adjusted, List<string> ignored)
+    private static PickResult Final(GroupOffer offer, int? nodesRequested, int? qty, List<string> adjusted, List<string> ignored,
+        IReadOnlyList<GroupOffer> variants)
     {
         if (!ProductGroupBuilder.IsSellable(offer))
         {
@@ -288,16 +291,39 @@ public static partial class OfferPicker
             return new PickUnavailable(offer, reason, adjusted);
         }
 
-        // A node band ("10–14 узлов") is priced per node: without an explicit qty the quantity is the node count.
+        // A node band ("10–14 узлов") is priced per node: the quantity is the node count, nodes ?? qty ?? band.Min,
+        // and it must lie in the band (qty = 1 "one license" would give a quote for one node of a 10-node minimum).
         string? pricePer = null;
         var count = qty ?? 1;
         if (OfferDims.NodesBand(offer) is { IsBand: true } band)
         {
             pricePer = "узел";
-            if (qty is null)
+            if (nodesRequested is { } nodes)
             {
-                count = Math.Max(nodesRequested ?? band.Min, band.Min);
+                // The nodes slot already chose this band (or the nearest step above it).
+                count = Math.Max(nodes, band.Min);
+                adjusted.Add(qty is { } q && q != count
+                    ? $"qty: цена за узел, количество = числу узлов {count} (qty {q} не учтено)"
+                    : $"qty: цена за узел, количество = {count}");
+            }
+            else if (qty is null)
+            {
+                count = band.Min;
                 adjusted.Add($"qty: цена за узел, количество = {count}");
+            }
+            else if (qty < band.Min)
+            {
+                count = band.Min;
+                adjusted.Add($"qty: цена за узел, позиция на {band} узлов — количество {qty} → {count}");
+            }
+            else if (qty > band.Max)
+            {
+                var bands = variants.Select(OfferDims.NodesBand).OfType<SizeRange>().Distinct().OrderBy(r => r.Min).ToList();
+                var hint = bands.FirstOrDefault(r => r.Contains(qty.Value)) is { Max: > 0 } fit
+                    ? $"для {qty} узлов — вариант на {fit} узлов (pick_offer со slots.nodes = {qty})"
+                    : $"больше {bands.Max(r => r.Max)} узлов вариантов нет";
+                return new PickNotFound($"Число узлов: позиция {offer.Id} — на {band} узлов, а qty = {qty}; {hint}",
+                    OfferDims.Nodes, bands.Select(r => r.Value).ToList());
             }
         }
 
