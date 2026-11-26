@@ -80,7 +80,8 @@ public sealed class CrawlRulesTests
     }
 
     [Theory]
-    [InlineData("Можно ли купить физлицу?", "можно | ли | купить | физлицу")]
+    [InlineData("Можно ли купить физлицу?", "можно | ли | купить | физлицу | физическое | лицо")]
+    [InlineData("Счёт на ИП", "счет | на | ип | индивидуальный | предприниматель")]
     [InlineData("  ", null)]
     [InlineData("Windows 11 & 'pro'", "windows | 11 | pro")]
     public void Full_text_query_joins_words_with_or(string query, string? expected)

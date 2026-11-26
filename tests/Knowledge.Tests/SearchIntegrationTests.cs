@@ -78,11 +78,13 @@ public sealed class SearchIntegrationTests(PostgresFixture fixture) : IClassFixt
 
         var result = await Index(app);
         var found = await Search(app, "сроки доставки");
+        var person = await Search(app, "можно ли купить физлицу"); // colloquial form, expanded to «физическое лицо»
 
         Assert.Equal("skipped: model not configured", result.EmbeddingStatus);
         Assert.Equal(0, _embeddings.Calls);
         Assert.Equal("fulltext", found.Mode);
         Assert.Equal("https://store.example/delivery", found.Results[0].Url);
+        Assert.Equal("https://store.example/buyers", person.Results[0].Url);
         Assert.Equal(0, await Scalar("SELECT count(*) FROM knowledge.chunks WHERE embedding IS NOT NULL"));
     }
 
