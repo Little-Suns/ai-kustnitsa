@@ -61,11 +61,12 @@
 
 | Сервис | Отвечает за |
 | --- | --- |
-| `chat-gateway` | своё API (REST + стрим через SignalR); вход через Webim Bot API — опционально |
+| `chat-gateway` | своё API (REST + стрим ответа через SSE); вход через Webim Bot API — опционально |
 | `agent` | диалог, слоты, вызов инструментов (Microsoft.Extensions.AI), журнал |
 | `catalog` | разбор фида, группы, поиск, `pick_offer`, КП (PDF: QuestPDF) |
 | `knowledge` | обход сайтов базы знаний, поиск |
-| `manager-ui` | чат клиента и кабинет менеджера (React 19 + TypeScript + Tailwind, дизайн из `packages/ui` репозитория [slidzy/app](https://github.com/slidzy/app)) |
+| `chat-widget` | виджет чата для клиентов Softline на чистом JS: без фреймворков и сборки, подключается одним `<script>` на любую страницу, разметка в Shadow DOM (стили сайта не ломают виджет и наоборот), стрим через нативный `EventSource`/`fetch`; цвета и шрифты — токены из slidzy/ui, перенесённые в CSS-переменные |
+| `manager-ui` | кабинет менеджера (React 19 + TypeScript + Tailwind, дизайн из `packages/ui` репозитория [slidzy/app](https://github.com/slidzy/app)) |
 
 Одна PostgreSQL (схема на сервис) + pgvector, гибридный поиск (вектор + полнотекст, слияние RRF), запуск через .NET Aspire и docker compose, связи по HTTP.
 
