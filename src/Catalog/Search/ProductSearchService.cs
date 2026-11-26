@@ -196,7 +196,7 @@ public sealed class ProductSearchService(
         await using var cmd = new NpgsqlCommand(
             $"""
              SELECT key, name, vendor, category_path, description, price_min, price_max, available, in_ru_registry,
-                    varying_params::text, url
+                    varying_params::text, url, is_russian, russian_sources
              FROM {Groups}
              WHERE key = ANY(@keys)
              """, conn);
@@ -214,6 +214,8 @@ public sealed class ProductSearchService(
                 PriceMax: HitFormatter.Price(r.IsDBNull(6) ? null : r.GetDecimal(6)),
                 Available: r.GetBoolean(7),
                 InRuRegistry: r.GetBoolean(8),
+                IsRussian: r.GetBoolean(11),
+                RussianSources: r.GetFieldValue<string[]>(12) is { Length: > 0 } sources ? sources : null,
                 VaryingParams: HitFormatter.Varying(r.GetString(9)),
                 Url: r.IsDBNull(10) ? null : r.GetString(10));
         }

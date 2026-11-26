@@ -37,6 +37,8 @@ public sealed record SearchFilters(
     [property: JsonPropertyName("vendor")] string? Vendor = null,
     [property: JsonPropertyName("category_id")] long? CategoryId = null,
     [property: JsonPropertyName("in_ru_registry")] bool? InRuRegistry = null,
+    // "российский аналог": registry flag, registry mention in names or a vendor from the curated list.
+    [property: JsonPropertyName("is_russian")] bool? IsRussian = null,
     [property: JsonPropertyName("org_type")] string? OrgType = null,
     [property: JsonPropertyName("product_type")] string? ProductType = null,
     [property: JsonPropertyName("only_available")] bool? OnlyAvailable = null);
@@ -57,6 +59,9 @@ public sealed record SearchProductHit(
     [property: JsonPropertyName("price_max")] decimal? PriceMax,
     [property: JsonPropertyName("available")] bool Available,
     [property: JsonPropertyName("in_ru_registry")] bool InRuRegistry,
+    [property: JsonPropertyName("is_russian")] bool IsRussian,
+    // Why the card is Russian: "registry" | "name" | "vendor_list"; omitted for non-Russian cards.
+    [property: JsonPropertyName("russian_sources"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? RussianSources,
     // Omitted when variants do not differ (single offer).
     [property: JsonPropertyName("varying_params"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? VaryingParams,
     [property: JsonPropertyName("url")] string? Url);

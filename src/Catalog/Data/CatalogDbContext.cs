@@ -87,6 +87,8 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
             e.Property(x => x.PriceMin).HasColumnName("price_min").HasColumnType("numeric(14,2)");
             e.Property(x => x.PriceMax).HasColumnName("price_max").HasColumnType("numeric(14,2)");
             e.Property(x => x.InRuRegistry).HasColumnName("in_ru_registry");
+            e.Property(x => x.IsRussian).HasColumnName("is_russian");
+            e.Property(x => x.RussianSources).HasColumnName("russian_sources").HasDefaultValueSql("'{}'::text[]");
             e.Property(x => x.ProductType).HasColumnName("product_type");
             e.Property(x => x.OrgTypes).HasColumnName("org_types");
             e.Property(x => x.VaryingParams).HasColumnName("varying_params").HasColumnType("jsonb");

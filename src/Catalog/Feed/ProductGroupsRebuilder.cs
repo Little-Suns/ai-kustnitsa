@@ -16,12 +16,12 @@ public static class ProductGroupsRebuilder
     private const string GroupColumns =
         "key, group_id, name, vendor, category_id, category_ids, category_path, description, offer_ids, offer_count, " +
         "available_count, available, price_min, price_max, in_ru_registry, product_type, org_types, varying_params, " +
-        "common_params, url, picture, search_text, name_terms";
+        "common_params, url, picture, search_text, name_terms, is_russian, russian_sources";
 
-    public static async Task<int> RebuildAsync(NpgsqlConnection conn, NpgsqlTransaction tx, CancellationToken ct)
+    public static async Task<int> RebuildAsync(NpgsqlConnection conn, NpgsqlTransaction tx, RussianVendors russianVendors, CancellationToken ct)
     {
         var categories = await LoadCategoriesAsync(conn, tx, ct);
-        var cards = await BuildCardsAsync(conn, tx, categories, ct);
+        var cards = await BuildCardsAsync(conn, tx, categories, russianVendors, ct);
 
         await using (var delete = new NpgsqlCommand($"DELETE FROM {Groups}", conn, tx) { CommandTimeout = 0 })
         {
@@ -55,6 +55,8 @@ public static class ProductGroupsRebuilder
             await WriteAsync(w, c.Picture, ct);
             await w.WriteAsync(c.SearchText, NpgsqlDbType.Text, ct);
             await w.WriteAsync(c.NameTerms, NpgsqlDbType.Text, ct);
+            await w.WriteAsync(c.IsRussian, NpgsqlDbType.Boolean, ct);
+            await w.WriteAsync(c.RussianSources ?? [], NpgsqlDbType.Array | NpgsqlDbType.Text, ct);
         }
 
         await w.CompleteAsync(ct);
@@ -76,7 +78,8 @@ public static class ProductGroupsRebuilder
 
     // Offers ordered by group_id (NULLs last, each NULL-group offer is its own card) -> one card per run.
     private static async Task<List<ProductGroupCard>> BuildCardsAsync(
-        NpgsqlConnection conn, NpgsqlTransaction tx, IReadOnlyDictionary<long, CategoryNode> categories, CancellationToken ct)
+        NpgsqlConnection conn, NpgsqlTransaction tx, IReadOnlyDictionary<long, CategoryNode> categories, RussianVendors russianVendors,
+        CancellationToken ct)
     {
         var cards = new List<ProductGroupCard>();
         var batch = new List<GroupOffer>();
@@ -95,7 +98,7 @@ public static class ProductGroupsRebuilder
             long? groupId = r.IsDBNull(1) ? null : r.GetInt64(1);
             if (batch.Count > 0 && (groupId is null || groupId != batchGroup))
             {
-                cards.Add(ProductGroupBuilder.Build(batchGroup, batch, categories));
+                cards.Add(ProductGroupBuilder.Build(batchGroup, batch, categories, russianVendors));
                 batch = [];
             }
 
@@ -123,7 +126,7 @@ public static class ProductGroupsRebuilder
 
         if (batch.Count > 0)
         {
-            cards.Add(ProductGroupBuilder.Build(batchGroup, batch, categories));
+            cards.Add(ProductGroupBuilder.Build(batchGroup, batch, categories, russianVendors));
         }
 
         return cards;

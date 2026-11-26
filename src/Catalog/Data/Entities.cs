@@ -64,6 +64,11 @@ public sealed class ProductGroup
     public decimal? PriceMin { get; set; }
     public decimal? PriceMax { get; set; }
     public bool InRuRegistry { get; set; }
+
+    // Russian product by any of RussianSources (registry flag, registry mention in names, curated vendor list):
+    // for "российский аналог". VAT still depends on InRuRegistry only.
+    public bool IsRussian { get; set; }
+    public string[] RussianSources { get; set; } = [];
     public string? ProductType { get; set; }
     public string[] OrgTypes { get; set; } = [];
 

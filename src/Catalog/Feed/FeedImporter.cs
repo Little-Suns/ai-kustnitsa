@@ -17,6 +17,9 @@ public sealed class FeedOptions
 
     // Import at startup when catalog.offers is empty.
     public bool ImportOnStartup { get; set; } = true;
+
+    // Curated Russian vendors for product_groups.is_russian; relative to the application directory.
+    public string RussianVendorsPath { get; set; } = RussianVendors.DefaultPath;
 }
 
 public sealed record FeedImportResult(
@@ -97,7 +100,7 @@ public sealed class FeedImporter(IConfiguration configuration, IOptions<FeedOpti
             }
 
             // Same transaction: readers never see new offers with stale cards.
-            var cards = await ProductGroupsRebuilder.RebuildAsync(conn, tx, ct);
+            var cards = await ProductGroupsRebuilder.RebuildAsync(conn, tx, LoadRussianVendors(), ct);
 
             await tx.CommitAsync(ct);
             await ExecuteAsync(conn, null, $"ANALYZE {Categories}; ANALYZE {Offers}; ANALYZE {ProductGroups};", ct);
@@ -117,6 +120,23 @@ public sealed class FeedImporter(IConfiguration configuration, IOptions<FeedOpti
         }
     }
 
+    // Read on every rebuild: an edited list applies with /admin/rebuild-groups, no restart. Without the file cards are
+    // still Russian by the registry flag and registry mentions in names.
+    private RussianVendors LoadRussianVendors()
+    {
+        try
+        {
+            var vendors = RussianVendors.Load(options.Value.RussianVendorsPath);
+            logger.LogInformation("Russian vendors list: {Count} vendors", vendors.Count);
+            return vendors;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "Russian vendors list is not available, is_russian uses the registry flag and names only");
+            return RussianVendors.Empty;
+        }
+    }
+
     // Rebuilds catalog.product_groups from the offers already in the database (no feed read).
     public async Task<int> RebuildGroupsAsync(CancellationToken ct)
     {
@@ -131,7 +151,7 @@ public sealed class FeedImporter(IConfiguration configuration, IOptions<FeedOpti
             await using var conn = await OpenAsync(ct);
             await using var tx = await conn.BeginTransactionAsync(ct);
             await ExecuteAsync(conn, tx, $"SELECT pg_advisory_xact_lock({AdvisoryLockKey})", ct);
-            var cards = await ProductGroupsRebuilder.RebuildAsync(conn, tx, ct);
+            var cards = await ProductGroupsRebuilder.RebuildAsync(conn, tx, LoadRussianVendors(), ct);
             await tx.CommitAsync(ct);
             await ExecuteAsync(conn, null, $"ANALYZE {ProductGroups};", ct);
             logger.LogInformation("Product cards rebuilt in {Elapsed:F1}s: {Cards} cards", sw.Elapsed.TotalSeconds, cards);

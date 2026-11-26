@@ -131,6 +131,8 @@ public static class ProductSummary
             ["category"] = card.CategoryPath,
             ["description"] = description,
             ["in_ru_registry"] = card.InRuRegistry,
+            ["is_russian"] = card.IsRussian,
+            ["russian_sources"] = new JsonArray(card.RussianSources.Select(s => (JsonNode?)JsonValue.Create(s)).ToArray()),
             ["available"] = sellable.Count > 0,
             ["variants"] = AllOf(rows).Count(),
             ["priced"] = sellable.Count,

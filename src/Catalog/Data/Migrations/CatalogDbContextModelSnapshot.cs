@@ -192,6 +192,10 @@ namespace Catalog.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("in_ru_registry");
 
+                    b.Property<bool>("IsRussian")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_russian");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")
@@ -233,6 +237,13 @@ namespace Catalog.Data.Migrations
                     b.Property<string>("ProductType")
                         .HasColumnType("text")
                         .HasColumnName("product_type");
+
+                    b.PrimitiveCollection<string[]>("RussianSources")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("russian_sources")
+                        .HasDefaultValueSql("'{}'::text[]");
 
                     b.Property<NpgsqlTsVector>("SearchFts")
                         .IsRequired()
