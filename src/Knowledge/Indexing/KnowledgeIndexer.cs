@@ -38,6 +38,20 @@ public sealed class KnowledgeIndexer(
                 $"Knowledge snapshot not found at {snapshotPath}: run `dotnet run --project src/Knowledge -- crawl` or set Knowledge:SnapshotPath");
         }
 
+        // A half-mounted snapshot would delete the fragments of every missing page: refuse, keep what is indexed.
+        var (listed, missing) = KbSnapshot.CountMissing(snapshotPath);
+        if (missing > 0 && missing > listed * options.Value.MaxMissingPageShare)
+        {
+            throw new SnapshotIncompleteException(
+                $"Knowledge snapshot {snapshotPath} is incomplete: {missing} of {listed} pages from {KbSnapshot.IndexFile} have no file " +
+                $"in {KbSnapshot.PagesDir}/ (allowed {options.Value.MaxMissingPageShare:P0}); knowledge.chunks is left as is");
+        }
+
+        if (missing > 0)
+        {
+            logger.LogWarning("Knowledge snapshot: {Missing} of {Listed} pages have no file, their fragments will be removed", missing, listed);
+        }
+
         var (pages, rows) = BuildRows(snapshotPath);
         if (rows.Count == 0)
         {
