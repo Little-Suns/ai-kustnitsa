@@ -34,13 +34,15 @@ public static class ConversationEndpoints
             .WithSummary("Send a user message")
             .WithDescription("Saves the message and starts a turn of the agent. The answer arrives via /events. "
                 + "429 with Retry-After when the conversation already has too many messages waiting for an answer "
-                + "or the assistant is overloaded; the message is not saved then.")
+                + "or the assistant is overloaded; the message is not saved then. 409 with code conversation_ended "
+                + "when the conversation is over (no messages for Conversations:IdleEndHours): start a new one.")
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         conversation.MapGet("/messages", GetHistory)
             .WithSummary("Message history")
             .WithDescription("Final user and assistant messages. lastEventId — pass it to /events to continue "
-                + "from this point without gaps or duplicates.");
+                + "from this point without gaps or duplicates. endedAt — when the conversation ended (null: active).");
 
         conversation.MapGet("/events", StreamEvents)
             .WithSummary("Event stream (SSE)")
@@ -71,8 +73,8 @@ public static class ConversationEndpoints
     }
 
     private static async Task<Results<Accepted<SendMessageResponse>, ValidationProblem, ProblemHttpResult>> SendMessage(
-        Guid id, SendMessageRequest request, EventStore events, TurnDispatcher turns, TimeProvider time, HttpContext http,
-        CancellationToken ct)
+        Guid id, SendMessageRequest request, EventStore events, TurnDispatcher turns, GatewayDbContext db,
+        IOptions<ConversationOptions> conversationOptions, TimeProvider time, HttpContext http, CancellationToken ct)
     {
         var text = request.Text?.Trim() ?? "";
         if (text.Length is 0 or > MaxMessageLength)
@@ -83,6 +85,18 @@ public static class ConversationEndpoints
             });
         }
 
+        // An idle conversation the sweep has not reached yet ends now: the answer does not depend on the sweep timing.
+        if (conversationOptions.Value.IdleEnd is { } idle)
+        {
+            await IdleConversations.EndIdleAsync(db, time.GetUtcNow(), idle, id, ct);
+        }
+
+        var endedAt = await db.Conversations.AsNoTracking().Where(c => c.Id == id).Select(c => c.EndedAt).SingleAsync(ct);
+        if (endedAt is not null)
+        {
+            return ConversationEnded(endedAt.Value);
+        }
+
         // The place in the turn queue is taken before the message is saved: a refused message is not in the history.
         using var admission = turns.TryAdmit(id, out var refusal);
         if (admission is null)
@@ -91,19 +105,55 @@ public static class ConversationEndpoints
         }
 
         var messageId = Guid.CreateVersion7();
-        var eventId = await events.AppendMessageAsync(new ChatMessage
+        long eventId;
+        try
         {
-            Id = messageId,
-            ConversationId = id,
-            TurnId = messageId,
-            Role = ChatRoles.User,
-            Text = text,
-            CreatedAt = time.GetUtcNow(),
-        }, ct);
+            eventId = await events.AppendMessageAsync(new ChatMessage
+            {
+                Id = messageId,
+                ConversationId = id,
+                TurnId = messageId,
+                Role = ChatRoles.User,
+                Text = text,
+                CreatedAt = time.GetUtcNow(),
+            }, ct, (tx, c) => EnsureNotEndedAsync(tx, id, c));
+        }
+        catch (ConversationEndedException ended)
+        {
+            return ConversationEnded(ended.EndedAt);
+        }
+
         admission.Start(messageId);
 
         return TypedResults.Accepted($"/api/conversations/{id}/messages", new SendMessageResponse(messageId, eventId));
     }
+
+    // Runs inside the append transaction, after last_event_id was bumped: the conversation row is locked by us, so the
+    // sweep either ended it before (seen here, the message is rolled back) or will see the new last_event_id and skip it.
+    private static async Task EnsureNotEndedAsync(GatewayDbContext db, Guid id, CancellationToken ct)
+    {
+        var endedAt = await db.Database.SqlQuery<DateTimeOffset?>(
+            $"""SELECT ended_at AS "Value" FROM gateway.conversations WHERE id = {id}""").SingleAsync(ct);
+        if (endedAt is not null)
+        {
+            throw new ConversationEndedException(endedAt.Value);
+        }
+    }
+
+    private sealed class ConversationEndedException(DateTimeOffset endedAt) : Exception("Conversation ended")
+    {
+        public DateTimeOffset EndedAt { get; } = endedAt;
+    }
+
+    private static ProblemHttpResult ConversationEnded(DateTimeOffset endedAt) =>
+        TypedResults.Problem(statusCode: StatusCodes.Status409Conflict,
+            title: "Conversation ended",
+            detail: "The conversation is over. Start a new one and send the message there.",
+            extensions: new Dictionary<string, object?>
+            {
+                ["code"] = ConversationErrorCodes.ConversationEnded,
+                ["endedAt"] = endedAt,
+            });
 
     private static ProblemHttpResult TooManyTurns(HttpContext http, TurnRefusal refusal)
     {
@@ -116,8 +166,8 @@ public static class ConversationEndpoints
 
     private static async Task<Ok<HistoryResponse>> GetHistory(Guid id, GatewayDbContext db, CancellationToken ct)
     {
-        var lastEventId = await db.Conversations.AsNoTracking()
-            .Where(c => c.Id == id).Select(c => c.LastEventId).SingleAsync(ct);
+        var conversation = await db.Conversations.AsNoTracking()
+            .Where(c => c.Id == id).Select(c => new { c.LastEventId, c.EndedAt }).SingleAsync(ct);
         var messages = await db.Messages.AsNoTracking()
             .Where(m => m.ConversationId == id)
             .OrderByDescending(m => m.TurnEventId).ThenByDescending(m => m.EventId)
@@ -125,7 +175,8 @@ public static class ConversationEndpoints
             .ToListAsync(ct);
         messages.Reverse();
 
-        return TypedResults.Ok(new HistoryResponse(messages.Select(EventStore.ToDto).ToList(), lastEventId));
+        return TypedResults.Ok(new HistoryResponse(
+            messages.Select(EventStore.ToDto).ToList(), conversation.LastEventId, conversation.EndedAt));
     }
 
     private static async Task StreamEvents(

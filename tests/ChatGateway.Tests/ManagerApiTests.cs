@@ -190,9 +190,21 @@ public sealed class ManagerApiTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal(4, metrics.GetProperty("quotesCreated").GetInt32());
         Assert.Equal(10000, metrics.GetProperty("tokens").GetProperty("total").GetInt64());
         Assert.Equal(0.42m, metrics.GetProperty("cost").GetDecimal());
-        var share = metrics.GetProperty("withoutHumanShare").GetDouble();
-        Assert.Equal(Math.Round((double)(conversations - handedOff) / conversations, 4), share);
-        var expectedHours = Math.Round(((conversations - handedOff) * 10 + 4 * 15) / 60.0, 1);
+        // Without a person: dialogs that ended without a ticket (ConversationEndTests ends them); none may have ended yet.
+        var ended = metrics.GetProperty("ended").GetInt32();
+        var closedWithoutHuman = metrics.GetProperty("closedWithoutHuman").GetInt32();
+        Assert.InRange(closedWithoutHuman, 0, ended);
+        var share = metrics.GetProperty("withoutHumanShare");
+        if (ended == 0)
+        {
+            Assert.Equal(JsonValueKind.Null, share.ValueKind);
+        }
+        else
+        {
+            Assert.Equal(Math.Round((double)closedWithoutHuman / ended, 4), share.GetDouble());
+        }
+
+        var expectedHours = Math.Round((closedWithoutHuman * 10 + 4 * 15) / 60.0, 1);
         Assert.Equal(expectedHours, metrics.GetProperty("savedHours").GetDouble());
         var today = metrics.GetProperty("days").EnumerateArray().Single();
         Assert.True(today.GetProperty("tickets").GetInt32() >= 1);
@@ -242,7 +254,7 @@ public sealed class ManagerApiTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal(0, first.GetProperty("quoteCount").GetInt32());
         Assert.Equal(JsonValueKind.Null, first.GetProperty("ticket").ValueKind);
 
-        // agent: no active ticket (the handed-off one waits for the manager); tickets: handed off; quotes: with a PDF.
+        // agent: not ended, no active ticket (the handed-off one waits for the manager); tickets: handed off; quotes: with a PDF.
         var agent = Ids(await ListAsync("agent"));
         Assert.Contains(plain, agent);
         Assert.Contains(quoted, agent);

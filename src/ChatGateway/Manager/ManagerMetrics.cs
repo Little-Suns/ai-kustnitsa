@@ -13,6 +13,7 @@ public sealed class MetricsOptions
     public const string Section = "Metrics";
 
     // Saved hours = (dialogs closed without a person × MinutesPerConversation + quotes × MinutesPerQuote) / 60.
+    // Closed without a person: the dialog ended in the period (idle, Conversations:IdleEndHours) and never had a ticket.
     // Manager time a dialog of product selection takes (questions, search, price) when done by hand.
     public double MinutesPerConversation { get; set; } = 10;
 
@@ -31,8 +32,9 @@ public sealed record SavedHoursFormula(double MinutesPerConversation, double Min
 
 public sealed record DayMetrics(DateOnly Date, int Conversations, int Tickets);
 
-// conversations: dialogs with at least one client message in the period; handedOff: of them with a ticket opened in the
-// period; withoutHumanShare = 1 − handedOff / conversations. Agent fields are null when the agent is unavailable.
+// conversations: dialogs with at least one client message in the period; handedOff: dialogs with a ticket opened in the
+// period. ended: dialogs that ended in the period; closedWithoutHuman: of them never handed off to a manager;
+// withoutHumanShare = closedWithoutHuman / ended. Agent fields are null when the agent is unavailable.
 public sealed record MetricsResponse(
     DateOnly From,
     DateOnly To,
@@ -40,6 +42,8 @@ public sealed record MetricsResponse(
     int Conversations,
     int HandedOff,
     int Tickets,
+    int Ended,
+    int ClosedWithoutHuman,
     double? WithoutHumanShare,
     IReadOnlyDictionary<string, int> HandoffReasons,
     IReadOnlyDictionary<string, int> TicketsByStatus,
@@ -87,6 +91,12 @@ public static class ManagerMetrics
         var statuses = await tickets.GroupBy(t => t.Status)
             .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
 
+        // Only a finished dialog is counted as handled without a person: one still going may yet be handed off.
+        var endedInPeriod = db.Conversations.AsNoTracking().Where(c => c.EndedAt >= start && c.EndedAt < end);
+        var ended = await endedInPeriod.CountAsync(ct);
+        var closedWithoutHuman = await endedInPeriod
+            .CountAsync(c => !db.Tickets.Any(t => t.ConversationId == c.Id), ct);
+
         var hours = o.UtcOffsetHours;
         var conversationDays = await db.Database.SqlQuery<DayCount>($"""
             SELECT (created_at AT TIME ZONE 'UTC' + make_interval(hours => {hours}))::date AS "Day",
@@ -107,8 +117,7 @@ public static class ManagerMetrics
             .ToList();
 
         var stats = await agent.GetStatsAsync(start, end, ct);
-        var withoutHuman = Math.Max(0, conversations - handedOff);
-        var saved = (withoutHuman * o.MinutesPerConversation + (stats?.QuotesCreated ?? 0) * o.MinutesPerQuote) / 60;
+        var saved = (closedWithoutHuman * o.MinutesPerConversation + (stats?.QuotesCreated ?? 0) * o.MinutesPerQuote) / 60;
 
         return TypedResults.Ok(new MetricsResponse(
             first,
@@ -117,7 +126,9 @@ public static class ManagerMetrics
             conversations,
             handedOff,
             ticketCount,
-            conversations == 0 ? null : Math.Round((double)withoutHuman / conversations, 4),
+            ended,
+            closedWithoutHuman,
+            ended == 0 ? null : Math.Round((double)closedWithoutHuman / ended, 4),
             reasons,
             statuses,
             stats?.QuotesCreated,
@@ -126,7 +137,7 @@ public static class ManagerMetrics
             stats?.Cost,
             Math.Round(saved, 1),
             new SavedHoursFormula(o.MinutesPerConversation, o.MinutesPerQuote,
-                "(диалоги без менеджера × MinutesPerConversation + КП × MinutesPerQuote) / 60"),
+                "(завершённые диалоги без менеджера × MinutesPerConversation + КП × MinutesPerQuote) / 60"),
             days));
     }
 
