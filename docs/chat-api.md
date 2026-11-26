@@ -23,7 +23,9 @@ GET  /api/quotes/{id}.pdf                    → 200 application/pdf (КП из 
 даёт доступ к одному диалогу. Виджет хранит `id` и `token` в `localStorage` и передаёт токен во всех запросах:
 
 - заголовком `Authorization: Bearer <token>`;
-- или параметром `?access_token=<token>` — для `EventSource`, который не умеет ставить заголовки.
+- или параметром `?access_token=<token>` — для `EventSource`, который не умеет ставить заголовки. Gateway первым делом
+  переносит его в заголовок и убирает из адреса, строка запроса с ним в логи не пишется. Прокси перед gateway пусть
+  тоже не пишет query string в access-лог (или пользуйтесь заголовком, как виджет).
 
 Ошибки (тело — `application/problem+json`):
 
@@ -32,7 +34,7 @@ GET  /api/quotes/{id}.pdf                    → 200 application/pdf (КП из 
 | 400 | пустой текст, текст длиннее 4000 символов, тело не JSON |
 | 401 | нет токена или токен не от этого диалога |
 | 404 | диалога с таким `id` нет |
-| 429 | превышен лимит запросов, в заголовке `Retry-After` — через сколько секунд повторить |
+| 429 | превышен лимит (запросов, сообщений, ждущих ответа сообщений, открытых потоков — см. «Ограничения»); в заголовке `Retry-After` — через сколько секунд повторить |
 
 ## Эндпоинты
 
@@ -54,7 +56,9 @@ GET  /api/quotes/{id}.pdf                    → 200 application/pdf (КП из 
 все события ответа на это сообщение несут `turnId` = `messageId`. Сообщение пользователя тоже приходит в поток
 событием `message` с `role: "user"` (так его увидят другие вкладки).
 
-Можно отправлять, не дожидаясь ответа: ходы одного диалога выполняются строго по очереди.
+Можно отправлять, не дожидаясь ответа: ходы одного диалога выполняются строго по очереди. Но очередь короткая:
+если в диалоге уже ждут ответа `Turns:MaxQueuedPerConversation` сообщений (3) сверх текущего, следующее получает `429`
+(`Retry-After: 5`) и не сохраняется. `429` с `Retry-After: 30` — gateway перегружен (`Turns:MaxPendingTotal`).
 
 ### `GET /api/conversations/{id}/events`
 
@@ -72,6 +76,8 @@ data: {"id":"…","turnId":"…","role":"assistant","text":"…","buttons":[…]
 ```
 
 - Поток не заканчивается сам, раз в 15 секунд приходит комментарий `: ping`, чтобы прокси не рвали соединение.
+- Открытых потоков на диалог — не больше `Sse:MaxConnectionsPerConversation` (3), с одного IP —
+  `Sse:MaxConnectionsPerIp` (30); сверх — `429`. Закрывайте поток, когда вкладка его не показывает.
 - Без `Last-Event-ID` поток начинается с первого события диалога — так проще всего восстановить весь диалог.
 - **Переподключение.** Сервер хранит все события, поэтому продолжить можно с любого места: заголовок
   `Last-Event-ID: N` (его сам отправляет `EventSource` при автопереподключении) или `?lastEventId=N`
@@ -108,7 +114,7 @@ data: {"id":"…","turnId":"…","role":"assistant","text":"…","buttons":[…]
 
 | `event` | `data` | Что делать виджету |
 | --- | --- | --- |
-| `status` | `{turnId, text, code?}` | показать строку состояния: «Ищу в каталоге», «Готовлю КП». `code` — машинный вид (`thinking`, `searching_catalog`, `preparing_quote`, …), список не закрыт |
+| `status` | `{turnId, text, code?}` | показать строку состояния: «Ищу в каталоге», «Готовлю КП». `code` — машинный вид (`thinking`, `searching_catalog`, `preparing_quote`, …), список не закрыт. `queued` — все слоты агента заняты (`Turns:MaxConcurrent`), ход ждёт своей очереди |
 | `text-delta` | `{turnId, text}` | дописать кусок в «печатающийся» пузырь ответа на `turnId` |
 | `message` | `{id, turnId, role, text, buttons, attachments, createdAt, author?}` | финальное сообщение: заменить печатающийся пузырь (`text` — полный текст, не продолжение дельт); `role: "user"` — эхо сообщения пользователя, сверить по `id` с `messageId` из POST; `role: "manager"` — ответ менеджера (не ход агента, `turnId` = `id`), подпись — `author.name` |
 | `handoff` | `{turnId, ticketId?, reason?, text?}` | диалог передан менеджеру: показать номер обращения |
@@ -149,6 +155,13 @@ data: {"id":"…","turnId":"…","role":"assistant","text":"…","buttons":[…]
 | Все запросы к `/api` с одного IP | 300 в минуту | `RateLimits:RequestsPerIpPerMinute` |
 | Новые диалоги с одного IP | 20 в минуту | `RateLimits:ConversationsPerIpPerMinute` |
 | Сообщения в один диалог | 12 в минуту | `RateLimits:MessagesPerConversationPerMinute` |
+| Сообщения с одного IP во все диалоги | 30 в минуту | `RateLimits:MessagesPerIpPerMinute` |
+| Ходы агента одновременно (виджет и Webim вместе) | 8, остальные ждут со `status` `queued` | `Turns:MaxConcurrent` |
+| Сообщения диалога, ждущие ответа, сверх текущего | 3, дальше `429` | `Turns:MaxQueuedPerConversation` |
+| Принятые и не законченные ходы всего gateway | 200, дальше `429` | `Turns:MaxPendingTotal` |
+| Открытые потоки `/events` одного диалога | 3 | `Sse:MaxConnectionsPerConversation` |
+| Открытые потоки `/events` с одного IP | 30 | `Sse:MaxConnectionsPerIp` |
+| TCP-соединения gateway | 1000 | `Kestrel:Limits:MaxConcurrentConnections` |
 | Длина сообщения | 4000 символов | — |
 | Ход агента целиком | 180 секунд | `Agent:TurnTimeoutSeconds` |
 
