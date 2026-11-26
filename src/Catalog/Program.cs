@@ -33,7 +33,27 @@ app.MapPost("/admin/import-feed", async (FeedImporter importer, CancellationToke
     }
 });
 
+// Rebuild catalog.product_groups from the current offers (the import does it too; this is for tuning the card builder).
+app.MapPost("/admin/rebuild-groups", async (FeedImporter importer, CancellationToken ct) =>
+{
+    try
+    {
+        return Results.Ok(new { productGroups = await importer.RebuildGroupsAsync(ct) });
+    }
+    catch (FeedImportInProgressException ex)
+    {
+        return Results.Problem(ex.Message, statusCode: StatusCodes.Status409Conflict);
+    }
+});
+
 await app.MigrateDbAsync<CatalogDbContext>();
+
+// CLI: dotnet run --project src/Catalog -- rebuild-groups  (migrate, rebuild cards from offers, exit)
+if (args.Contains("rebuild-groups"))
+{
+    await app.Services.GetRequiredService<FeedImporter>().RebuildGroupsAsync(CancellationToken.None);
+    return;
+}
 
 // CLI: dotnet run --project src/Catalog -- import-feed  (migrate, import, exit)
 if (args.Contains("import-feed"))
