@@ -66,7 +66,7 @@ public static class ToolCatalog
             {"type":"object","properties":{"query":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":5}},"required":["query"]}
             """),
         Declare(ToolNames.CreateQuote,
-            "Черновик коммерческого предложения (PDF). Только после явного согласия клиента и только из offer_id, полученных " +
+            "Коммерческое предложение (PDF), окончательное, уходит клиенту сразу. Только после явного согласия клиента и только из offer_id, полученных " +
             "в pick_offer со status=match. Возвращает номер, ссылку на PDF, сумму, НДС, срок действия.",
             """
             {"type":"object","properties":{

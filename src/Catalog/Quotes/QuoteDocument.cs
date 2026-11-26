@@ -14,7 +14,7 @@ public sealed record QuoteDocumentModel(
     QuoteTotals Totals);
 
 // The quote PDF, laid out after materials/kp-template.pdf. No logo image, stamp or signature: the company name and
-// the signer are plain text, and every page carries the "draft" mark until a manager checks the quote.
+// the signer are plain text. The quote is final: it goes to the client without a manager check.
 public sealed class QuoteDocument(QuoteDocumentModel model, QuoteOptions options) : IDocument
 {
     public const string ExemptText = "без НДС";
@@ -36,7 +36,6 @@ public sealed class QuoteDocument(QuoteDocumentModel model, QuoteOptions options
     {
         Title = $"Коммерческое предложение {model.Number}",
         Author = options.LegalName,
-        Subject = options.DraftMark,
     };
 
     public void Compose(IDocumentContainer container)
@@ -58,10 +57,6 @@ public sealed class QuoteDocument(QuoteDocumentModel model, QuoteOptions options
                 t.Span(" из ");
                 t.TotalPages();
             });
-
-            // Diagonal "draft" watermark over every page.
-            page.Foreground().AlignMiddle().AlignCenter().Rotate(-35).Text(options.DraftMark)
-                .FontSize(30).Bold().FontColor("#26B0182C");
         });
     }
 
@@ -69,10 +64,7 @@ public sealed class QuoteDocument(QuoteDocumentModel model, QuoteOptions options
     {
         container.Column(column =>
         {
-            column.Item().Background("#FDECEE").Border(1).BorderColor(Accent).PaddingVertical(4).AlignCenter()
-                .Text(options.DraftMark.ToUpperInvariant()).FontSize(9).Bold().FontColor(Accent);
-
-            column.Item().PaddingTop(12).Row(row =>
+            column.Item().Row(row =>
             {
                 row.RelativeItem(1.1f).Column(left =>
                 {

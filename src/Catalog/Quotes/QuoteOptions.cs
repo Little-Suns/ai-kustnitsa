@@ -46,6 +46,4 @@ public sealed class QuoteOptions
     public string SignerName { get; set; } = "Бондаренко Александр";
 
     public string SignerTitle { get; set; } = "Директор департамента";
-
-    public string DraftMark { get; set; } = "Черновик — проверяется менеджером";
 }

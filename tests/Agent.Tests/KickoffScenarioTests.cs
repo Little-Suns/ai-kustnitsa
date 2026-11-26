@@ -86,7 +86,7 @@ public sealed class KickoffScenarioTests(PostgresFixture postgres, ITestOutputHe
 
         _host.Model(
             Completions.Tool("create_quote", new { items = new[] { new { offer_id = 777001, qty = 50 } }, customer_name = "ООО Ромашка", payment = "prepay" }),
-            Completions.Text("Готово: КП № КП-2026-0042 на 256 000 ₽, PDF во вложении. Черновик проверит менеджер."));
+            Completions.Text("Готово: КП № КП-2026-0042 на 256 000 ₽, PDF во вложении."));
         var t5 = await Turn("Да, сделайте КП на ООО Ромашка, предоплата");
         Assert.Contains(t5, e => e.GetProperty("type").GetString() == "message" && e.GetProperty("attachments").GetArrayLength() == 1);
     }

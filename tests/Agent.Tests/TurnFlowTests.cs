@@ -145,7 +145,7 @@ public sealed class TurnFlowTests(PostgresFixture postgres) : IAsyncLifetime
             // The model first tries an offer it never got from pick_offer: the code rejects it without calling Catalog.
             Completions.Tool("create_quote", new { items = new[] { new { offer_id = 999, qty = 1 } } }),
             Completions.Tool("create_quote", new { items = new[] { new { offer_id = OfferId, qty = 1 } }, customer_name = "ООО Ромашка" }),
-            Completions.Text("Готово: КП № КП-0001 на 45 990 ₽, PDF во вложении. Черновик проверит менеджер."));
+            Completions.Text("Готово: КП № КП-0001 на 45 990 ₽, PDF во вложении."));
 
         var events = await _host.TurnAsync(_conversation, "Да, сделайте КП");
 

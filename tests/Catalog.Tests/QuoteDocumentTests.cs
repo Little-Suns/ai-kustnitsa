@@ -22,7 +22,7 @@ public sealed class QuoteDocumentTests
     private static string Squash(string s) => string.Concat(s.Where(c => !char.IsWhiteSpace(c)));
 
     [Fact]
-    public void Pdf_has_every_field_of_the_template_and_the_draft_mark()
+    public void Pdf_has_every_field_of_the_template_and_no_draft_mark()
     {
         var totals = QuoteCalculator.Calculate(
         [
@@ -51,11 +51,13 @@ public sealed class QuoteDocumentTests
                      "Срок поставки: 1–3 рабочих дня, электронная поставка.",
                      "Срок действия коммерческого предложения - до 06.12.2026.",
                      "Бондаренко Александр", "Директор департамента",
-                     "ЧЕРНОВИК — ПРОВЕРЯЕТСЯ МЕНЕДЖЕРОМ",
                  })
         {
             Assert.Contains(Squash(expected), text);
         }
+
+        // The quote is final: no "draft" plate or watermark.
+        Assert.DoesNotContain(Squash("Черновик"), text, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

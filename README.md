@@ -1,6 +1,6 @@
 # ИИ-кузница: агент поддержки продаж Softline
 
-ИИ-агент в чате store.softline.ru: подбор продукта, ответы на вопросы, черновик КП, передача менеджеру.
+ИИ-агент в чате store.softline.ru: подбор продукта, ответы на вопросы, КП в PDF, передача менеджеру.
 Постановка и архитектура — в [TZ.md](TZ.md), материалы организаторов — в [materials/](materials/README.md).
 API чата — [docs/chat-api.md](docs/chat-api.md), контракт gateway → agent — [docs/agent-contract.md](docs/agent-contract.md),
 кабинет менеджера (очередь обращений, ответы клиенту, метрики) — [docs/manager-api.md](docs/manager-api.md)
@@ -273,7 +273,7 @@ curl -s -XPOST localhost:5101/tools/search_products -H 'content-type: applicatio
   например offer 503172) — список `Quote:VatNotExemptMarkers` через `;`.
 - Номер `КП-ГГГГММДД-NNNN` (сквозная последовательность `catalog.quote_numbers`), дата по Москве.
 - PDF на QuestPDF (Community license) по структуре `materials/kp-template.pdf`, шрифт PT Sans (OFL) встроен в сборку.
-  Без логотипа-картинки, печати и подписи; плашка и водяной знак «Черновик — проверяется менеджером».
+  Без логотипа-картинки, печати и подписи. КП окончательное: уходит клиенту сразу, без проверки менеджером.
 - Хранение: `catalog.quotes` — позиции (jsonb), суммы и сам PDF (`bytea`); КП не меняется, даже если цены в фиде поменялись.
 - Настройки — секция `Quote` в `src/Catalog/appsettings.json`:
 
@@ -286,7 +286,7 @@ curl -s -XPOST localhost:5101/tools/search_products -H 'content-type: applicatio
 | `DeliveryTerm` | «1–3 рабочих дня, электронная поставка» |
 | `NumberPrefix`, `TimeZone` | `КП`, `Europe/Moscow` |
 | `CompanyName`, `LegalName`, `Address` (строки через `\n`), `Contacts`, `Sites` | реквизиты из шаблона |
-| `SignerName`, `SignerTitle`, `DraftMark` | подписант из шаблона, текст плашки |
+| `SignerName`, `SignerTitle` | подписант из шаблона |
 
 ## База знаний (Knowledge)
 
