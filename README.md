@@ -94,6 +94,29 @@ Catalog грузит YML-фид (`materials/feed/store-softline-feed.xml.gz`) в
 - Контрольные числа: 136 040 offers, 9 311 категорий, 44 601 с `available` и `price > 0`, 4 413 различных `group_id`
   + 8 125 offers без `group_id` (вся электроника) — вместе 4 414.
 
+### Карточки товаров (`catalog.product_groups`)
+
+Карточка = семейство вариантов одного продукта; по карточкам идёт поиск, `pick_offer` выбирает вариант внутри.
+Пересобираются в той же транзакции, что и импорт фида (~5 с из ~11 с импорта): `Feed/ProductGroupsRebuilder.cs` →
+чистые `Feed/ProductGroupBuilder.cs`, `Feed/GroupNamer.cs`. Только карточки: `dotnet run --project src/Catalog -- rebuild-groups`
+или `curl -XPOST localhost:5101/admin/rebuild-groups`.
+
+- `key` — `group_id` текстом; позиция без `group_id` — отдельная карточка с ключом `o:<offerId>`.
+  Итого 12 538 = 4 413 групп + 8 125 одиночных позиций. `offer_ids[]` — варианты.
+- `name` — общий префикс названий вариантов без хвостов про лицензию/срок/пользователей
+  («MDaemon Technologies, Ltd. MDaemon Messaging Server (лицензия … на 1 год), 50 пользователей» → «MDaemon Messaging Server»).
+- `vendor`, `category_id`, `category_ids[]` (корень → лист, для фильтра по поддереву), `category_path` («Сеть и интернет / Почтовые клиенты»).
+- `description` — сегменты описания (` • `), общие для всех вариантов, без «Минимальная покупка».
+- `varying_params` — что различается у вариантов и отсортированные значения: `users_max`, `term_months`, `license_type`,
+  `org_type`, `platform`, `nodes_max` + прочие `<param>`, если у них ≤ 30 значений; `null` в списке — у части вариантов
+  значения нет. `common_params` — то же для параметров, одинаковых у всех вариантов.
+- `available_count`, `available`, `price_min`/`price_max` — только по вариантам с `available && price > 0`;
+  нет таких — `available = false`, цены NULL. `url`/`picture` — самого дешёвого доступного варианта, иначе первого.
+- `in_ru_registry` (хоть у одного варианта), `org_types[]`, `product_type`.
+- `search_text` (≤ 1500 символов: название, вендор, категория, ключевые параметры, описание, прочие параметры) —
+  для эмбеддинга и полнотекста; `search_vector` — generated `to_tsvector('russian', search_text)` с GIN-индексом.
+  Колонка эмбеддинга появится в T-497.
+
 ## Настройка модели
 
 Доступ к LLM и эмбеддингам — библиотека `src/Llm` поверх Microsoft.Extensions.AI и OpenAI SDK, подходит любой

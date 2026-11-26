@@ -26,6 +26,7 @@ public sealed record FeedImportResult(
     int OffersWithoutGroup,
     int AvailableWithPrice,
     int DuplicatesSkipped,
+    int ProductGroups,
     double ElapsedSeconds);
 
 public sealed class FeedImportInProgressException() : Exception("Feed import is already running");
@@ -39,11 +40,12 @@ public sealed class FeedImporter(IConfiguration configuration, IOptions<FeedOpti
 {
     private const string Categories = CatalogDbContext.Schema + ".categories";
     private const string Offers = CatalogDbContext.Schema + ".offers";
+    private const string ProductGroups = CatalogDbContext.Schema + ".product_groups";
 
     // Arbitrary constant: serializes imports across service instances.
     private const long AdvisoryLockKey = 494_494;
 
-    private static readonly JsonSerializerOptions JsonOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    internal static readonly JsonSerializerOptions JsonOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -94,16 +96,46 @@ public sealed class FeedImporter(IConfiguration configuration, IOptions<FeedOpti
                 duplicates = await CopyAsync(conn, YmlFeedReader.Read(stream), ct);
             }
 
-            await tx.CommitAsync(ct);
-            await ExecuteAsync(conn, null, $"ANALYZE {Categories}; ANALYZE {Offers};", ct);
+            // Same transaction: readers never see new offers with stale cards.
+            var cards = await ProductGroupsRebuilder.RebuildAsync(conn, tx, ct);
 
-            var result = await CountAsync(conn, duplicates, sw.Elapsed, ct);
+            await tx.CommitAsync(ct);
+            await ExecuteAsync(conn, null, $"ANALYZE {Categories}; ANALYZE {Offers}; ANALYZE {ProductGroups};", ct);
+
+            var result = await CountAsync(conn, duplicates, cards, sw.Elapsed, ct);
             logger.LogInformation(
                 "Feed import done in {Elapsed:F1}s: {Categories} categories, {Offers} offers, {Groups} distinct group_id " +
-                "(+{WithoutGroup} offers without group_id), {AvailableWithPrice} available with price > 0, {Duplicates} duplicate ids skipped",
+                "(+{WithoutGroup} offers without group_id), {AvailableWithPrice} available with price > 0, {Duplicates} duplicate ids skipped, " +
+                "{Cards} product cards",
                 result.ElapsedSeconds, result.Categories, result.Offers, result.Groups, result.OffersWithoutGroup,
-                result.AvailableWithPrice, result.DuplicatesSkipped);
+                result.AvailableWithPrice, result.DuplicatesSkipped, result.ProductGroups);
             return result;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    // Rebuilds catalog.product_groups from the offers already in the database (no feed read).
+    public async Task<int> RebuildGroupsAsync(CancellationToken ct)
+    {
+        if (!await _gate.WaitAsync(0, ct))
+        {
+            throw new FeedImportInProgressException();
+        }
+
+        try
+        {
+            var sw = Stopwatch.StartNew();
+            await using var conn = await OpenAsync(ct);
+            await using var tx = await conn.BeginTransactionAsync(ct);
+            await ExecuteAsync(conn, tx, $"SELECT pg_advisory_xact_lock({AdvisoryLockKey})", ct);
+            var cards = await ProductGroupsRebuilder.RebuildAsync(conn, tx, ct);
+            await tx.CommitAsync(ct);
+            await ExecuteAsync(conn, null, $"ANALYZE {ProductGroups};", ct);
+            logger.LogInformation("Product cards rebuilt in {Elapsed:F1}s: {Cards} cards", sw.Elapsed.TotalSeconds, cards);
+            return cards;
         }
         finally
         {
@@ -259,7 +291,7 @@ public sealed class FeedImporter(IConfiguration configuration, IOptions<FeedOpti
         }
     }
 
-    private async Task<FeedImportResult> CountAsync(NpgsqlConnection conn, int duplicates, TimeSpan elapsed, CancellationToken ct)
+    private async Task<FeedImportResult> CountAsync(NpgsqlConnection conn, int duplicates, int cards, TimeSpan elapsed, CancellationToken ct)
     {
         await using var cmd = new NpgsqlCommand(
             $"""
@@ -279,6 +311,7 @@ public sealed class FeedImporter(IConfiguration configuration, IOptions<FeedOpti
             OffersWithoutGroup: (int)r.GetInt64(3),
             AvailableWithPrice: (int)r.GetInt64(4),
             DuplicatesSkipped: duplicates,
+            ProductGroups: cards,
             ElapsedSeconds: Math.Round(elapsed.TotalSeconds, 1));
     }
 

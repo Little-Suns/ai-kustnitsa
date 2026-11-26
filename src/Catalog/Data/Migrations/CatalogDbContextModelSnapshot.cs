@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+using NpgsqlTypes;
 
 #nullable disable
 
@@ -142,6 +143,129 @@ namespace Catalog.Data.Migrations
                     b.HasIndex("GroupId");
 
                     b.ToTable("offers", "catalog");
+                });
+
+            modelBuilder.Entity("Catalog.Data.ProductGroup", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasColumnType("text")
+                        .HasColumnName("key");
+
+                    b.Property<bool>("Available")
+                        .HasColumnType("boolean")
+                        .HasColumnName("available");
+
+                    b.Property<int>("AvailableCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("available_count");
+
+                    b.Property<long?>("CategoryId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("category_id");
+
+                    b.PrimitiveCollection<long[]>("CategoryIds")
+                        .IsRequired()
+                        .HasColumnType("bigint[]")
+                        .HasColumnName("category_ids");
+
+                    b.Property<string>("CategoryPath")
+                        .HasColumnType("text")
+                        .HasColumnName("category_path");
+
+                    b.Property<string>("CommonParams")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("common_params");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<long?>("GroupId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("group_id");
+
+                    b.Property<bool>("InRuRegistry")
+                        .HasColumnType("boolean")
+                        .HasColumnName("in_ru_registry");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<int>("OfferCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("offer_count");
+
+                    b.PrimitiveCollection<long[]>("OfferIds")
+                        .IsRequired()
+                        .HasColumnType("bigint[]")
+                        .HasColumnName("offer_ids");
+
+                    b.PrimitiveCollection<string[]>("OrgTypes")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("org_types");
+
+                    b.Property<string>("Picture")
+                        .HasColumnType("text")
+                        .HasColumnName("picture");
+
+                    b.Property<decimal?>("PriceMax")
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("price_max");
+
+                    b.Property<decimal?>("PriceMin")
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("price_min");
+
+                    b.Property<string>("ProductType")
+                        .HasColumnType("text")
+                        .HasColumnName("product_type");
+
+                    b.Property<string>("SearchText")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("search_text");
+
+                    b.Property<NpgsqlTsVector>("SearchVector")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasColumnName("search_vector")
+                        .HasAnnotation("Npgsql:TsVectorConfig", "russian")
+                        .HasAnnotation("Npgsql:TsVectorProperties", new[] { "SearchText" });
+
+                    b.Property<string>("Url")
+                        .HasColumnType("text")
+                        .HasColumnName("url");
+
+                    b.Property<string>("VaryingParams")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("varying_params");
+
+                    b.Property<string>("Vendor")
+                        .HasColumnType("text")
+                        .HasColumnName("vendor");
+
+                    b.HasKey("Key");
+
+                    b.HasIndex("CategoryIds");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("CategoryIds"), "GIN");
+
+                    b.HasIndex("GroupId")
+                        .IsUnique();
+
+                    b.HasIndex("SearchVector");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchVector"), "GIN");
+
+                    b.HasIndex("Vendor");
+
+                    b.ToTable("product_groups", "catalog");
                 });
 #pragma warning restore 612, 618
         }
