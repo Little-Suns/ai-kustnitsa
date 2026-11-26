@@ -31,6 +31,8 @@ builder.Services.AddHttpClient(QuoteProxyEndpoints.CatalogClient, c => c.BaseAdd
 
 // Agent journal and usage for the manager cabinet: idempotent GETs, standard resilience from service defaults.
 builder.Services.AddHttpClient<AgentJournalClient>(c => c.BaseAddress = new Uri("https+http://agent"));
+// Learned knowledge base articles for the cabinet («База знаний»): proxied to the knowledge service.
+builder.Services.AddHttpClient<KnowledgeAdminClient>(c => c.BaseAddress = new Uri("https+http://knowledge"));
 
 builder.Services.Configure<ManagerOptions>(builder.Configuration.GetSection(ManagerOptions.Section));
 builder.Services.Configure<MetricsOptions>(builder.Configuration.GetSection(MetricsOptions.Section));
@@ -99,6 +101,7 @@ app.MapGet("/api/deps", async (IHttpClientFactory httpClientFactory, Cancellatio
 app.MapConversationApi();
 app.MapQuoteProxy();
 app.MapManagerApi();
+app.MapManagerKb();
 
 await app.MigrateDbAsync<GatewayDbContext>();
 await app.MapWebimAsync();

@@ -79,10 +79,13 @@ services:
         condition: service_started
       catalog:
         condition: service_started
+      knowledge:
+        condition: service_started
     environment:
       <<: *env
       services__agent__http__0: http://agent:8080
       services__catalog__http__0: http://catalog:8080   # quote PDFs: /api/quotes/{id}.pdf
+      services__knowledge__http__0: http://knowledge:8080   # cabinet «База знаний»: /api/manager/kb → /api/kb
       # Site allowed to embed the widget (CORS); more sites: Cors__AllowedOrigins__1, __2, ...
       Cors__AllowedOrigins__0: ${CHAT_ALLOWED_ORIGIN:-https://store.softline.ru}
       Cors__AllowedOrigins__1: ${CHAT_WIDGET_ORIGIN:-http://localhost:5104}   # demo page of the widget

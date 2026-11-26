@@ -63,6 +63,7 @@ builder.AddProject<Projects.ChatGateway>("chat-gateway")
     .WithReference(db)
     .WithReference(agent)
     .WithReference(catalog)
+    .WithReference(knowledge) // cabinet «База знаний»: /api/manager/kb → knowledge /api/kb
     .WaitFor(db)
     .WithExternalHttpEndpoints()
     .WithHttpHealthCheck("/health");
