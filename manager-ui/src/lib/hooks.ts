@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type SetStateAction } from 'react'
 
 export interface Polled<T> {
   data: T | null
@@ -13,7 +13,8 @@ export interface Polled<T> {
 
 /**
  * Loads `load()` now, again when `deps` change, and every `intervalMs` while the tab is visible (the queue and the card
- * refresh themselves: a new ticket or a client's message shows up without a reload). A stale answer for old deps is dropped.
+ * refresh themselves: a new ticket or a client's message shows up without a reload). Only the answer of the latest request is
+ * applied: a slow poll that returns after a newer one (or after `set`) is dropped, and so is an answer for old deps.
  */
 export function usePolling<T>(load: () => Promise<T>, deps: unknown[], intervalMs: number): Polled<T> {
   const [data, setData] = useState<T | null>(null)
@@ -22,24 +23,24 @@ export function usePolling<T>(load: () => Promise<T>, deps: unknown[], intervalM
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null)
   const loadRef = useRef(load)
   loadRef.current = load
-  const gen = useRef(0)
+  const seq = useRef(0)
 
   const run = useCallback(async () => {
-    const g = gen.current
+    const s = ++seq.current
     try {
       const v = await loadRef.current()
-      if (g !== gen.current) return
+      if (s !== seq.current) return
       setData(v); setError(null); setUpdatedAt(new Date())
     } catch (e) {
-      if (g !== gen.current) return
+      if (s !== seq.current) return
       setError(e instanceof Error ? e.message : String(e))
     } finally {
-      if (g === gen.current) setLoading(false)
+      if (s === seq.current) setLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    gen.current++
+    seq.current++
     setLoading(true); setData(null); setError(null)
     void run()
     const t = window.setInterval(() => { if (document.visibilityState === 'visible') void run() }, intervalMs)
@@ -49,7 +50,7 @@ export function usePolling<T>(load: () => Promise<T>, deps: unknown[], intervalM
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, intervalMs])
 
-  const set = useCallback((v: T) => { setData(v); setUpdatedAt(new Date()) }, [])
+  const set = useCallback((v: T) => { seq.current++; setData(v); setUpdatedAt(new Date()); setLoading(false) }, [])
   return { data, error, loading, updatedAt, reload: run, set }
 }
 
@@ -95,6 +96,25 @@ export function useStoredState<T>(key: string, initial: T): [T, (v: T) => void] 
     setV(nv)
     try { localStorage.setItem(key, JSON.stringify(nv)) } catch { /* storage unavailable */ }
     window.dispatchEvent(new CustomEvent(STORED_EVENT, { detail: { key, value: nv } }))
+  }, [key])
+  return [v, set]
+}
+
+/**
+ * A value kept in sessionStorage for this tab (the reply being typed): it survives a remount — e.g. the session expired, the
+ * login screen replaced the card and the manager signed in again. The setter takes a value or an updater, like useState.
+ */
+export function useSessionState(key: string, initial: string): [string, (v: SetStateAction<string>) => void] {
+  const read = () => { try { return sessionStorage.getItem(key) ?? initial } catch { return initial } }
+  const [v, setV] = useState(read)
+  const keyRef = useRef(key)
+  if (keyRef.current !== key) { keyRef.current = key; setV(read()) }
+  const set = useCallback((nv: SetStateAction<string>) => {
+    setV((prev) => {
+      const next = typeof nv === 'function' ? nv(prev) : nv
+      try { if (next) sessionStorage.setItem(key, next); else sessionStorage.removeItem(key) } catch { /* storage unavailable */ }
+      return next
+    })
   }, [key])
   return [v, set]
 }

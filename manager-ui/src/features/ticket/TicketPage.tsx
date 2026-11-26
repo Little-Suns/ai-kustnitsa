@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type SetStateAction } from 'react'
 import { ArrowLeft, Bot, CheckCircle2, FileText, Hand, RotateCcw, Send, UserRound } from 'lucide-react'
 import { Button, cx } from '../../ui'
 import { api } from '../../api/client'
 import type { Message, Ticket, TicketCard } from '../../api/types'
-import { usePolling } from '../../lib/hooks'
-import { formatDateTime, formatTime, isActive, reasonLabel, shortId, slotEntries, slotLabel } from '../../lib/format'
+import { usePolling, useSessionState } from '../../lib/hooks'
+import { formatDateTime, formatTime, isActive, reasonLabel, safeHref, shortId, slotEntries, slotLabel } from '../../lib/format'
 import { Badge, ErrorNote, Freshness, Loading, Section, StatusBadge, inputClass } from '../../components/parts'
 import { useSignature } from '../../app/signature'
 import { JournalBlock } from './JournalBlock'
@@ -13,7 +13,11 @@ export const CARD_REFRESH_MS = 5_000
 
 export function TicketPage({ ticketId }: { ticketId: string }) {
   const card = usePolling(() => api.ticket(ticketId), [ticketId], CARD_REFRESH_MS)
-  const [draft, setDraft] = useState('') // the reply being typed: Return / Close send it as the last message
+  // The reply being typed (Return / Close send it as the last message). Kept in sessionStorage per ticket: when the session
+  // expires, the login screen replaces the card, and after signing in the half-written reply is still there.
+  const [draft, setDraft] = useSessionState(`manager-ui.draft.${ticketId}`, '')
+  // After a send only the sent text is cleared: whatever the manager typed meanwhile stays.
+  const clearSent = (sent: string) => setDraft((cur) => (cur.trim() === sent ? '' : cur))
 
   if (!card.data) {
     return (
@@ -28,14 +32,14 @@ export function TicketPage({ ticketId }: { ticketId: string }) {
 
   return (
     <div className="flex flex-col gap-2 min-w-0">
-      <Header ticket={ticket} card={card.data} updatedAt={card.updatedAt} error={card.error} onChanged={card.reload} draft={draft} clearDraft={() => setDraft('')} />
+      <Header ticket={ticket} card={card.data} updatedAt={card.updatedAt} error={card.error} onChanged={card.reload} draft={draft} clearSent={clearSent} />
 
       {/* phones: summary, dialog, journal; wide screens: dialog on the left, the rest on the right */}
       <div className="flex flex-col gap-2 lg:grid lg:grid-cols-ticket lg:items-start min-w-0">
         <div className="order-2 lg:order-none flex flex-col gap-2 min-w-0">
           <Section title="Диалог" actions={<span className="text-meta text-fg-3">{messages.length} сообщ.</span>}>
             <Dialog messages={messages} />
-            <Composer ticket={ticket} text={draft} setText={setDraft} onSent={card.reload} />
+            <Composer ticket={ticket} text={draft} setText={setDraft} clearSent={clearSent} onSent={card.reload} />
           </Section>
         </div>
 
@@ -55,8 +59,8 @@ export function TicketPage({ ticketId }: { ticketId: string }) {
             {quotes.length > 0 && (
               <div className="flex flex-col gap-1.5">
                 <h3 className="text-meta text-fg-3">Коммерческие предложения</h3>
-                {quotes.map((q) => (
-                  <a key={q.url} href={q.url} target="_blank" rel="noreferrer"
+                {quotes.filter((q) => safeHref(q.url)).map((q) => (
+                  <a key={q.url} href={safeHref(q.url)} target="_blank" rel="noopener noreferrer"
                     className="flex items-center gap-2 h-10 px-3 rounded-ctl bg-raised hover:bg-raised-hover text-ui text-accent min-w-0">
                     <FileText size={16} className="shrink-0" /><span className="truncate">{q.name}</span>
                     <span className="ml-auto text-micro text-fg-3 shrink-0">PDF</span>
@@ -94,9 +98,9 @@ function BackLink() {
   )
 }
 
-function Header({ ticket, card, updatedAt, error, onChanged, draft, clearDraft }: {
+function Header({ ticket, card, updatedAt, error, onChanged, draft, clearSent }: {
   ticket: Ticket; card: TicketCard; updatedAt: Date | null; error: string | null; onChanged: () => Promise<void>
-  draft: string; clearDraft: () => void
+  draft: string; clearSent: (sent: string) => void
 }) {
   const [signature] = useSignature()
   const [busy, setBusy] = useState(false)
@@ -140,7 +144,7 @@ function Header({ ticket, card, updatedAt, error, onChanged, draft, clearDraft }
           <Button size="sm" disabled={busy} onClick={() => act(async () => {
             const text = draft.trim() || undefined, name = signature || undefined
             await (confirm === 'return' ? api.returnToAgent(ticket.ticketId, text, name) : api.close(ticket.ticketId, text, name))
-            if (text) clearDraft()
+            if (text) clearSent(text)
           })}>{confirm === 'return' ? 'Вернуть' : 'Закрыть'}</Button>
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => setConfirm(null)}>Отмена</Button>
         </div>
@@ -186,8 +190,8 @@ function Dialog({ messages }: { messages: Message[] }) {
             </div>
             {(m.attachments?.length ?? 0) > 0 && (
               <div className="flex flex-col gap-1 mt-1.5 items-end">
-                {m.attachments!.map((a) => (
-                  <a key={a.url} href={a.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-meta text-accent hover:underline max-w-full">
+                {m.attachments!.filter((a) => safeHref(a.url)).map((a) => (
+                  <a key={a.url} href={safeHref(a.url)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-meta text-accent hover:underline max-w-full">
                     <FileText size={14} className="shrink-0" /><span className="truncate">{a.name}</span>
                   </a>
                 ))}
@@ -205,7 +209,9 @@ function Dialog({ messages }: { messages: Message[] }) {
   )
 }
 
-function Composer({ ticket, text, setText, onSent }: { ticket: Ticket; text: string; setText: (v: string) => void; onSent: () => Promise<void> }) {
+function Composer({ ticket, text, setText, clearSent, onSent }: {
+  ticket: Ticket; text: string; setText: (v: SetStateAction<string>) => void; clearSent: (sent: string) => void; onSent: () => Promise<void>
+}) {
   const [signature, setSignature] = useSignature()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -217,7 +223,7 @@ function Composer({ ticket, text, setText, onSent }: { ticket: Ticket; text: str
     setBusy(true); setError(null)
     try {
       await api.reply(ticket.ticketId, t, signature.trim() || undefined)
-      setText('')
+      clearSent(t)
       await onSent()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))

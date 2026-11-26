@@ -1,7 +1,7 @@
 import { ChevronDown, ExternalLink } from 'lucide-react'
 import { cx } from '../../ui'
 import type { Journal, JournalTurn, ToolCall } from '../../api/types'
-import { formatInt, formatNumber, formatTime, plural, prettyJson } from '../../lib/format'
+import { formatInt, formatNumber, formatTime, plural, prettyJson, safeHref } from '../../lib/format'
 import { Badge } from '../../components/parts'
 
 const OUTCOME: Record<string, string> = {
@@ -52,13 +52,18 @@ export function JournalBlock({ journal }: { journal: Journal | null }) {
 function Sources({ urls }: { urls: string[] }) {
   return (
     <ul className="flex flex-col gap-0.5">
-      {urls.map((u) => (
-        <li key={u} className="min-w-0">
-          <a href={u} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-meta text-accent hover:underline max-w-full">
-            <ExternalLink size={13} className="shrink-0" /><span className="truncate">{u.replace(/^https?:\/\//, '')}</span>
-          </a>
-        </li>
-      ))}
+      {urls.map((u) => {
+        const href = safeHref(u)
+        return (
+          <li key={u} className="min-w-0">
+            {href ? (
+              <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-meta text-accent hover:underline max-w-full">
+                <ExternalLink size={13} className="shrink-0" /><span className="truncate">{u.replace(/^https?:\/\//, '')}</span>
+              </a>
+            ) : <span className="text-meta text-fg-2 break-all">{u}</span>}
+          </li>
+        )
+      })}
     </ul>
   )
 }

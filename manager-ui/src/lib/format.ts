@@ -96,3 +96,15 @@ export function prettyJson(v: unknown): string {
 }
 
 export const shortId = (id: string) => id.slice(0, 8)
+
+/**
+ * A link from server data (journal sources, quotes, attachments, KB conflicts) made safe for `href`: only http(s) and
+ * same-origin relative urls; `javascript:`, `data:` and the like give undefined (render the text without a link).
+ */
+export function safeHref(raw: unknown): string | undefined {
+  if (typeof raw !== 'string' || !raw.trim()) return undefined
+  try {
+    const u = new URL(raw.trim(), window.location.origin)
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : undefined
+  } catch { return undefined }
+}
