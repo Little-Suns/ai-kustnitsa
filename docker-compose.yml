@@ -1,0 +1,70 @@
+# Stand without Aspire: 4 services + PostgreSQL with pgvector.
+# Ports on the host: chat-gateway 5100, catalog 5101, knowledge 5102, agent 5103, postgres 5432.
+name: ai-kustnitsa
+
+x-service: &service
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+x-env: &env
+  ASPNETCORE_ENVIRONMENT: Production
+  ConnectionStrings__db: Host=postgres;Port=5432;Database=softline;Username=postgres;Password=${POSTGRES_PASSWORD:-postgres}
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: softline
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d softline"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  catalog:
+    <<: *service
+    build: { context: ., args: { SERVICE: Catalog } }
+    environment:
+      <<: *env
+    ports:
+      - "5101:8080"
+
+  knowledge:
+    <<: *service
+    build: { context: ., args: { SERVICE: Knowledge } }
+    environment:
+      <<: *env
+    ports:
+      - "5102:8080"
+
+  agent:
+    <<: *service
+    build: { context: ., args: { SERVICE: Agent } }
+    environment:
+      <<: *env
+      services__catalog__http__0: http://catalog:8080
+      services__knowledge__http__0: http://knowledge:8080
+    ports:
+      - "5103:8080"
+
+  chat-gateway:
+    restart: unless-stopped
+    build: { context: ., args: { SERVICE: ChatGateway } }
+    depends_on: [agent]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      services__agent__http__0: http://agent:8080
+    ports:
+      - "5100:8080"
+
+volumes:
+  pgdata:

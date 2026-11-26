@@ -1,0 +1,38 @@
+using Agent.Data;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.AddServiceDefaults();
+builder.AddServiceDb<AgentDbContext>(AgentDbContext.Schema);
+builder.Services.AddHttpClient("catalog", c => c.BaseAddress = new Uri("https+http://catalog"));
+builder.Services.AddHttpClient("knowledge", c => c.BaseAddress = new Uri("https+http://knowledge"));
+
+var app = builder.Build();
+
+app.MapDefaultEndpoints();
+app.MapGet("/", () => new { service = "agent" });
+
+// Smoke check of service discovery: calls /health of downstream services.
+app.MapGet("/api/deps", async (IHttpClientFactory httpClientFactory, CancellationToken ct) =>
+{
+    var result = new Dictionary<string, string>();
+    foreach (var dep in new[] { "catalog", "knowledge" })
+    {
+        try
+        {
+            using var response = await httpClientFactory.CreateClient(dep).GetAsync("/health", ct);
+            result[dep] = ((int)response.StatusCode).ToString();
+        }
+        catch (Exception ex)
+        {
+            result[dep] = ex.GetType().Name;
+        }
+    }
+    return result;
+});
+
+await app.MigrateDbAsync<AgentDbContext>();
+
+app.Run();
+
+public partial class Program;
