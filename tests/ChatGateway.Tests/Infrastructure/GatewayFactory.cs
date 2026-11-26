@@ -2,6 +2,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using ChatGateway.AgentApi;
 using ChatGateway.Conversations;
+using ChatGateway.Data;
+using Microsoft.Extensions.Logging;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -18,14 +20,18 @@ public sealed class GatewayFactory(PostgresFixture postgres, IDictionary<string,
 
     public FakeAgent Agent { get; } = new();
 
-    // A client with a manager session (bearer token from POST /api/manager/login).
+    public DbCommandHook DbHook { get; } = new();
+
+    public LogCapture Logs { get; } = new();
+
+    public string ConnectionString => postgres.ConnectionString;
+
+    // A client with a manager session: the HttpOnly cookie set by POST /api/manager/login (the client keeps cookies).
     public async Task<HttpClient> ManagerClientAsync()
     {
         var client = CreateClient();
         var response = await client.PostAsJsonAsync("/api/manager/login", new { login = ManagerLogin, password = ManagerPassword });
         response.EnsureSuccessStatusCode();
-        var token = (await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("token").GetString();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;
     }
 
@@ -41,8 +47,10 @@ public sealed class GatewayFactory(PostgresFixture postgres, IDictionary<string,
             builder.UseSetting(key, value);
         }
 
+        builder.ConfigureLogging(logging => logging.AddProvider(Logs));
         builder.ConfigureTestServices(services =>
         {
+            services.ConfigureDbContext<GatewayDbContext>(o => o.AddInterceptors(DbHook));
             services.AddHttpClient<AgentClient>().ConfigurePrimaryHttpMessageHandler(() => Agent);
             services.AddHttpClient<AgentJournalClient>().ConfigurePrimaryHttpMessageHandler(() => Agent);
         });

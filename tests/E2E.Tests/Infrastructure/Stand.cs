@@ -162,9 +162,8 @@ public sealed class GatewayHost(PostgresFixture postgres, AgentHost agent, IDict
     {
         var client = CreateClient();
         var response = await client.PostAsJsonAsync("/api/manager/login", new { login = ManagerLogin, password = ManagerPassword });
+        // The session is the HttpOnly cookie; the test client keeps cookies.
         response.EnsureSuccessStatusCode();
-        var token = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;
     }
 }

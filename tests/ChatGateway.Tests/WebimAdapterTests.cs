@@ -4,6 +4,7 @@ using System.Text.Json;
 using ChatGateway.AgentApi;
 using ChatGateway.Conversations;
 using ChatGateway.Tests.Infrastructure;
+using ChatGateway.Webim;
 using WireMock.RequestBuilders;
 using WireMock.ResponseBuilders;
 
@@ -179,6 +180,34 @@ public sealed class WebimAdapterTests(PostgresFixture postgres) : IAsyncLifetime
         (await manager.PostAsJsonAsync($"/api/manager/tickets/{ticketId}/close", new { })).EnsureSuccessStatusCode();
         var calls = await webim.WaitAsync(chatId, c => c.Any(x => x.Method == "close_chat"));
         Assert.DoesNotContain(calls, c => c.Method == "redirect_chat");
+        webim.Dispose();
+    }
+
+    [Fact]
+    public async Task Webim_turns_obey_the_turn_limits_and_the_visitor_is_told_to_wait()
+    {
+        var webim = new WebimFake();
+        var settings = webim.Settings();
+        settings["Turns:MaxQueuedPerConversation"] = "0";
+        await using var factory = new GatewayFactory(postgres, settings);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        factory.Agent.Script = async (request, send, ct) =>
+        {
+            await release.Task.WaitAsync(ct);
+            await FakeAgent.Echo(request, send, ct);
+        };
+        var client = factory.CreateClient();
+        var chatId = WebimFake.NewChatId();
+
+        await WebimFake.PostHookAsync(client, WebimFake.NewChat(chatId, WebimFake.VisitorText("Первый вопрос")));
+        // Webim always gets 200: the extra message is answered with a request to wait, the agent is not called for it.
+        var extra = await WebimFake.PostHookAsync(client, WebimFake.NewMessage(chatId, WebimFake.VisitorText("Ау?")));
+        Assert.Equal(HttpStatusCode.OK, extra.StatusCode);
+        await webim.WaitAsync(chatId, c => c.Any(x => x.Text == WebimWebhookHandler.TooManyMessagesText));
+
+        release.SetResult();
+        await webim.WaitAsync(chatId, c => c.Any(x => x.Text == "Эхо: Первый вопрос"));
+        Assert.DoesNotContain(factory.Agent.Requests, r => r.Text == "Ау?");
         webim.Dispose();
     }
 }

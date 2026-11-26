@@ -12,21 +12,33 @@ public sealed class TurnRunner(
     GatewayDbContext db,
     EventStore events,
     AgentClient agent,
+    AgentTurnSlots slots,
     IOptions<AgentOptions> options,
     TimeProvider time,
     ILogger<TurnRunner> logger)
 {
     public const string AgentUnavailableMessage = "Не получилось ответить. Попробуйте ещё раз чуть позже.";
     public const string WaitingManagerText = "Сообщение передано менеджеру";
+    public const string QueuedText = "Много обращений, ответим через минуту";
 
     public async Task RunAsync(Guid conversationId, Guid turnId, CancellationToken stopping)
     {
         var finished = false;
+        var slot = false;
         try
         {
             if (await RouteToManagerAsync(conversationId, turnId, stopping))
             {
                 return;
+            }
+
+            // The agent is called under the global limit; the client learns why the answer is late.
+            if (!(slot = slots.TryEnter()))
+            {
+                await events.AppendAsync(conversationId, ChatEventTypes.Status,
+                    new StatusEventData(turnId, QueuedText, ChatStatusCodes.Queued), ct: stopping);
+                await slots.EnterAsync(stopping);
+                slot = true;
             }
 
             var (request, turnEventId) = await BuildRequestAsync(conversationId, turnId, stopping);
@@ -63,6 +75,13 @@ public sealed class TurnRunner(
         {
             // The client already has the final message; the tail of the stream is lost, nothing to report.
             logger.LogWarning(ex, "Agent stream for turn {TurnId} broke after the final message", turnId);
+        }
+        finally
+        {
+            if (slot)
+            {
+                slots.Exit();
+            }
         }
     }
 

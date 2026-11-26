@@ -15,6 +15,10 @@ public sealed class RateLimitSettings
 
     public int MessagesPerConversationPerMinute { get; set; } = 12;
 
+    // Messages from one IP across all its conversations: new conversations are cheap, so the per-conversation limit
+    // alone does not bound what one client can spend on agent turns.
+    public int MessagesPerIpPerMinute { get; set; } = 30;
+
     // Manager login attempts from one IP (password guessing).
     public int ManagerLoginsPerIpPerMinute { get; set; } = 10;
 }
@@ -44,10 +48,15 @@ public static class RateLimitPolicies
                 return ValueTask.CompletedTask;
             };
 
-            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
-                http.Request.Path.StartsWithSegments("/api")
-                    ? FixedWindow("ip:" + ClientIp(http), settings.RequestsPerIpPerMinute)
-                    : RateLimitPartition.GetNoLimiter("internal"));
+            options.GlobalLimiter = PartitionedRateLimiter.CreateChained(
+                PartitionedRateLimiter.Create<HttpContext, string>(http =>
+                    http.Request.Path.StartsWithSegments("/api")
+                        ? FixedWindow("ip:" + ClientIp(http), settings.RequestsPerIpPerMinute)
+                        : RateLimitPartition.GetNoLimiter("internal")),
+                PartitionedRateLimiter.Create<HttpContext, string>(http =>
+                    IsSendMessage(http.Request)
+                        ? FixedWindow("messages-ip:" + ClientIp(http), settings.MessagesPerIpPerMinute)
+                        : RateLimitPartition.GetNoLimiter("other")));
 
             options.AddPolicy(CreateConversation, http =>
                 FixedWindow("ip:" + ClientIp(http), settings.ConversationsPerIpPerMinute));
@@ -60,7 +69,14 @@ public static class RateLimitPolicies
         });
     }
 
-    private static string ClientIp(HttpContext http) => http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    // POST /api/conversations/{id}/messages
+    private static bool IsSendMessage(HttpRequest request) =>
+        HttpMethods.IsPost(request.Method)
+        && request.Path.StartsWithSegments("/api/conversations", out var rest)
+        && rest.Value is { } tail
+        && tail.Split('/', StringSplitOptions.RemoveEmptyEntries) is [_, "messages"];
+
+    internal static string ClientIp(HttpContext http) => http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
     private static RateLimitPartition<string> FixedWindow(string key, int permits) =>
         RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions

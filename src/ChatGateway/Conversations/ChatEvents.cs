@@ -27,6 +27,9 @@ public static class ChatStatusCodes
 {
     // The dialog is with a manager: the message is saved and shown to the manager, the agent does not answer.
     public const string WaitingManager = "waiting_manager";
+
+    // All agent slots are busy (Turns:MaxConcurrent): the turn waits, the answer comes later.
+    public const string Queued = "queued";
 }
 
 public static class ChatJson

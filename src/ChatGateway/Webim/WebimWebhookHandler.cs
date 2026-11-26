@@ -18,6 +18,8 @@ public sealed class WebimWebhookHandler(
     TimeProvider time,
     ILogger<WebimWebhookHandler> logger)
 {
+    public const string TooManyMessagesText = "Пожалуйста, дождитесь ответа на предыдущие сообщения.";
+
     // false — the request is malformed (no chat id).
     public async Task<bool> HandleAsync(WebimWebhook hook, CancellationToken ct)
     {
@@ -212,6 +214,9 @@ public sealed class WebimWebhookHandler(
             return;
         }
 
+        // Webim needs 200 for every webhook, so a message over the turn limits is not refused: it is saved
+        // and answered with an error the relay sends to the visitor instead of calling the agent.
+        using var admission = turns.TryAdmit(chat.ConversationId, out var refusal);
         await events.AppendMessageAsync(new ChatMessage
         {
             Id = id,
@@ -221,6 +226,16 @@ public sealed class WebimWebhookHandler(
             Text = text,
             CreatedAt = time.GetUtcNow(),
         }, ct);
-        turns.Enqueue(chat.ConversationId, id);
+        if (admission is not null)
+        {
+            admission.Start(id);
+            return;
+        }
+
+        logger.LogWarning("Webim chat {ChatId}: message {MessageId} refused by the turn limits ({Refusal})",
+            chat.ChatId, webimMessageId, refusal);
+        await events.AppendAsync(chat.ConversationId, ChatEventTypes.Error, refusal == TurnRefusal.ConversationBusy
+            ? new ErrorEventData(id, "too_many_messages", TooManyMessagesText)
+            : new ErrorEventData(id, "overloaded", TurnRunner.AgentUnavailableMessage), ct: ct);
     }
 }

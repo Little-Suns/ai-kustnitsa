@@ -87,6 +87,7 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 
 builder.AddWebim(); // optional Webim "Smart bot 2.0" adapter, docs/webim.md
 
+builder.AddGatewayLimits(); // agent turn and SSE limits, tokens out of logs (docs/chat-api.md, «Ограничения»)
 builder.Services.AddGatewayRateLimiting(
     builder.Configuration.GetSection(RateLimitSettings.Section).Get<RateLimitSettings>() ?? new RateLimitSettings());
 

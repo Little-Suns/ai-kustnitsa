@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace ChatGateway.Api;
 
@@ -31,7 +32,10 @@ public static class ConversationEndpoints
         conversation.MapPost("/messages", SendMessage)
             .RequireRateLimiting(RateLimitPolicies.SendMessage)
             .WithSummary("Send a user message")
-            .WithDescription("Saves the message and starts a turn of the agent. The answer arrives via /events.");
+            .WithDescription("Saves the message and starts a turn of the agent. The answer arrives via /events. "
+                + "429 with Retry-After when the conversation already has too many messages waiting for an answer "
+                + "or the assistant is overloaded; the message is not saved then.")
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         conversation.MapGet("/messages", GetHistory)
             .WithSummary("Message history")
@@ -42,7 +46,8 @@ public static class ConversationEndpoints
             .WithSummary("Event stream (SSE)")
             .WithDescription("text/event-stream with events status, text-delta, message, handoff, error. "
                 + "Resume with the Last-Event-ID header or ?lastEventId=N. Heartbeat: comment line every 15 s.")
-            .Produces(StatusCodes.Status200OK, contentType: "text/event-stream");
+            .Produces(StatusCodes.Status200OK, contentType: "text/event-stream")
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         return app;
     }
@@ -65,8 +70,9 @@ public static class ConversationEndpoints
             new CreateConversationResponse(conversation.Id, token, conversation.CreatedAt));
     }
 
-    private static async Task<Results<Accepted<SendMessageResponse>, ValidationProblem>> SendMessage(
-        Guid id, SendMessageRequest request, EventStore events, TurnDispatcher turns, TimeProvider time, CancellationToken ct)
+    private static async Task<Results<Accepted<SendMessageResponse>, ValidationProblem, ProblemHttpResult>> SendMessage(
+        Guid id, SendMessageRequest request, EventStore events, TurnDispatcher turns, TimeProvider time, HttpContext http,
+        CancellationToken ct)
     {
         var text = request.Text?.Trim() ?? "";
         if (text.Length is 0 or > MaxMessageLength)
@@ -75,6 +81,13 @@ public static class ConversationEndpoints
             {
                 ["text"] = [$"Text must be 1..{MaxMessageLength} characters"],
             });
+        }
+
+        // The place in the turn queue is taken before the message is saved: a refused message is not in the history.
+        using var admission = turns.TryAdmit(id, out var refusal);
+        if (admission is null)
+        {
+            return TooManyTurns(http, refusal);
         }
 
         var messageId = Guid.CreateVersion7();
@@ -87,9 +100,18 @@ public static class ConversationEndpoints
             Text = text,
             CreatedAt = time.GetUtcNow(),
         }, ct);
-        turns.Enqueue(id, messageId);
+        admission.Start(messageId);
 
         return TypedResults.Accepted($"/api/conversations/{id}/messages", new SendMessageResponse(messageId, eventId));
+    }
+
+    private static ProblemHttpResult TooManyTurns(HttpContext http, TurnRefusal refusal)
+    {
+        var busy = refusal == TurnRefusal.ConversationBusy;
+        http.Response.Headers.RetryAfter = busy ? "5" : "30";
+        return TypedResults.Problem(statusCode: StatusCodes.Status429TooManyRequests,
+            title: busy ? "Too many messages waiting for an answer" : "The assistant is overloaded",
+            detail: busy ? "Wait for the answers to the previous messages." : "Try again in a minute.");
     }
 
     private static async Task<Ok<HistoryResponse>> GetHistory(Guid id, GatewayDbContext db, CancellationToken ct)
@@ -111,12 +133,23 @@ public static class ConversationEndpoints
         HttpContext http,
         GatewayDbContext db,
         ConversationNotifier notifier,
-        IConfiguration config,
+        SseConnectionLimiter limiter,
+        IOptions<SseOptions> options,
         [FromHeader(Name = "Last-Event-ID")] string? lastEventIdHeader,
         [FromQuery] long? lastEventId)
     {
         var ct = http.RequestAborted;
-        var heartbeat = TimeSpan.FromSeconds(config.GetValue("Sse:HeartbeatSeconds", 15));
+        using var lease = limiter.TryAcquire(id, RateLimitPolicies.ClientIp(http));
+        if (lease is null)
+        {
+            http.Response.Headers.RetryAfter = "10";
+            await TypedResults.Problem(statusCode: StatusCodes.Status429TooManyRequests, title: "Too many open event streams",
+                detail: "Close other tabs of this chat and try again.").ExecuteAsync(http);
+            return;
+        }
+
+        using var subscription = notifier.Subscribe(id);
+        var heartbeat = TimeSpan.FromSeconds(Math.Max(1, options.Value.HeartbeatSeconds));
         var last = long.TryParse(lastEventIdHeader, out var fromHeader) ? fromHeader : lastEventId ?? 0;
 
         http.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
@@ -133,7 +166,7 @@ public static class ConversationEndpoints
             while (!ct.IsCancellationRequested)
             {
                 // Take the signal before reading so an event committed in between wakes us up.
-                var signal = notifier.WaitAsync(id);
+                var signal = subscription.NextAsync();
                 var batch = await db.Events.AsNoTracking()
                     .Where(e => e.ConversationId == id && e.Id > last)
                     .OrderBy(e => e.Id)
