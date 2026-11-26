@@ -173,7 +173,7 @@ async function send(text) {
 
 ## curl-сценарий
 
-На заглушке агента (эхо по словам; `/handoff` — передача менеджеру, `/error` — ошибка агента).
+Нужна настроенная модель (`Llm__*`, см. README), иначе агент отвечает `error` `agent_error`.
 Нужны `curl` и `jq`; стенд — `docker compose up -d --build` или `dotnet run --project src/AppHost`.
 
 ```bash

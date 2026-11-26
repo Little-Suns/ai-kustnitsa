@@ -1,0 +1,190 @@
+using System.Text.Json.Nodes;
+using Agent.Dialog;
+
+namespace Agent.Tests;
+
+public sealed class PriceGuardTests
+{
+    [Theory]
+    [InlineData("Цена — 12 990 ₽.", 12990)]
+    [InlineData("Цена 12990 руб.", 12990)]
+    [InlineData("итого 1 200,50 рублей", 1200.50)]
+    [InlineData("всего 45 990 р.", 45990)]
+    [InlineData("стоит 990₽", 990)]
+    [InlineData("около 12 тыс. ₽", 12000)]
+    [InlineData("12 990 ₽", 12990)]
+    public void Finds_amounts_in_rubles(string text, double expected)
+    {
+        var mention = Assert.Single(PriceGuard.Find(text));
+        Assert.Equal((decimal)expected, Assert.Single(mention.Values));
+    }
+
+    [Fact]
+    public void Finds_both_ends_of_a_range()
+    {
+        var mention = Assert.Single(PriceGuard.Find("от 21 500 до 412 000 ₽"));
+        Assert.Equal([21500m, 412000m], mention.Values);
+
+        Assert.Equal([10000m, 20000m], Assert.Single(PriceGuard.Find("10–20 тыс. руб.")).Values);
+    }
+
+    [Theory]
+    [InlineData("Лицензия на 50 пользователей на 12 месяцев")]
+    [InlineData("Нужно 2 рабочих места и 3 сервера")]
+    [InlineData("Версия 2024, скидка 10%")]
+    public void Ignores_numbers_that_are_not_money(string text) => Assert.Empty(PriceGuard.Find(text));
+
+    [Fact]
+    public void Amount_not_in_tool_answers_is_unknown()
+    {
+        var allowed = new HashSet<decimal>(PriceGuard.NumbersInToolOutput("""{"status":"match","price":45990.00,"total":91980,"qty":2}"""));
+
+        Assert.Empty(PriceGuard.Unknown("Цена 45 990 ₽, за 2 шт. — 91 980 ₽.", allowed));
+        var unknown = Assert.Single(PriceGuard.Unknown("Цена 45 990 ₽, со скидкой 39 990 ₽.", allowed));
+        Assert.Equal(39990m, unknown.Values[0]);
+    }
+
+    [Fact]
+    public void A_range_is_allowed_only_if_both_ends_are_known()
+    {
+        var allowed = new HashSet<decimal> { 21500m };
+
+        Assert.Single(PriceGuard.Unknown("от 21 500 до 412 000 ₽", allowed));
+    }
+
+    [Fact]
+    public void Numbers_inside_tool_strings_are_allowed_too()
+    {
+        var allowed = new HashSet<decimal>(PriceGuard.NumbersInToolOutput(
+            """[{"url":"https://store.softline.ru/delivery_info/","text":"Доставка по Москве — 1 000 ₽"}]"""));
+
+        Assert.Empty(PriceGuard.Unknown("Доставка по Москве стоит 1 000 ₽.", allowed));
+    }
+
+    [Fact]
+    public void Client_budget_in_thousands_is_allowed_when_repeated()
+    {
+        var allowed = new HashSet<decimal>(PriceGuard.NumbersIn("бюджет до 300 тыс. руб."));
+
+        Assert.Empty(PriceGuard.Unknown("В бюджет 300 000 ₽ укладываются оба варианта.", allowed));
+    }
+
+    [Fact]
+    public void Strip_replaces_only_the_unknown_amounts()
+    {
+        const string text = "Цена 45 990 ₽, со скидкой 39 990 ₽.";
+        var unknown = PriceGuard.Unknown(text, new HashSet<decimal> { 45990m });
+
+        Assert.Equal($"Цена 45 990 ₽, со скидкой {PriceGuard.StripReplacement}.", PriceGuard.Strip(text, unknown));
+    }
+}
+
+public sealed class QuoteGuardTests
+{
+    private static DialogState StateWithMatch()
+    {
+        var state = new DialogState();
+        state.Observe(ToolNames.PickOffer, new JsonObject { ["group_id"] = "16940" },
+            """{"status":"match","key":"16940","offer_id":555,"name":"MDaemon","price":45990,"qty":2,"total":91980}""");
+        return state;
+    }
+
+    [Fact]
+    public void Offer_from_a_match_passes_with_its_qty_by_default()
+    {
+        var check = QuoteGuard.Check(JsonNode.Parse("""{"items":[{"offer_id":555}],"payment":"postpay","customer_name":"ООО Ромашка"}""")!.AsObject(),
+            StateWithMatch());
+
+        Assert.Null(check.Error);
+        Assert.Equal(555, (long)check.Request!["items"]![0]!["offer_id"]!);
+        Assert.Equal(2, (int)check.Request["items"]![0]!["qty"]!);
+        Assert.Equal("postpay", (string?)check.Request["payment"]);
+    }
+
+    [Fact]
+    public void Offer_not_from_a_match_is_rejected()
+    {
+        var check = QuoteGuard.Check(JsonNode.Parse("""{"items":[{"offer_id":555,"qty":1},{"offer_id":777,"qty":1}],"customer_name":"ООО Ромашка"}""")!.AsObject(),
+            StateWithMatch());
+
+        Assert.Null(check.Request);
+        Assert.Contains("777", check.Error);
+    }
+
+    [Fact]
+    public void Need_or_unavailable_never_makes_an_offer_quotable()
+    {
+        var state = new DialogState();
+        state.Observe(ToolNames.PickOffer, new JsonObject { ["group_id"] = "1" },
+            """{"status":"unavailable","key":"1","offer_id":555,"name":"X","reason":"Нет цены в фиде"}""");
+
+        var check = QuoteGuard.Check(JsonNode.Parse("""{"items":[{"offer_id":555,"qty":1}]}""")!.AsObject(), state);
+
+        Assert.NotNull(check.Error);
+    }
+
+    [Fact]
+    public void Customer_name_comes_from_slots_or_the_quote_is_rejected()
+    {
+        var state = StateWithMatch();
+        var args = JsonNode.Parse("""{"items":[{"offer_id":555,"qty":1}]}""")!.AsObject();
+
+        Assert.Contains("customer_name", QuoteGuard.Check(args, state).Error);
+
+        state.MergeSlots(new JsonObject { ["customer_name"] = "ООО Ромашка" });
+        Assert.Equal("ООО Ромашка", (string?)QuoteGuard.Check(args, state).Request!["customer_name"]);
+    }
+
+    [Fact]
+    public void Empty_items_are_rejected() =>
+        Assert.NotNull(QuoteGuard.Check(new JsonObject(), StateWithMatch()).Error);
+}
+
+public sealed class DialogStateTests
+{
+    [Fact]
+    public void Slots_merge_and_survive_serialization()
+    {
+        var state = new DialogState();
+        state.MergeSlots(JsonNode.Parse("""{"users":"50","need_ru":true,"task":"защита почты"}""")!.AsObject());
+        state.MergeSlots(JsonNode.Parse("""{"task":"","budget":"до 100 тыс"}""")!.AsObject());
+
+        var restored = DialogState.Parse(state.Serialize());
+
+        Assert.Equal(new Dictionary<string, string> { ["users"] = "50", ["need_ru"] = "да", ["budget"] = "до 100 тыс" }, restored.Slots);
+    }
+
+    [Fact]
+    public void Search_results_are_remembered_newest_first()
+    {
+        var state = new DialogState();
+        state.Observe(ToolNames.SearchProducts, null,
+            """{"mode":"hybrid","results":[{"group_id":"1","name":"A"},{"group_id":"2","name":"B","vendor":"V"}]}""");
+
+        Assert.Equal(["1", "2"], state.Products.Select(p => p.GroupId));
+        Assert.Contains(2m, state.Amounts);
+    }
+
+    [Fact]
+    public void Need_is_kept_as_current_pick_and_gives_buttons()
+    {
+        var state = new DialogState();
+        state.Observe(ToolNames.PickOffer, JsonNode.Parse("""{"group_id":"7","slots":{"users":"50"}}""")!.AsObject(),
+            """{"status":"need","key":"7","need":[{"param":"term_months","label":"Срок, мес.","values":[12,24,36]}]}""");
+
+        Assert.Equal("need", state.CurrentPick!.Status);
+        Assert.Equal("50", state.CurrentPick.Slots["users"]);
+        var buttons = ReplyButtons.FromNeed(state.CurrentPick.Need);
+        Assert.Equal(["12 мес.", "24 мес.", "36 мес."], buttons.Select(b => b.Label));
+        Assert.Equal("Срок 24 мес.", buttons[1].Value);
+    }
+
+    [Fact]
+    public void Offer_id_options_become_buttons_by_name()
+    {
+        var need = JsonNode.Parse(
+            """[{"param":"offer_id","label":"Вариант","values":[1,2],"options":[{"offer_id":1,"name":"Продление"},{"offer_id":2,"name":"Продление просроченной"}]}]""");
+
+        Assert.Equal(["Продление", "Продление просроченной"], ReplyButtons.FromNeed(need).Select(b => b.Label));
+    }
+}

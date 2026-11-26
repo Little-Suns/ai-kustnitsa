@@ -108,7 +108,7 @@ docker compose up -d --build postgres agent chat-gateway widget
 open http://localhost:5104/demo.html
 ```
 
-На заглушке агента: любое сообщение — эхо по словам со статусами, `/handoff` — передача менеджеру, `/error` — ошибка.
+Агенту нужна модель (`Llm__*`, см. README) и сервисы catalog / knowledge.
 
 Через Aspire (`dotnet run --project src/AppHost`) CORS открыт для всех (`Development`), страницу можно отдать любым
 статическим сервером: `npx serve widget` или `python3 -m http.server -d widget 5104`.
