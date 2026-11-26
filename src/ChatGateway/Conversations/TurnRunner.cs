@@ -29,7 +29,7 @@ public sealed class TurnRunner(
                 return;
             }
 
-            var request = await BuildRequestAsync(conversationId, turnId, stopping);
+            var (request, turnEventId) = await BuildRequestAsync(conversationId, turnId, stopping);
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stopping);
             timeout.CancelAfter(TimeSpan.FromSeconds(options.Value.TurnTimeoutSeconds));
@@ -42,7 +42,7 @@ public sealed class TurnRunner(
                     continue;
                 }
 
-                finished |= await AppendAsync(conversationId, turnId, ev, timeout.Token);
+                finished |= await AppendAsync(conversationId, turnId, turnEventId, ev, timeout.Token);
             }
 
             if (!finished)
@@ -66,21 +66,24 @@ public sealed class TurnRunner(
         }
     }
 
-    private async Task<AgentTurnRequest> BuildRequestAsync(Guid conversationId, Guid turnId, CancellationToken ct)
+    // History is everything before the turn in history order: the answer to the previous turn is included
+    // even when it was logged after this user message (the client wrote while it was streaming).
+    private async Task<(AgentTurnRequest Request, long TurnEventId)> BuildRequestAsync(
+        Guid conversationId, Guid turnId, CancellationToken ct)
     {
         var userMessage = await db.Messages.AsNoTracking().SingleAsync(m => m.Id == turnId, ct);
         var history = await db.Messages.AsNoTracking()
-            .Where(m => m.ConversationId == conversationId && m.EventId < userMessage.EventId)
-            .OrderByDescending(m => m.EventId)
+            .Where(m => m.ConversationId == conversationId && m.TurnEventId < userMessage.TurnEventId)
+            .OrderByDescending(m => m.TurnEventId).ThenByDescending(m => m.EventId)
             .Take(options.Value.HistoryLimit)
             .Select(m => new AgentHistoryItem(m.Role, m.Text))
             .ToListAsync(ct);
         history.Reverse();
-        return new AgentTurnRequest(conversationId, turnId, userMessage.Text, history);
+        return (new AgentTurnRequest(conversationId, turnId, userMessage.Text, history), userMessage.TurnEventId);
     }
 
     // Returns true when the event is final for the turn.
-    private async Task<bool> AppendAsync(Guid conversationId, Guid turnId, AgentEvent ev, CancellationToken ct)
+    private async Task<bool> AppendAsync(Guid conversationId, Guid turnId, long turnEventId, AgentEvent ev, CancellationToken ct)
     {
         switch (ev.Type)
         {
@@ -104,6 +107,7 @@ public sealed class TurnRunner(
                     Id = Guid.CreateVersion7(),
                     ConversationId = conversationId,
                     TurnId = turnId,
+                    TurnEventId = turnEventId,
                     Role = ChatRoles.Assistant,
                     Text = ev.Text ?? "",
                     Buttons = EventStore.SerializeList(ev.Buttons),

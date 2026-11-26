@@ -49,6 +49,11 @@ public sealed class EventStore(GatewayDbContext db, ConversationNotifier notifie
             if (message is not null)
             {
                 message.EventId = id;
+                if (message.TurnEventId == 0)
+                {
+                    message.TurnEventId = id;
+                }
+
                 db.Messages.Add(message);
             }
 

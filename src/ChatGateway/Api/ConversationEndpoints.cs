@@ -98,7 +98,7 @@ public static class ConversationEndpoints
             .Where(c => c.Id == id).Select(c => c.LastEventId).SingleAsync(ct);
         var messages = await db.Messages.AsNoTracking()
             .Where(m => m.ConversationId == id)
-            .OrderByDescending(m => m.EventId)
+            .OrderByDescending(m => m.TurnEventId).ThenByDescending(m => m.EventId)
             .Take(MaxHistoryMessages)
             .ToListAsync(ct);
         messages.Reverse();

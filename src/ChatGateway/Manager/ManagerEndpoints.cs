@@ -178,7 +178,7 @@ public static class ManagerEndpoints
 
         var messages = await db.Messages.AsNoTracking()
             .Where(m => m.ConversationId == ticket.ConversationId)
-            .OrderBy(m => m.EventId)
+            .OrderBy(m => m.TurnEventId).ThenBy(m => m.EventId)
             .ToListAsync(ct);
         var dtos = messages.Select(EventStore.ToDto).ToList();
         var quotes = dtos.SelectMany(m => m.Attachments)
