@@ -1,4 +1,5 @@
 using Agent.Data;
+using Agent.Dialog;
 using Agent.Turns;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -6,8 +7,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 builder.AddServiceDb<AgentDbContext>(AgentDbContext.Schema);
 builder.AddLlm();
-builder.Services.AddHttpClient("catalog", c => c.BaseAddress = new Uri("https+http://catalog"));
-builder.Services.AddHttpClient("knowledge", c => c.BaseAddress = new Uri("https+http://knowledge"));
+builder.Services.AddHttpClient(ToolExecutor.CatalogClient, c => c.BaseAddress = new Uri("https+http://catalog"));
+builder.Services.AddHttpClient(ToolExecutor.KnowledgeClient, c => c.BaseAddress = new Uri("https+http://knowledge"));
+builder.Services.AddOptions<AgentOptions>().BindConfiguration(AgentOptions.SectionName);
+builder.Services.AddSingleton<ToolExecutor>();
+builder.Services.AddSingleton<TurnRunner>();
 
 var app = builder.Build();
 
@@ -33,7 +37,7 @@ app.MapGet("/api/deps", async (IHttpClientFactory httpClientFactory, Cancellatio
     return result;
 });
 
-app.MapEchoTurns(); // stub of the dialog turn (T-500), replaced by the real agent in T-501
+app.MapTurns(); // dialog turn: docs/agent-contract.md
 
 await app.MigrateDbAsync<AgentDbContext>();
 
