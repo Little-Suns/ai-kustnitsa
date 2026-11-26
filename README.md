@@ -82,9 +82,9 @@ docker compose ps                        # все сервисы (healthy)
 - `X-Forwarded-For`/`-Proto` gateway принимает только от прокси из `ForwardedHeaders:KnownNetworks`/`KnownProxies`
   (в compose — подсеть сети compose: nginx кабинета, TLS-прокси в контейнере или на хосте через docker-proxy).
   **Не задавайте `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`**: он доверяет заголовкам от кого угодно, и клиент обходит
-  rate limit подменой IP. Если 5100 опубликован напрямую на Docker Desktop (не Linux), внешние запросы приходят с адреса
-  шлюза сети compose — заголовки тоже будут доверенными; на стенде используйте Linux или TLS-прокси.
-- Тело запроса к gateway — не больше 64 КБ (`Kestrel:Limits:MaxRequestBodySize`), к внутренним сервисам — 4 МБ.
+  rate limit подменой IP.
+- Тело запроса к gateway — не больше 64 КБ, к внутренним сервисам — 4 МБ, иначе 413 (`Kestrel:Limits:MaxRequestBodySize`
+  в байтах; применяется в `AddServiceDefaults`, сам хост этот ключ не читает).
 - `/openapi/v1.json` и `/api/deps` в gateway — только в `Development`.
 - Cookie кабинета — `Secure` вне `Development` (кабинет по http на localhost браузер всё равно принимает).
 - Логи Docker: `json-file`, 5 файлов по 20 МБ на контейнер. Healthcheck: .NET-сервисы — `GET /alive`
