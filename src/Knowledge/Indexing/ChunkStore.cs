@@ -15,6 +15,12 @@ public sealed record StoredChunk(long Id, string Url, string Title, string Headi
 /// </summary>
 public sealed class ChunkStore(IConfiguration configuration) : IAsyncDisposable
 {
+    /// <summary><c>knowledge.chunks.source</c> of the crawl snapshot rows.</summary>
+    public const string SiteSource = "site";
+
+    /// <summary><c>knowledge.chunks.source</c> of articles learned from dialogs (Knowledge.Learning).</summary>
+    public const string AutoSource = "auto";
+
     // pgvector HNSW supports up to 2000 dimensions for the vector type.
     public const int MaxHnswDimensions = 2000;
 
@@ -80,7 +86,7 @@ public sealed class ChunkStore(IConfiguration configuration) : IAsyncDisposable
     public static async Task<Dictionary<(string Url, int Ordinal), string>> GetHashesAsync(NpgsqlConnection connection, CancellationToken ct)
     {
         var result = new Dictionary<(string, int), string>();
-        await using var cmd = new NpgsqlCommand("SELECT url, ordinal, content_hash FROM knowledge.chunks", connection);
+        await using var cmd = new NpgsqlCommand("SELECT url, ordinal, content_hash FROM knowledge.chunks WHERE source = 'site'", connection);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
@@ -91,7 +97,8 @@ public sealed class ChunkStore(IConfiguration configuration) : IAsyncDisposable
     }
 
     /// <summary>
-    /// Replaces the table contents with <paramref name="rows"/> in one transaction: deletes missing (url, ordinal),
+    /// Replaces the snapshot rows (<c>source = 'site'</c>; learned articles are not touched) with
+    /// <paramref name="rows"/> in one transaction: deletes missing (url, ordinal),
     /// upserts changed rows (their embedding is reset), keeps unchanged rows untouched and reuses stored embeddings
     /// of identical text that moved to another position.
     /// </summary>
@@ -107,7 +114,7 @@ public sealed class ChunkStore(IConfiguration configuration) : IAsyncDisposable
 
         await Exec("""
             DELETE FROM knowledge.chunks c
-            WHERE NOT EXISTS (
+            WHERE c.source = 'site' AND NOT EXISTS (
                 SELECT 1 FROM unnest(@urls, @ordinals) AS d(url, ordinal)
                 WHERE d.url = c.url AND d.ordinal = c.ordinal)
             """, Urls(), Ordinals());
@@ -180,7 +187,7 @@ public sealed class ChunkStore(IConfiguration configuration) : IAsyncDisposable
         var dims = await GetEmbeddingDimensionsAsync(connection, ct);
         var sql = onlyWithoutEmbedding && dims is not null
             ? "SELECT count(*) FROM knowledge.chunks WHERE embedding IS NULL"
-            : "SELECT count(*) FROM knowledge.chunks";
+            : "SELECT count(*) FROM knowledge.chunks WHERE source = 'site'";
         await using var cmd = new NpgsqlCommand(sql, connection);
         return (long)(await cmd.ExecuteScalarAsync(ct))!;
     }
