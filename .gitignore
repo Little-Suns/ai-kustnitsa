@@ -1,1 +1,14 @@
 materials/feed/*.xml
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+TestResults/
+*.trx
+artifacts/
+.DS_Store
