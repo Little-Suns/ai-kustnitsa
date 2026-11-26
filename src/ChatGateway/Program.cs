@@ -3,6 +3,7 @@ using ChatGateway.Api;
 using ChatGateway.Conversations;
 using ChatGateway.Data;
 using ChatGateway.Manager;
+using ChatGateway.Webim;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -61,6 +62,8 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
         .SetPreflightMaxAge(TimeSpan.FromMinutes(10));
 }));
 
+builder.AddWebim(); // optional Webim "Smart bot 2.0" adapter, docs/webim.md
+
 builder.Services.AddGatewayRateLimiting(
     builder.Configuration.GetSection(RateLimitSettings.Section).Get<RateLimitSettings>() ?? new RateLimitSettings());
 
@@ -98,6 +101,7 @@ app.MapQuoteProxy();
 app.MapManagerApi();
 
 await app.MigrateDbAsync<GatewayDbContext>();
+await app.MapWebimAsync();
 
 app.Run();
 
