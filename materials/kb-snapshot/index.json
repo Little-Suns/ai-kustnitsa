@@ -1,0 +1,2604 @@
+{
+  "generatedAt": "2026-11-26T12:04:57.908531+00:00",
+  "userAgent": "AiKustnitsa/0.1 (hackathon prototype)",
+  "pages": [
+    {
+      "url": "https://store.softline.ru/delivery_info/",
+      "title": "Оплата и доставка в Store.softline.ru",
+      "file": "store.softline.ru_delivery_info.md",
+      "fetchedAt": "2026-11-26T11:30:50.144471+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru",
+      "title": "База Знаний Softline",
+      "file": "docs.softline.com_ru-ru.md",
+      "fetchedAt": "2026-11-26T11:30:54.713539+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id",
+      "title": "Softline ID",
+      "file": "docs.softline.com_ru-ru_id.md",
+      "fetchedAt": "2026-11-26T11:30:58.473996+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk",
+      "title": "Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk.md",
+      "fetchedAt": "2026-11-26T11:31:01.690657+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions",
+      "title": "Softline Подписки",
+      "file": "docs.softline.com_ru-ru_subscriptions.md",
+      "fetchedAt": "2026-11-26T11:31:05.149626+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/vendors",
+      "title": "Softline Vendors",
+      "file": "docs.softline.com_ru-ru_vendors.md",
+      "fetchedAt": "2026-11-26T11:31:08.487588+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout",
+      "title": "Softline Checkout",
+      "file": "docs.softline.com_ru-ru_checkout.md",
+      "fetchedAt": "2026-11-26T11:31:11.6527+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal",
+      "title": "Softline Merchant Portal",
+      "file": "docs.softline.com_ru-ru_merchant-portal.md",
+      "fetchedAt": "2026-11-26T11:31:15.115597+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment",
+      "title": "Softline Payments",
+      "file": "docs.softline.com_ru-ru_payment.md",
+      "fetchedAt": "2026-11-26T11:31:18.278316+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft",
+      "title": "Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft.md",
+      "fetchedAt": "2026-11-26T11:31:21.91117+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/about",
+      "title": "О сервисе",
+      "file": "docs.softline.com_ru-ru_id_about.md",
+      "fetchedAt": "2026-11-26T11:31:25.814232+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/login",
+      "title": "Авторизация",
+      "file": "docs.softline.com_ru-ru_id_login.md",
+      "fetchedAt": "2026-11-26T11:31:29.959802+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/password",
+      "title": "Восстановление пароля",
+      "file": "docs.softline.com_ru-ru_id_password.md",
+      "fetchedAt": "2026-11-26T11:31:33.954153+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/logout",
+      "title": "Выход из аккаунта",
+      "file": "docs.softline.com_ru-ru_id_logout.md",
+      "fetchedAt": "2026-11-26T11:31:37.934871+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/registration",
+      "title": "Регистрация",
+      "file": "docs.softline.com_ru-ru_id_registration.md",
+      "fetchedAt": "2026-11-26T11:31:42.168115+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/profile",
+      "title": "Редактирование личных данных",
+      "file": "docs.softline.com_ru-ru_id_profile.md",
+      "fetchedAt": "2026-11-26T11:31:46.448008+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/delete-user",
+      "title": "Удаление аккаунта",
+      "file": "docs.softline.com_ru-ru_id_delete-user.md",
+      "fetchedAt": "2026-11-26T11:31:50.621247+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/authorization-data",
+      "title": "Как узнать логин и пароль?",
+      "file": "docs.softline.com_ru-ru_id_authorization-data.md",
+      "fetchedAt": "2026-11-26T11:31:54.922466+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/change-password",
+      "title": "Как изменить пароль?",
+      "file": "docs.softline.com_ru-ru_id_change-password.md",
+      "fetchedAt": "2026-11-26T11:31:59.106991+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/change-name",
+      "title": "Как изменить имя и фамилию?",
+      "file": "docs.softline.com_ru-ru_id_change-name.md",
+      "fetchedAt": "2026-11-26T11:32:03.092266+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/change-user",
+      "title": "Как переключиться на другого пользователя?",
+      "file": "docs.softline.com_ru-ru_id_change-user.md",
+      "fetchedAt": "2026-11-26T11:32:07.123531+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/oAuth2-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_id_oauth2-overview.md",
+      "fetchedAt": "2026-11-26T11:32:11.435026+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/oAuth2-get-started",
+      "title": "Начало работы",
+      "file": "docs.softline.com_ru-ru_id_oauth2-get-started.md",
+      "fetchedAt": "2026-11-26T11:32:15.814944+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/oAuth2-authorize",
+      "title": "[GET] Запрос авторизации",
+      "file": "docs.softline.com_ru-ru_id_oauth2-authorize.md",
+      "fetchedAt": "2026-11-26T11:32:19.610527+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/oAuth2-glossary",
+      "title": "Глоссарий",
+      "file": "docs.softline.com_ru-ru_id_oauth2-glossary.md",
+      "fetchedAt": "2026-11-26T11:32:23.915036+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/oAuth2-authorization-flow",
+      "title": "Процесс авторизации",
+      "file": "docs.softline.com_ru-ru_id_oauth2-authorization-flow.md",
+      "fetchedAt": "2026-11-26T11:32:27.786407+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/oAuth2-token",
+      "title": "[POST] Обмен кода на токен доступа",
+      "file": "docs.softline.com_ru-ru_id_oauth2-token.md",
+      "fetchedAt": "2026-11-26T11:32:32.601739+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/oAuth2-references",
+      "title": "Справочники",
+      "file": "docs.softline.com_ru-ru_id_oauth2-references.md",
+      "fetchedAt": "2026-11-26T11:32:36.848294+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/oAuth2-logout",
+      "title": "Выход пользователя",
+      "file": "docs.softline.com_ru-ru_id_oauth2-logout.md",
+      "fetchedAt": "2026-11-26T11:32:41.127975+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/oAuth2-user",
+      "title": "[GET] Получение данных пользователя",
+      "file": "docs.softline.com_ru-ru_id_oauth2-user.md",
+      "fetchedAt": "2026-11-26T11:32:45.572928+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/testing",
+      "title": "Тестирование",
+      "file": "docs.softline.com_ru-ru_id_testing.md",
+      "fetchedAt": "2026-11-26T11:32:49.505394+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/oidc-session-management",
+      "title": "Управление сессией OpenID Connect",
+      "file": "docs.softline.com_ru-ru_id_oidc-session-management.md",
+      "fetchedAt": "2026-11-26T11:32:53.345784+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/create-order",
+      "title": "Создание заказа — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_create-order.md",
+      "fetchedAt": "2026-11-26T11:32:57.23963+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/invoices",
+      "title": "Просмотр счетов — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_invoices.md",
+      "fetchedAt": "2026-11-26T11:33:00.905868+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/unpaid-invoices",
+      "title": "Оплата счетов — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_unpaid-invoices.md",
+      "fetchedAt": "2026-11-26T11:33:04.680778+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/change-order",
+      "title": "Изменение счета — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_change-order.md",
+      "fetchedAt": "2026-11-26T11:33:08.398066+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/closing-documents",
+      "title": "Закрывающие документы — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_closing-documents.md",
+      "fetchedAt": "2026-11-26T11:33:12.565355+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/invoice-statuses",
+      "title": "Статусы счета / заказа — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_invoice-statuses.md",
+      "fetchedAt": "2026-11-26T11:33:16.532791+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/view-statuses",
+      "title": "Просмотр статуса заказа — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_view-statuses.md",
+      "fetchedAt": "2026-11-26T11:33:20.547413+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/edo",
+      "title": "ЭДО — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_edo.md",
+      "fetchedAt": "2026-11-26T11:33:25.075098+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/cancel-order",
+      "title": "Отмена заказа — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_cancel-order.md",
+      "fetchedAt": "2026-11-26T11:33:30.526178+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/order-contact",
+      "title": "Ваш менеджер по заказам — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_order-contact.md",
+      "fetchedAt": "2026-11-26T11:33:35.396825+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/fulfillment",
+      "title": "Ключи и дистрибутивы — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_fulfillment.md",
+      "fetchedAt": "2026-11-26T11:33:40.166525+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/products-overview",
+      "title": "Продукты — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_products-overview.md",
+      "fetchedAt": "2026-11-26T11:33:45.493165+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/renewal",
+      "title": "Продление лицензий — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_renewal.md",
+      "fetchedAt": "2026-11-26T11:33:51.36285+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/trial-license",
+      "title": "Пробные лицензии — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_trial-license.md",
+      "fetchedAt": "2026-11-26T11:33:57.345077+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/create-lk",
+      "title": "Создание личного кабинета — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_create-lk.md",
+      "fetchedAt": "2026-11-26T11:34:02.488067+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/login",
+      "title": "Авторизация — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_login.md",
+      "fetchedAt": "2026-11-26T11:34:08.752054+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/lk-password",
+      "title": "Восстановление пароля — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_lk-password.md",
+      "fetchedAt": "2026-11-26T11:34:15.243928+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/lk-email",
+      "title": "Изменение почты — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_lk-email.md",
+      "fetchedAt": "2026-11-26T11:34:21.329926+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/mailings-management",
+      "title": "Управление подпиской на рассылки — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_mailings-management.md",
+      "fetchedAt": "2026-11-26T11:34:27.620038+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/corporate-access-overview",
+      "title": "Обзор возможностей — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_corporate-access-overview.md",
+      "fetchedAt": "2026-11-26T11:34:32.976082+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/corporate-access-get-started",
+      "title": "Подключение — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_corporate-access-get-started.md",
+      "fetchedAt": "2026-11-26T11:34:40.053912+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/corporate-users",
+      "title": "Пользователи — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_corporate-users.md",
+      "fetchedAt": "2026-11-26T11:34:46.841638+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/corporate-agreements",
+      "title": "Договоры — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_corporate-agreements.md",
+      "fetchedAt": "2026-11-26T11:34:52.553005+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/sea-about",
+      "title": "Обзор возможностей — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_sea-about.md",
+      "fetchedAt": "2026-11-26T11:34:59.333628+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/sea-get-started",
+      "title": "Подключение — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_sea-get-started.md",
+      "fetchedAt": "2026-11-26T11:35:06.716634+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/companies-and-users",
+      "title": "Компании и пользователи — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_companies-and-users.md",
+      "fetchedAt": "2026-11-26T11:35:12.96762+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/sea-contacts",
+      "title": "Контакты — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_sea-contacts.md",
+      "fetchedAt": "2026-11-26T11:35:17.832129+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/agreements",
+      "title": "Соглашение и договоры — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_agreements.md",
+      "fetchedAt": "2026-11-26T11:35:22.664622+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/advantages",
+      "title": "Преимущества — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_advantages.md",
+      "fetchedAt": "2026-11-26T11:35:26.948681+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/calendar",
+      "title": "Важные даты — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_calendar.md",
+      "fetchedAt": "2026-11-26T11:35:31.128191+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/users",
+      "title": "Пользователи — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_users.md",
+      "fetchedAt": "2026-11-26T11:35:35.6736+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/trial",
+      "title": "Пробная версия подписки",
+      "file": "docs.softline.com_ru-ru_subscriptions_trial.md",
+      "fetchedAt": "2026-11-26T11:35:40.421234+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/commercial",
+      "title": "Коммерческая версия подписки",
+      "file": "docs.softline.com_ru-ru_subscriptions_commercial.md",
+      "fetchedAt": "2026-11-26T11:35:44.819009+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/payment-methods",
+      "title": "Способы оплаты заказа",
+      "file": "docs.softline.com_ru-ru_subscriptions_payment-methods.md",
+      "fetchedAt": "2026-11-26T11:35:49.337255+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/balance",
+      "title": "Пополнение баланса",
+      "file": "docs.softline.com_ru-ru_subscriptions_balance.md",
+      "fetchedAt": "2026-11-26T11:35:53.730751+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/payment-from-balance",
+      "title": "Использование остатка на балансе",
+      "file": "docs.softline.com_ru-ru_subscriptions_payment-from-balance.md",
+      "fetchedAt": "2026-11-26T11:35:58.306071+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/balance-history",
+      "title": "История баланса",
+      "file": "docs.softline.com_ru-ru_subscriptions_balance-history.md",
+      "fetchedAt": "2026-11-26T11:36:02.455251+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/accounting-documents",
+      "title": "Закрывающие документы",
+      "file": "docs.softline.com_ru-ru_subscriptions_accounting-documents.md",
+      "fetchedAt": "2026-11-26T11:36:07.679431+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/amount-of-resources",
+      "title": "Изменение количества ресурсов",
+      "file": "docs.softline.com_ru-ru_subscriptions_amount-of-resources.md",
+      "fetchedAt": "2026-11-26T11:36:12.501489+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/auto-renewal",
+      "title": "Продление подписки",
+      "file": "docs.softline.com_ru-ru_subscriptions_auto-renewal.md",
+      "fetchedAt": "2026-11-26T11:36:16.941717+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/prolongation",
+      "title": "Пролонгация подписки",
+      "file": "docs.softline.com_ru-ru_subscriptions_prolongation.md",
+      "fetchedAt": "2026-11-26T11:36:21.345528+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/microsoft-users-and-licenses",
+      "title": "Пользователи и лицензии Microsoft",
+      "file": "docs.softline.com_ru-ru_subscriptions_microsoft-users-and-licenses.md",
+      "fetchedAt": "2026-11-26T11:36:26.929427+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/microsoft-licenses-usage",
+      "title": "Использование лицензий Microsoft",
+      "file": "docs.softline.com_ru-ru_subscriptions_microsoft-licenses-usage.md",
+      "fetchedAt": "2026-11-26T11:36:32.130564+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/analytics",
+      "title": "Аналитика расходов",
+      "file": "docs.softline.com_ru-ru_subscriptions_analytics.md",
+      "fetchedAt": "2026-11-26T11:36:36.780755+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/detection-of-anomalies",
+      "title": "Обнаружение аномалий потребления",
+      "file": "docs.softline.com_ru-ru_subscriptions_detection-of-anomalies.md",
+      "fetchedAt": "2026-11-26T11:36:41.492351+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/spend-budget",
+      "title": "Настройки бюджета расходов",
+      "file": "docs.softline.com_ru-ru_subscriptions_spend-budget.md",
+      "fetchedAt": "2026-11-26T11:36:45.765924+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/reports",
+      "title": "Отчеты",
+      "file": "docs.softline.com_ru-ru_subscriptions_reports.md",
+      "fetchedAt": "2026-11-26T11:36:50.249421+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/registration",
+      "title": "Регистрация",
+      "file": "docs.softline.com_ru-ru_subscriptions_registration.md",
+      "fetchedAt": "2026-11-26T11:36:55.513959+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/authorization",
+      "title": "Авторизация",
+      "file": "docs.softline.com_ru-ru_subscriptions_authorization.md",
+      "fetchedAt": "2026-11-26T11:36:59.920905+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/multi-factor-authentication-mfa",
+      "title": "Многофакторная аутентификация (MFA)",
+      "file": "docs.softline.com_ru-ru_subscriptions_multi-factor-authentication-mfa.md",
+      "fetchedAt": "2026-11-26T11:37:04.278604+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/restore-password",
+      "title": "Восстановление пароля",
+      "file": "docs.softline.com_ru-ru_subscriptions_restore-password.md",
+      "fetchedAt": "2026-11-26T11:37:08.687424+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/change-password",
+      "title": "Изменение пароля",
+      "file": "docs.softline.com_ru-ru_subscriptions_change-password.md",
+      "fetchedAt": "2026-11-26T11:37:13.178209+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/new-user",
+      "title": "Добавление пользователя",
+      "file": "docs.softline.com_ru-ru_subscriptions_new-user.md",
+      "fetchedAt": "2026-11-26T11:37:17.506485+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/user-roles",
+      "title": "Роли пользователей",
+      "file": "docs.softline.com_ru-ru_subscriptions_user-roles.md",
+      "fetchedAt": "2026-11-26T11:37:22.318428+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/change-owner",
+      "title": "Изменение владельца аккаунта",
+      "file": "docs.softline.com_ru-ru_subscriptions_change-owner.md",
+      "fetchedAt": "2026-11-26T11:37:26.240682+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/financial-contact",
+      "title": "Финансовый контакт организации",
+      "file": "docs.softline.com_ru-ru_subscriptions_financial-contact.md",
+      "fetchedAt": "2026-11-26T11:37:30.576726+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/user-deactivation-and-detachment",
+      "title": "Деактивация и отсоединение пользователей",
+      "file": "docs.softline.com_ru-ru_subscriptions_user-deactivation-and-detachment.md",
+      "fetchedAt": "2026-11-26T11:37:34.82114+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/softline-vcloud",
+      "title": "Softline vCloud",
+      "file": "docs.softline.com_ru-ru_subscriptions_softline-vcloud.md",
+      "fetchedAt": "2026-11-26T11:37:39.410623+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/yandex360",
+      "title": "Yandex 360",
+      "file": "docs.softline.com_ru-ru_subscriptions_yandex360.md",
+      "fetchedAt": "2026-11-26T11:37:43.857999+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/google-workspace",
+      "title": "Google Workspace",
+      "file": "docs.softline.com_ru-ru_subscriptions_google-workspace.md",
+      "fetchedAt": "2026-11-26T11:37:48.208244+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/Microsoft365",
+      "title": "Microsoft 365",
+      "file": "docs.softline.com_ru-ru_subscriptions_microsoft365.md",
+      "fetchedAt": "2026-11-26T11:37:52.617607+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/vendors/about",
+      "title": "О программе",
+      "file": "docs.softline.com_ru-ru_vendors_about.md",
+      "fetchedAt": "2026-11-26T11:37:56.166438+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/vendors/get-started-via-portal",
+      "title": "Начало работы",
+      "file": "docs.softline.com_ru-ru_vendors_get-started-via-portal.md",
+      "fetchedAt": "2026-11-26T11:37:59.663495+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/vendors/request",
+      "title": "Заявка на партнерство",
+      "file": "docs.softline.com_ru-ru_vendors_request.md",
+      "fetchedAt": "2026-11-26T11:38:03.152105+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/vendors/company",
+      "title": "О компании",
+      "file": "docs.softline.com_ru-ru_vendors_company.md",
+      "fetchedAt": "2026-11-26T11:38:06.629885+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/vendors/pricelist",
+      "title": "Прайс-лист",
+      "file": "docs.softline.com_ru-ru_vendors_pricelist.md",
+      "fetchedAt": "2026-11-26T11:38:10.222596+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/vendors/portfolio",
+      "title": "Материалы",
+      "file": "docs.softline.com_ru-ru_vendors_portfolio.md",
+      "fetchedAt": "2026-11-26T11:38:13.902853+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/vendors/promo",
+      "title": "Акции для клиентов",
+      "file": "docs.softline.com_ru-ru_vendors_promo.md",
+      "fetchedAt": "2026-11-26T11:38:17.216694+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/about",
+      "title": "О сервисе",
+      "file": "docs.softline.com_ru-ru_checkout_about.md",
+      "fetchedAt": "2026-11-26T11:38:22.108736+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/checkout-page-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_checkout_checkout-page-overview.md",
+      "fetchedAt": "2026-11-26T11:38:26.614498+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/get-started",
+      "title": "Начало работы",
+      "file": "docs.softline.com_ru-ru_checkout_get-started.md",
+      "fetchedAt": "2026-11-26T11:38:31.190167+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/use-cases",
+      "title": "Сценарий покупки",
+      "file": "docs.softline.com_ru-ru_checkout_use-cases.md",
+      "fetchedAt": "2026-11-26T11:38:36.454768+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/screens",
+      "title": "Внешний вид корзины",
+      "file": "docs.softline.com_ru-ru_checkout_screens.md",
+      "fetchedAt": "2026-11-26T11:38:41.607586+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/checkout-page-create",
+      "title": "Создание корзины",
+      "file": "docs.softline.com_ru-ru_checkout_checkout-page-create.md",
+      "fetchedAt": "2026-11-26T11:38:46.587407+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/checkout-page-settings",
+      "title": "Настройка корзины",
+      "file": "docs.softline.com_ru-ru_checkout_checkout-page-settings.md",
+      "fetchedAt": "2026-11-26T11:38:51.675586+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/analytics",
+      "title": "Отслеживание статистики",
+      "file": "docs.softline.com_ru-ru_checkout_analytics.md",
+      "fetchedAt": "2026-11-26T11:38:57.674892+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/testing",
+      "title": "Тестирование",
+      "file": "docs.softline.com_ru-ru_checkout_testing.md",
+      "fetchedAt": "2026-11-26T11:39:02.439028+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/products-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_checkout_products-overview.md",
+      "fetchedAt": "2026-11-26T11:39:08.033586+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/products-prices",
+      "title": "Цены",
+      "file": "docs.softline.com_ru-ru_checkout_products-prices.md",
+      "fetchedAt": "2026-11-26T11:39:13.388964+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/checkout-links",
+      "title": "Ссылки на покупку",
+      "file": "docs.softline.com_ru-ru_checkout_checkout-links.md",
+      "fetchedAt": "2026-11-26T11:39:18.67857+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/products-display",
+      "title": "Отображение в корзине",
+      "file": "docs.softline.com_ru-ru_checkout_products-display.md",
+      "fetchedAt": "2026-11-26T11:39:24.56761+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/receipt",
+      "title": "Чеки для самозанятых",
+      "file": "docs.softline.com_ru-ru_checkout_receipt.md",
+      "fetchedAt": "2026-11-26T11:39:29.52435+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/order-fulfillments",
+      "title": "Выполнение заказа",
+      "file": "docs.softline.com_ru-ru_checkout_order-fulfillments.md",
+      "fetchedAt": "2026-11-26T11:39:34.453223+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/order-management",
+      "title": "Управление заказами",
+      "file": "docs.softline.com_ru-ru_checkout_order-management.md",
+      "fetchedAt": "2026-11-26T11:39:40.89227+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/emails",
+      "title": "Письма по заказам",
+      "file": "docs.softline.com_ru-ru_checkout_emails.md",
+      "fetchedAt": "2026-11-26T11:39:46.392796+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/refund-orders",
+      "title": "Возврат продукта",
+      "file": "docs.softline.com_ru-ru_checkout_refund-orders.md",
+      "fetchedAt": "2026-11-26T11:39:51.107519+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/anonymization",
+      "title": "Удаление персональных данных покупателя",
+      "file": "docs.softline.com_ru-ru_checkout_anonymization.md",
+      "fetchedAt": "2026-11-26T11:39:55.563358+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/payouts",
+      "title": "Выплаты дохода",
+      "file": "docs.softline.com_ru-ru_checkout_payouts.md",
+      "fetchedAt": "2026-11-26T11:40:01.153264+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/renewal-ar",
+      "title": "Подписки с автоматическим продлением (AR)",
+      "file": "docs.softline.com_ru-ru_checkout_renewal-ar.md",
+      "fetchedAt": "2026-11-26T11:40:06.594261+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/renewal-pmr",
+      "title": "Подписки с продлением вручную (PMR)",
+      "file": "docs.softline.com_ru-ru_checkout_renewal-pmr.md",
+      "fetchedAt": "2026-11-26T11:40:11.743116+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/renewal-email",
+      "title": "Письмо с предложением купить продление (Email)",
+      "file": "docs.softline.com_ru-ru_checkout_renewal-email.md",
+      "fetchedAt": "2026-11-26T11:40:16.629982+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/renewal-by-payments-api",
+      "title": "Подписки с автосписанием по вашему расписанию (через Payments API)",
+      "file": "docs.softline.com_ru-ru_checkout_renewal-by-payments-api.md",
+      "fetchedAt": "2026-11-26T11:40:22.755312+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/renewal-ar-trial",
+      "title": "Бесплатный пробный период (AR Trial)",
+      "file": "docs.softline.com_ru-ru_checkout_renewal-ar-trial.md",
+      "fetchedAt": "2026-11-26T11:40:28.088977+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/renewal-ar-price-freeze",
+      "title": "Заморозка цены на первое продление",
+      "file": "docs.softline.com_ru-ru_checkout_renewal-ar-price-freeze.md",
+      "fetchedAt": "2026-11-26T11:40:33.572596+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/renewal-ar-sso",
+      "title": "Предложение скидки вместо отмены подписки (Stay Subscribed Offer)",
+      "file": "docs.softline.com_ru-ru_checkout_renewal-ar-sso.md",
+      "fetchedAt": "2026-11-26T11:40:38.080093+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/renewal-ar-terms",
+      "title": "Расчет сроков",
+      "file": "docs.softline.com_ru-ru_checkout_renewal-ar-terms.md",
+      "fetchedAt": "2026-11-26T11:40:43.296631+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/renewal-ar-statuses",
+      "title": "Статусы подписки",
+      "file": "docs.softline.com_ru-ru_checkout_renewal-ar-statuses.md",
+      "fetchedAt": "2026-11-26T11:40:48.599767+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/subscriptions-api-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_checkout_subscriptions-api-overview.md",
+      "fetchedAt": "2026-11-26T11:40:53.405039+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/sales-tools-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_checkout_sales-tools-overview.md",
+      "fetchedAt": "2026-11-26T11:40:58.659543+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/promotions",
+      "title": "Скидки (промоакции)",
+      "file": "docs.softline.com_ru-ru_checkout_promotions.md",
+      "fetchedAt": "2026-11-26T11:41:03.78711+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/nodes",
+      "title": "Выбор характеристик продукта",
+      "file": "docs.softline.com_ru-ru_checkout_nodes.md",
+      "fetchedAt": "2026-11-26T11:41:09.731188+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/cross-sell",
+      "title": "Cross-Sell Offer",
+      "file": "docs.softline.com_ru-ru_checkout_cross-sell.md",
+      "fetchedAt": "2026-11-26T11:41:14.624593+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/up-sell",
+      "title": "Up-Sell Offer",
+      "file": "docs.softline.com_ru-ru_checkout_up-sell.md",
+      "fetchedAt": "2026-11-26T11:41:20.434326+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/thank-you-page-offer-typo",
+      "title": "Thank You Page Offer (TYPO)",
+      "file": "docs.softline.com_ru-ru_checkout_thank-you-page-offer-typo.md",
+      "fetchedAt": "2026-11-26T11:41:24.805118+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/installment",
+      "title": "Оплата в рассрочку",
+      "file": "docs.softline.com_ru-ru_checkout_installment.md",
+      "fetchedAt": "2026-11-26T11:41:29.636966+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/get-started",
+      "title": "Начало работы",
+      "file": "docs.softline.com_ru-ru_merchant-portal_get-started.md",
+      "fetchedAt": "2026-11-26T11:41:33.537002+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/authentication-api",
+      "title": "Authentication API",
+      "file": "docs.softline.com_ru-ru_checkout_authentication-api.md",
+      "fetchedAt": "2026-11-26T11:41:39.090623+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/products-api",
+      "title": "Products API",
+      "file": "docs.softline.com_ru-ru_checkout_products-api.md",
+      "fetchedAt": "2026-11-26T11:41:44.250164+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/generate-checkout-link-api",
+      "title": "Dynamic Product Checkout API",
+      "file": "docs.softline.com_ru-ru_checkout_generate-checkout-link-api.md",
+      "fetchedAt": "2026-11-26T11:41:49.407719+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/promotions-api",
+      "title": "Promotions API",
+      "file": "docs.softline.com_ru-ru_checkout_promotions-api.md",
+      "fetchedAt": "2026-11-26T11:41:55.052271+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/orders-api",
+      "title": "Orders API",
+      "file": "docs.softline.com_ru-ru_checkout_orders-api.md",
+      "fetchedAt": "2026-11-26T11:42:00.121629+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/subscriptions-api",
+      "title": "Subscriptions API",
+      "file": "docs.softline.com_ru-ru_checkout_subscriptions-api.md",
+      "fetchedAt": "2026-11-26T11:42:05.168464+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/webhooks",
+      "title": "Webhooks",
+      "file": "docs.softline.com_ru-ru_checkout_webhooks.md",
+      "fetchedAt": "2026-11-26T11:42:10.494983+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/references-currencies",
+      "title": "Валюты",
+      "file": "docs.softline.com_ru-ru_checkout_references-currencies.md",
+      "fetchedAt": "2026-11-26T11:42:14.634934+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/references-countries",
+      "title": "Страны",
+      "file": "docs.softline.com_ru-ru_checkout_references-countries.md",
+      "fetchedAt": "2026-11-26T11:42:21.154204+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/references-locales",
+      "title": "Языки интерфейса",
+      "file": "docs.softline.com_ru-ru_checkout_references-locales.md",
+      "fetchedAt": "2026-11-26T11:42:26.513291+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/references-payment-methods",
+      "title": "Платежные методы",
+      "file": "docs.softline.com_ru-ru_checkout_references-payment-methods.md",
+      "fetchedAt": "2026-11-26T11:42:31.122627+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/references-payment-resources",
+      "title": "Тестовые платежные средства (карты и т.п.)",
+      "file": "docs.softline.com_ru-ru_checkout_references-payment-resources.md",
+      "fetchedAt": "2026-11-26T11:42:36.458497+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/order-statuses",
+      "title": "Статусы заказа",
+      "file": "docs.softline.com_ru-ru_checkout_order-statuses.md",
+      "fetchedAt": "2026-11-26T11:42:41.638647+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/order-additional-params",
+      "title": "Дополнительные параметры заказа",
+      "file": "docs.softline.com_ru-ru_checkout_order-additional-params.md",
+      "fetchedAt": "2026-11-26T11:42:46.915179+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/email-substitution-tags",
+      "title": "Теги подстановки для писем",
+      "file": "docs.softline.com_ru-ru_checkout_email-substitution-tags.md",
+      "fetchedAt": "2026-11-26T11:42:52.491888+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/license-generator-params",
+      "title": "Параметры запроса к веб-сервису для получения лицензии",
+      "file": "docs.softline.com_ru-ru_checkout_license-generator-params.md",
+      "fetchedAt": "2026-11-26T11:42:57.658347+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/products",
+      "title": "Продукты",
+      "file": "docs.softline.com_ru-ru_merchant-portal_products.md",
+      "fetchedAt": "2026-11-26T11:43:01.509621+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/products-checkout-links",
+      "title": "Ссылки на покупку",
+      "file": "docs.softline.com_ru-ru_merchant-portal_products-checkout-links.md",
+      "fetchedAt": "2026-11-26T11:43:05.735828+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/products-fulfillment",
+      "title": "Настройка доставки",
+      "file": "docs.softline.com_ru-ru_merchant-portal_products-fulfillment.md",
+      "fetchedAt": "2026-11-26T11:43:10.897765+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/promotions",
+      "title": "Промоакции",
+      "file": "docs.softline.com_ru-ru_merchant-portal_promotions.md",
+      "fetchedAt": "2026-11-26T11:43:14.913221+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/orders",
+      "title": "Оплаты",
+      "file": "docs.softline.com_ru-ru_merchant-portal_orders.md",
+      "fetchedAt": "2026-11-26T11:43:19.009829+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/dashboard",
+      "title": "Сводка",
+      "file": "docs.softline.com_ru-ru_merchant-portal_dashboard.md",
+      "fetchedAt": "2026-11-26T11:43:24.466896+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/webhooks",
+      "title": "Оповещения (вебхуки)",
+      "file": "docs.softline.com_ru-ru_merchant-portal_webhooks.md",
+      "fetchedAt": "2026-11-26T11:43:28.774914+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/api-keys",
+      "title": "Ключи API",
+      "file": "docs.softline.com_ru-ru_merchant-portal_api-keys.md",
+      "fetchedAt": "2026-11-26T11:43:33.306912+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/checkout-get-started",
+      "title": "Начало работы",
+      "file": "docs.softline.com_ru-ru_merchant-portal_checkout-get-started.md",
+      "fetchedAt": "2026-11-26T11:43:37.411517+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/payment-links",
+      "title": "Ссылки на оплату",
+      "file": "docs.softline.com_ru-ru_merchant-portal_payment-links.md",
+      "fetchedAt": "2026-11-26T11:43:41.325353+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/payments",
+      "title": "Оплаты",
+      "file": "docs.softline.com_ru-ru_merchant-portal_payments.md",
+      "fetchedAt": "2026-11-26T11:43:45.220857+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/payment-dashboard",
+      "title": "Сводка",
+      "file": "docs.softline.com_ru-ru_merchant-portal_payment-dashboard.md",
+      "fetchedAt": "2026-11-26T11:43:49.128913+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/payment-get-started",
+      "title": "Начало работы",
+      "file": "docs.softline.com_ru-ru_merchant-portal_payment-get-started.md",
+      "fetchedAt": "2026-11-26T11:43:52.955241+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/about",
+      "title": "О сервисе",
+      "file": "docs.softline.com_ru-ru_payment_about.md",
+      "fetchedAt": "2026-11-26T11:43:56.827077+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/use-cases-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_payment_use-cases-overview.md",
+      "fetchedAt": "2026-11-26T11:44:00.550522+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/manual-invoicing",
+      "title": "Выставление счетов через личный кабинет",
+      "file": "docs.softline.com_ru-ru_payment_manual-invoicing.md",
+      "fetchedAt": "2026-11-26T11:44:04.608192+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/payment-from-SL-form-use-case",
+      "title": "Разовая оплата",
+      "file": "docs.softline.com_ru-ru_payment_payment-from-sl-form-use-case.md",
+      "fetchedAt": "2026-11-26T11:44:09.016647+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/auto-payments-use-case",
+      "title": "Автоплатежи (платежи по требованию)",
+      "file": "docs.softline.com_ru-ru_payment_auto-payments-use-case.md",
+      "fetchedAt": "2026-11-26T11:44:13.305641+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/payment-api-create-payment",
+      "title": "[POST] Создание платежа",
+      "file": "docs.softline.com_ru-ru_payment_payment-api-create-payment.md",
+      "fetchedAt": "2026-11-26T11:44:18.045965+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/payment-api-recurring",
+      "title": "[POST] Проведение автоплатежа",
+      "file": "docs.softline.com_ru-ru_payment_payment-api-recurring.md",
+      "fetchedAt": "2026-11-26T11:44:22.537063+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/payment-api-testing",
+      "title": "Тестирование",
+      "file": "docs.softline.com_ru-ru_payment_payment-api-testing.md",
+      "fetchedAt": "2026-11-26T11:44:26.538026+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/authentication-api",
+      "title": "Authentication API",
+      "file": "docs.softline.com_ru-ru_payment_authentication-api.md",
+      "fetchedAt": "2026-11-26T11:44:30.462065+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/webhooks",
+      "title": "Webhooks",
+      "file": "docs.softline.com_ru-ru_payment_webhooks.md",
+      "fetchedAt": "2026-11-26T11:44:34.457481+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/orders-api",
+      "title": "Payments Info",
+      "file": "docs.softline.com_ru-ru_payment_orders-api.md",
+      "fetchedAt": "2026-11-26T11:44:38.414621+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/esupport",
+      "title": "Работа с платежами (портал ESupport)",
+      "file": "docs.softline.com_ru-ru_payment_esupport.md",
+      "fetchedAt": "2026-11-26T11:44:42.524742+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/refund",
+      "title": "Обработка возвратов",
+      "file": "docs.softline.com_ru-ru_payment_refund.md",
+      "fetchedAt": "2026-11-26T11:44:46.589774+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/payment-statuses",
+      "title": "Статусы платежа",
+      "file": "docs.softline.com_ru-ru_payment_payment-statuses.md",
+      "fetchedAt": "2026-11-26T11:44:50.85546+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/references-payment-methods",
+      "title": "Платежные методы",
+      "file": "docs.softline.com_ru-ru_payment_references-payment-methods.md",
+      "fetchedAt": "2026-11-26T11:44:55.489974+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/references-payment-resources",
+      "title": "Тестовые платежные средства (карты и т.п.)",
+      "file": "docs.softline.com_ru-ru_payment_references-payment-resources.md",
+      "fetchedAt": "2026-11-26T11:44:59.686937+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/references-currencies",
+      "title": "Валюты",
+      "file": "docs.softline.com_ru-ru_payment_references-currencies.md",
+      "fetchedAt": "2026-11-26T11:45:03.968993+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/references-countries",
+      "title": "Страны",
+      "file": "docs.softline.com_ru-ru_payment_references-countries.md",
+      "fetchedAt": "2026-11-26T11:45:08.11438+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/references-locales",
+      "title": "Языки интерфейса",
+      "file": "docs.softline.com_ru-ru_payment_references-locales.md",
+      "fetchedAt": "2026-11-26T11:45:13.124525+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/get-started",
+      "title": "Порядок действий — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_get-started.md",
+      "fetchedAt": "2026-11-26T11:45:16.92749+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/product-page",
+      "title": "Продуктовая страница — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_product-page.md",
+      "fetchedAt": "2026-11-26T11:45:21.568611+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/discounts-allsoft-overview",
+      "title": "Скидки покупателям — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_discounts-allsoft-overview.md",
+      "fetchedAt": "2026-11-26T11:45:25.4634+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/promotion-terms",
+      "title": "Условия продвижения — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_promotion-terms.md",
+      "fetchedAt": "2026-11-26T11:45:29.389431+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/vendor-page",
+      "title": "Страница производителя — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_vendor-page.md",
+      "fetchedAt": "2026-11-26T11:45:33.241203+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/product-get-started",
+      "title": "Начало работы — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_product-get-started.md",
+      "fetchedAt": "2026-11-26T11:45:37.072953+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/program",
+      "title": "Программы — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_program.md",
+      "fetchedAt": "2026-11-26T11:45:41.402528+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/version",
+      "title": "Версии — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_version.md",
+      "fetchedAt": "2026-11-26T11:45:45.599656+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/pirces",
+      "title": "Цены — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_pirces.md",
+      "fetchedAt": "2026-11-26T11:45:49.784301+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/vat",
+      "title": "НДС — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_vat.md",
+      "fetchedAt": "2026-11-26T11:45:53.639401+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/publishing",
+      "title": "Публикация программ — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_publishing.md",
+      "fetchedAt": "2026-11-26T11:45:57.544626+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/get-customer-data",
+      "title": "Получение дополнительных данных от покупателя — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_get-customer-data.md",
+      "fetchedAt": "2026-11-26T11:46:01.660372+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/delivery-overview",
+      "title": "Обзор возможностей — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_delivery-overview.md",
+      "fetchedAt": "2026-11-26T11:46:05.951376+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/letter-template",
+      "title": "Шаблоны писем — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_letter-template.md",
+      "fetchedAt": "2026-11-26T11:46:09.832068+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/fulfillments-via-pre-defined-list",
+      "title": "Пул ключей — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_fulfillments-via-pre-defined-list.md",
+      "fetchedAt": "2026-11-26T11:46:13.742598+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/fulfillments-via-web-service",
+      "title": "Веб-сервис — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_fulfillments-via-web-service.md",
+      "fetchedAt": "2026-11-26T11:46:17.947968+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/fulfillments-via-letter",
+      "title": "Инфописьмо — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_fulfillments-via-letter.md",
+      "fetchedAt": "2026-11-26T11:46:21.970442+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/connect-license-generation-method",
+      "title": "Привязка программ — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_connect-license-generation-method.md",
+      "fetchedAt": "2026-11-26T11:46:26.447151+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/fulfillment-on-your-side",
+      "title": "Отправка ключей покупателю вручную — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_fulfillment-on-your-side.md",
+      "fetchedAt": "2026-11-26T11:46:30.347867+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/direct-discounts",
+      "title": "Скидки на продукт — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_direct-discounts.md",
+      "fetchedAt": "2026-11-26T11:46:34.31561+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/promocodes",
+      "title": "Купоны (промокоды) — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_promocodes.md",
+      "fetchedAt": "2026-11-26T11:46:38.493961+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/order-export",
+      "title": "Экспорт заказов — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_order-export.md",
+      "fetchedAt": "2026-11-26T11:46:42.879129+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/statistics",
+      "title": "Статистика продаж — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_statistics.md",
+      "fetchedAt": "2026-11-26T11:46:47.043531+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/payment",
+      "title": "Взаиморасчеты — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_payment.md",
+      "fetchedAt": "2026-11-26T11:46:51.215394+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/receipt",
+      "title": "Чеки для самозанятых — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_receipt.md",
+      "fetchedAt": "2026-11-26T11:46:54.952934+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/cart-overview",
+      "title": "Обзор возможностей — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_cart-overview.md",
+      "fetchedAt": "2026-11-26T11:46:59.172218+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/cart-create",
+      "title": "Создание корзины — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_cart-create.md",
+      "fetchedAt": "2026-11-26T11:47:03.452188+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/cart-settings",
+      "title": "Настройка корзины — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_cart-settings.md",
+      "fetchedAt": "2026-11-26T11:47:07.544855+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/cart-buylinks",
+      "title": "Ссылки на покупку — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_cart-buylinks.md",
+      "fetchedAt": "2026-11-26T11:47:11.206929+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/cart-view",
+      "title": "Просмотр корзины — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_cart-view.md",
+      "fetchedAt": "2026-11-26T11:47:15.782376+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/2FA",
+      "title": "Двухфакторная аутентификация (2FA)",
+      "file": "docs.softline.com_ru-ru_id_2fa.md",
+      "fetchedAt": "2026-11-26T11:47:19.678768+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/oidc-session-management-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_id_oidc-session-management-overview.md",
+      "fetchedAt": "2026-11-26T11:47:23.751725+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/oidc-session-management-get-started",
+      "title": "Настройка",
+      "file": "docs.softline.com_ru-ru_id_oidc-session-management-get-started.md",
+      "fetchedAt": "2026-11-26T11:47:27.714275+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/oidc-session-management-events",
+      "title": "Обработка событий сессии и сценарии авторизации",
+      "file": "docs.softline.com_ru-ru_id_oidc-session-management-events.md",
+      "fetchedAt": "2026-11-26T11:47:31.528471+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/oidc-session-management-errors",
+      "title": "Диагностика и устранение неполадок",
+      "file": "docs.softline.com_ru-ru_id_oidc-session-management-errors.md",
+      "fetchedAt": "2026-11-26T11:47:35.591903+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/oAuth2-logout-overview",
+      "title": "Обзор вариантов",
+      "file": "docs.softline.com_ru-ru_id_oauth2-logout-overview.md",
+      "fetchedAt": "2026-11-26T11:47:39.080689+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/logout-endpoint",
+      "title": "Связанный выход пользователя (Logout Endpoint)",
+      "file": "docs.softline.com_ru-ru_id_logout-endpoint.md",
+      "fetchedAt": "2026-11-26T11:47:42.938702+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/oAuth2-libraries",
+      "title": "Клиентские библиотеки",
+      "file": "docs.softline.com_ru-ru_id_oauth2-libraries.md",
+      "fetchedAt": "2026-11-26T11:47:46.399586+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/oAuth2-promt",
+      "title": "Значения prompt",
+      "file": "docs.softline.com_ru-ru_id_oauth2-promt.md",
+      "fetchedAt": "2026-11-26T11:47:49.923928+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/oAuth2-scopes",
+      "title": "Области действия (scopes)",
+      "file": "docs.softline.com_ru-ru_id_oauth2-scopes.md",
+      "fetchedAt": "2026-11-26T11:47:53.577126+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/faq",
+      "title": "FAQ",
+      "file": "docs.softline.com_ru-ru_id_faq.md",
+      "fetchedAt": "2026-11-26T11:47:56.80431+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/integration",
+      "title": "API Softline ID (oAuth2)",
+      "file": "docs.softline.com_ru-ru_id_integration.md",
+      "fetchedAt": "2026-11-26T11:48:00.548308+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/oAuth2-authorization",
+      "title": "Авторизация пользователя",
+      "file": "docs.softline.com_ru-ru_id_oauth2-authorization.md",
+      "fetchedAt": "2026-11-26T11:48:04.147435+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/id/oAuth2-usecases-requests",
+      "title": "Основные сценарии использования — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_id_oauth2-usecases-requests.md",
+      "fetchedAt": "2026-11-26T11:48:08.734532+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/write-order",
+      "title": "Запрос коммерческого предложения — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_write-order.md",
+      "fetchedAt": "2026-11-26T11:48:12.838799+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/documents-overview",
+      "title": "Обзор возможностей — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_documents-overview.md",
+      "fetchedAt": "2026-11-26T11:48:16.704751+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/other-documents",
+      "title": "Прочие документы — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_other-documents.md",
+      "fetchedAt": "2026-11-26T11:48:20.698811+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/orders",
+      "title": "Ваши заказы — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_orders.md",
+      "fetchedAt": "2026-11-26T11:48:24.503168+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/documents",
+      "title": "Документы — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_documents.md",
+      "fetchedAt": "2026-11-26T11:48:32.407801+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/products-section",
+      "title": "Ваши продукты — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_products-section.md",
+      "fetchedAt": "2026-11-26T11:48:35.699324+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/profile",
+      "title": "Работа с Личным кабинетом — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_profile.md",
+      "fetchedAt": "2026-11-26T11:48:39.916012+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/corporate-access",
+      "title": "Доступ к заказам компании — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_corporate-access.md",
+      "fetchedAt": "2026-11-26T11:48:43.596518+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/lk/sea",
+      "title": "Softline Licensing Center — Личный кабинет «Софтлайн Цифровой Актив»",
+      "file": "docs.softline.com_ru-ru_lk_sea.md",
+      "fetchedAt": "2026-11-26T11:48:47.383867+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/about",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_subscriptions_about.md",
+      "fetchedAt": "2026-11-26T11:48:52.435255+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/change-amount-of-resources-in-current-period",
+      "title": "Изменение в текущем периоде",
+      "file": "docs.softline.com_ru-ru_subscriptions_change-amount-of-resources-in-current-period.md",
+      "fetchedAt": "2026-11-26T11:48:59.049155+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/change-amount-of-resources-upon-renewal",
+      "title": "Изменение с будущего периода",
+      "file": "docs.softline.com_ru-ru_subscriptions_change-amount-of-resources-upon-renewal.md",
+      "fetchedAt": "2026-11-26T11:49:04.64846+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/switch-from-trial-to-paid",
+      "title": "Переход с пробной подписки на коммерческую",
+      "file": "docs.softline.com_ru-ru_subscriptions_switch-from-trial-to-paid.md",
+      "fetchedAt": "2026-11-26T11:49:09.179401+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/switch-with-another-SKU",
+      "title": "Изменение тарифного плана коммерческой подписки",
+      "file": "docs.softline.com_ru-ru_subscriptions_switch-with-another-sku.md",
+      "fetchedAt": "2026-11-26T11:49:13.961224+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/vcloud-about",
+      "title": "О сервисе",
+      "file": "docs.softline.com_ru-ru_subscriptions_vcloud-about.md",
+      "fetchedAt": "2026-11-26T11:49:19.415154+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/vcloud-subscription-overview",
+      "title": "Подписки с услугами vCloud",
+      "file": "docs.softline.com_ru-ru_subscriptions_vcloud-subscription-overview.md",
+      "fetchedAt": "2026-11-26T11:49:24.219433+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/vcloud-trial",
+      "title": "Приобретение пробной версии подписки",
+      "file": "docs.softline.com_ru-ru_subscriptions_vcloud-trial.md",
+      "fetchedAt": "2026-11-26T11:49:29.050277+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/vcloud-change-amount-of-resources",
+      "title": "Изменение количества ресурсов",
+      "file": "docs.softline.com_ru-ru_subscriptions_vcloud-change-amount-of-resources.md",
+      "fetchedAt": "2026-11-26T11:49:33.73849+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/vcloud-subscription-consumption-report",
+      "title": "Отчет о потреблении ресурсов для подписок по модели PAYG",
+      "file": "docs.softline.com_ru-ru_subscriptions_vcloud-subscription-consumption-report.md",
+      "fetchedAt": "2026-11-26T11:49:38.431676+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/google-workspace-getting-started",
+      "title": "Начало работы с подпиской",
+      "file": "docs.softline.com_ru-ru_subscriptions_google-workspace-getting-started.md",
+      "fetchedAt": "2026-11-26T11:49:42.924462+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/google-workspace-decrease-amount-of-resources",
+      "title": "Уменьшение количества лицензий",
+      "file": "docs.softline.com_ru-ru_subscriptions_google-workspace-decrease-amount-of-resources.md",
+      "fetchedAt": "2026-11-26T11:49:47.502048+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/microsoft-customer-agreement",
+      "title": "Соглашение Microsoft с Клиентом",
+      "file": "docs.softline.com_ru-ru_subscriptions_microsoft-customer-agreement.md",
+      "fetchedAt": "2026-11-26T11:49:52.047444+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/microsoft-domain-name",
+      "title": "Доменное имя Microsoft",
+      "file": "docs.softline.com_ru-ru_subscriptions_microsoft-domain-name.md",
+      "fetchedAt": "2026-11-26T11:49:56.343462+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/microsoft-365-discount-application",
+      "title": "Применение скидок",
+      "file": "docs.softline.com_ru-ru_subscriptions_microsoft-365-discount-application.md",
+      "fetchedAt": "2026-11-26T11:50:00.749663+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/microsoft-365-getting-started",
+      "title": "Начало работы с подпиской",
+      "file": "docs.softline.com_ru-ru_subscriptions_microsoft-365-getting-started.md",
+      "fetchedAt": "2026-11-26T11:50:05.392124+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/microsoft-support",
+      "title": "Решение вопросов",
+      "file": "docs.softline.com_ru-ru_subscriptions_microsoft-support.md",
+      "fetchedAt": "2026-11-26T11:50:09.747176+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/purchase",
+      "title": "Приобретение подписки",
+      "file": "docs.softline.com_ru-ru_subscriptions_purchase.md",
+      "fetchedAt": "2026-11-26T11:50:14.204836+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/payment",
+      "title": "Оплата подписки",
+      "file": "docs.softline.com_ru-ru_subscriptions_payment.md",
+      "fetchedAt": "2026-11-26T11:50:18.983241+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/subscription-management",
+      "title": "Управление подпиской",
+      "file": "docs.softline.com_ru-ru_subscriptions_subscription-management.md",
+      "fetchedAt": "2026-11-26T11:50:23.17721+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/service-management",
+      "title": "Управление услугами",
+      "file": "docs.softline.com_ru-ru_subscriptions_service-management.md",
+      "fetchedAt": "2026-11-26T11:50:31.242933+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/consumption",
+      "title": "Контроль и анализ потребления",
+      "file": "docs.softline.com_ru-ru_subscriptions_consumption.md",
+      "fetchedAt": "2026-11-26T11:50:36.801108+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/client-control-panel",
+      "title": "Доступ к Панели управления",
+      "file": "docs.softline.com_ru-ru_subscriptions_client-control-panel.md",
+      "fetchedAt": "2026-11-26T11:50:41.498747+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/user-management",
+      "title": "Управление пользователями",
+      "file": "docs.softline.com_ru-ru_subscriptions_user-management.md",
+      "fetchedAt": "2026-11-26T11:50:46.326474+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/services",
+      "title": "Услуги и сервисы",
+      "file": "docs.softline.com_ru-ru_subscriptions_services.md",
+      "fetchedAt": "2026-11-26T11:50:51.110166+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/yandex",
+      "title": "Yandex",
+      "file": "docs.softline.com_ru-ru_subscriptions_yandex.md",
+      "fetchedAt": "2026-11-26T11:50:55.613083+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/vendors/promo-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_vendors_promo-overview.md",
+      "fetchedAt": "2026-11-26T11:50:59.322905+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/vendors/discount",
+      "title": "Скидка",
+      "file": "docs.softline.com_ru-ru_vendors_discount.md",
+      "fetchedAt": "2026-11-26T11:51:03.102539+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/vendors/promocode",
+      "title": "Промокоды",
+      "file": "docs.softline.com_ru-ru_vendors_promocode.md",
+      "fetchedAt": "2026-11-26T11:51:06.596448+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/vendors/text-promo",
+      "title": "Текстовая акция",
+      "file": "docs.softline.com_ru-ru_vendors_text-promo.md",
+      "fetchedAt": "2026-11-26T11:51:10.44006+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/vendors/bundle",
+      "title": "Комплект",
+      "file": "docs.softline.com_ru-ru_vendors_bundle.md",
+      "fetchedAt": "2026-11-26T11:51:13.425537+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/vendors/sticker",
+      "title": "Стикер",
+      "file": "docs.softline.com_ru-ru_vendors_sticker.md",
+      "fetchedAt": "2026-11-26T11:51:16.89261+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/renewal-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_checkout_renewal-overview.md",
+      "fetchedAt": "2026-11-26T11:51:21.785132+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/renewal-ar-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_checkout_renewal-ar-overview.md",
+      "fetchedAt": "2026-11-26T11:51:27.021715+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/renewal-ar-how-it-works",
+      "title": "Как это работает",
+      "file": "docs.softline.com_ru-ru_checkout_renewal-ar-how-it-works.md",
+      "fetchedAt": "2026-11-26T11:51:31.899055+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/fulfillments-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_checkout_fulfillments-overview.md",
+      "fetchedAt": "2026-11-26T11:51:36.38367+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/fulfillments-via-web-service",
+      "title": "Автоотправка через веб-сервис",
+      "file": "docs.softline.com_ru-ru_checkout_fulfillments-via-web-service.md",
+      "fetchedAt": "2026-11-26T11:51:42.679845+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/fulfillments-via-pre-defined-list",
+      "title": "Автоотправка из предзаполненного списка лицензий",
+      "file": "docs.softline.com_ru-ru_checkout_fulfillments-via-pre-defined-list.md",
+      "fetchedAt": "2026-11-26T11:51:48.041695+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/fulfillments-via-info-email",
+      "title": "Автоотправка информационного письма",
+      "file": "docs.softline.com_ru-ru_checkout_fulfillments-via-info-email.md",
+      "fetchedAt": "2026-11-26T11:51:52.921062+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/fulfillment-on-your-side",
+      "title": "Самостоятельная отправка продукта",
+      "file": "docs.softline.com_ru-ru_checkout_fulfillment-on-your-side.md",
+      "fetchedAt": "2026-11-26T11:51:57.844021+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/connect-license-generation-method",
+      "title": "Привязка способа генерации лицензии к продукту",
+      "file": "docs.softline.com_ru-ru_checkout_connect-license-generation-method.md",
+      "fetchedAt": "2026-11-26T11:52:03.095106+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/esupport",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_checkout_esupport.md",
+      "fetchedAt": "2026-11-26T11:52:08.292396+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/orders-search",
+      "title": "Поиск заказов",
+      "file": "docs.softline.com_ru-ru_checkout_orders-search.md",
+      "fetchedAt": "2026-11-26T11:52:13.402632+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/view-orders",
+      "title": "Просмотр заказов",
+      "file": "docs.softline.com_ru-ru_checkout_view-orders.md",
+      "fetchedAt": "2026-11-26T11:52:18.862806+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/get-order-documents",
+      "title": "Документы по заказу",
+      "file": "docs.softline.com_ru-ru_checkout_get-order-documents.md",
+      "fetchedAt": "2026-11-26T11:52:23.178644+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/manage-subscriptions",
+      "title": "Управление подписками",
+      "file": "docs.softline.com_ru-ru_checkout_manage-subscriptions.md",
+      "fetchedAt": "2026-11-26T11:52:28.250289+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/manage-licenses",
+      "title": "Управление лицензиями",
+      "file": "docs.softline.com_ru-ru_checkout_manage-licenses.md",
+      "fetchedAt": "2026-11-26T11:52:33.440672+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/request-refund",
+      "title": "Заявка на возврат",
+      "file": "docs.softline.com_ru-ru_checkout_request-refund.md",
+      "fetchedAt": "2026-11-26T11:52:38.77144+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/delete-order",
+      "title": "Удаление заказа",
+      "file": "docs.softline.com_ru-ru_checkout_delete-order.md",
+      "fetchedAt": "2026-11-26T11:52:44.904661+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/promotions-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_checkout_promotions-overview.md",
+      "fetchedAt": "2026-11-26T11:52:50.481386+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/coupons",
+      "title": "Скидочные купоны (промокоды)",
+      "file": "docs.softline.com_ru-ru_checkout_coupons.md",
+      "fetchedAt": "2026-11-26T11:52:56.543768+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/yandex-metrika",
+      "title": "Яндекс Метрика",
+      "file": "docs.softline.com_ru-ru_checkout_yandex-metrika.md",
+      "fetchedAt": "2026-11-26T11:53:01.800979+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/authentication-api-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_checkout_authentication-api-overview.md",
+      "fetchedAt": "2026-11-26T11:53:07.467395+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/authentication-api-get-started",
+      "title": "Начало работы",
+      "file": "docs.softline.com_ru-ru_checkout_authentication-api-get-started.md",
+      "fetchedAt": "2026-11-26T11:53:13.140185+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/authentication-api-request",
+      "title": "[POST] Получение токена",
+      "file": "docs.softline.com_ru-ru_checkout_authentication-api-request.md",
+      "fetchedAt": "2026-11-26T11:53:18.479118+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/authentication-api-token-usage",
+      "title": "Применение токена",
+      "file": "docs.softline.com_ru-ru_checkout_authentication-api-token-usage.md",
+      "fetchedAt": "2026-11-26T11:53:23.868363+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/authentication-api-testing",
+      "title": "Тестирование",
+      "file": "docs.softline.com_ru-ru_checkout_authentication-api-testing.md",
+      "fetchedAt": "2026-11-26T11:53:29.204923+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/products-api-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_checkout_products-api-overview.md",
+      "fetchedAt": "2026-11-26T11:53:35.381025+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/products-api-get-started",
+      "title": "Начало работы",
+      "file": "docs.softline.com_ru-ru_checkout_products-api-get-started.md",
+      "fetchedAt": "2026-11-26T11:53:40.536228+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/products-api-create-product",
+      "title": "[POST] Создание продукта",
+      "file": "docs.softline.com_ru-ru_checkout_products-api-create-product.md",
+      "fetchedAt": "2026-11-26T11:53:46.377564+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/products-api-patch-product",
+      "title": "[PATCH] Изменение продукта",
+      "file": "docs.softline.com_ru-ru_checkout_products-api-patch-product.md",
+      "fetchedAt": "2026-11-26T11:53:51.824721+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/products-api-get-list",
+      "title": "[GET] Получение списка продуктов",
+      "file": "docs.softline.com_ru-ru_checkout_products-api-get-list.md",
+      "fetchedAt": "2026-11-26T11:53:57.803697+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/products-api-get-product",
+      "title": "[GET] Получение продукта",
+      "file": "docs.softline.com_ru-ru_checkout_products-api-get-product.md",
+      "fetchedAt": "2026-11-26T11:54:02.84112+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/products-api-delete-product",
+      "title": "[DELETE] Удаление продукта",
+      "file": "docs.softline.com_ru-ru_checkout_products-api-delete-product.md",
+      "fetchedAt": "2026-11-26T11:54:08.330048+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/products-api-prices",
+      "title": "Настройка цен",
+      "file": "docs.softline.com_ru-ru_checkout_products-api-prices.md",
+      "fetchedAt": "2026-11-26T11:54:14.16942+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/products-api-renewal",
+      "title": "Настройка продлений",
+      "file": "docs.softline.com_ru-ru_checkout_products-api-renewal.md",
+      "fetchedAt": "2026-11-26T11:54:19.763366+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/products-api-trial",
+      "title": "Настройка продуктов с бесплатным пробным периодом (триал)",
+      "file": "docs.softline.com_ru-ru_checkout_products-api-trial.md",
+      "fetchedAt": "2026-11-26T11:54:25.090523+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/products-api-gift",
+      "title": "Настройка подарков",
+      "file": "docs.softline.com_ru-ru_checkout_products-api-gift.md",
+      "fetchedAt": "2026-11-26T11:54:30.75914+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/products-api-license-data",
+      "title": "Электронная доставка продуктов",
+      "file": "docs.softline.com_ru-ru_checkout_products-api-license-data.md",
+      "fetchedAt": "2026-11-26T11:54:36.457788+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/products-api-testing",
+      "title": "Тестирование",
+      "file": "docs.softline.com_ru-ru_checkout_products-api-testing.md",
+      "fetchedAt": "2026-11-26T11:54:41.852389+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/generate-checkout-link-api-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_checkout_generate-checkout-link-api-overview.md",
+      "fetchedAt": "2026-11-26T11:54:46.979405+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/generate-checkout-link-api-get-started",
+      "title": "Начало работы",
+      "file": "docs.softline.com_ru-ru_checkout_generate-checkout-link-api-get-started.md",
+      "fetchedAt": "2026-11-26T11:54:52.231707+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/generate-checkout-link-api-original-product",
+      "title": "Настройка базового продукта",
+      "file": "docs.softline.com_ru-ru_checkout_generate-checkout-link-api-original-product.md",
+      "fetchedAt": "2026-11-26T11:54:57.569682+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/generate-checkout-link-api-request",
+      "title": "[POST] Генерация ссылки на покупку",
+      "file": "docs.softline.com_ru-ru_checkout_generate-checkout-link-api-request.md",
+      "fetchedAt": "2026-11-26T11:55:03.138554+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/generate-checkout-link-api-widget",
+      "title": "Виджет кнопки Купить",
+      "file": "docs.softline.com_ru-ru_checkout_generate-checkout-link-api-widget.md",
+      "fetchedAt": "2026-11-26T11:55:09.103143+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/generate-checkout-link-api-guides-placing-orders",
+      "title": "Оформление заказа",
+      "file": "docs.softline.com_ru-ru_checkout_generate-checkout-link-api-guides-placing-orders.md",
+      "fetchedAt": "2026-11-26T11:55:15.076+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/generate-checkout-link-api-renewal",
+      "title": "Продажа продлений",
+      "file": "docs.softline.com_ru-ru_checkout_generate-checkout-link-api-renewal.md",
+      "fetchedAt": "2026-11-26T11:55:20.382116+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/generate-checkout-link-api-guides-viewing-orders",
+      "title": "Получение информации по заказам",
+      "file": "docs.softline.com_ru-ru_checkout_generate-checkout-link-api-guides-viewing-orders.md",
+      "fetchedAt": "2026-11-26T11:55:25.659587+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/generate-checkout-link-api-up-sell",
+      "title": "Up-sell предложения",
+      "file": "docs.softline.com_ru-ru_checkout_generate-checkout-link-api-up-sell.md",
+      "fetchedAt": "2026-11-26T11:55:30.790005+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/generate-checkout-link-api-testing",
+      "title": "Тестирование",
+      "file": "docs.softline.com_ru-ru_checkout_generate-checkout-link-api-testing.md",
+      "fetchedAt": "2026-11-26T11:55:36.997513+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/promotions-api-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_checkout_promotions-api-overview.md",
+      "fetchedAt": "2026-11-26T11:55:42.5088+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/promotions-api-get-started",
+      "title": "Начало работы",
+      "file": "docs.softline.com_ru-ru_checkout_promotions-api-get-started.md",
+      "fetchedAt": "2026-11-26T11:55:47.848969+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/promotions-api-create-promotion",
+      "title": "[POST] Создание промоакции",
+      "file": "docs.softline.com_ru-ru_checkout_promotions-api-create-promotion.md",
+      "fetchedAt": "2026-11-26T11:55:53.233162+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/promotions-api-patch-promotion",
+      "title": "[PATCH] Изменение промоакции",
+      "file": "docs.softline.com_ru-ru_checkout_promotions-api-patch-promotion.md",
+      "fetchedAt": "2026-11-26T11:55:58.288566+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/promotions-api-get-list",
+      "title": "[GET] Получение списка промоакций",
+      "file": "docs.softline.com_ru-ru_checkout_promotions-api-get-list.md",
+      "fetchedAt": "2026-11-26T11:56:03.669984+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/promotions-api-get-promotion",
+      "title": "[GET] Получение промоакции",
+      "file": "docs.softline.com_ru-ru_checkout_promotions-api-get-promotion.md",
+      "fetchedAt": "2026-11-26T11:56:08.152736+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/promotions-api-get-statistics",
+      "title": "[POST] Получение статистики промоакции",
+      "file": "docs.softline.com_ru-ru_checkout_promotions-api-get-statistics.md",
+      "fetchedAt": "2026-11-26T11:56:13.907873+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/promotions-api-delete-promotion",
+      "title": "[DELETE] Удаление промоакции",
+      "file": "docs.softline.com_ru-ru_checkout_promotions-api-delete-promotion.md",
+      "fetchedAt": "2026-11-26T11:56:19.216176+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/promotions-api-update-cases",
+      "title": "Примеры изменения промоакции",
+      "file": "docs.softline.com_ru-ru_checkout_promotions-api-update-cases.md",
+      "fetchedAt": "2026-11-26T11:56:25.19323+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/promotions-api-testing",
+      "title": "Тестирование",
+      "file": "docs.softline.com_ru-ru_checkout_promotions-api-testing.md",
+      "fetchedAt": "2026-11-26T11:56:30.174018+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/orders-api-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_checkout_orders-api-overview.md",
+      "fetchedAt": "2026-11-26T11:56:35.456172+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/orders-api-get-started",
+      "title": "Начало работы",
+      "file": "docs.softline.com_ru-ru_checkout_orders-api-get-started.md",
+      "fetchedAt": "2026-11-26T11:56:40.941534+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/orders-api-get-list",
+      "title": "[POST] Получение списка заказов",
+      "file": "docs.softline.com_ru-ru_checkout_orders-api-get-list.md",
+      "fetchedAt": "2026-11-26T11:56:46.120377+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/orders-api-get-order",
+      "title": "[GET] Получение заказа",
+      "file": "docs.softline.com_ru-ru_checkout_orders-api-get-order.md",
+      "fetchedAt": "2026-11-26T11:56:51.7468+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/orders-api-create-refund-request",
+      "title": "[POST] Создание заявки на возврат",
+      "file": "docs.softline.com_ru-ru_checkout_orders-api-create-refund-request.md",
+      "fetchedAt": "2026-11-26T11:56:58.207743+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/orders-api-testing",
+      "title": "Тестирование",
+      "file": "docs.softline.com_ru-ru_checkout_orders-api-testing.md",
+      "fetchedAt": "2026-11-26T11:57:04.012469+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/subscriptions-api-get-started",
+      "title": "Начало работы",
+      "file": "docs.softline.com_ru-ru_checkout_subscriptions-api-get-started.md",
+      "fetchedAt": "2026-11-26T11:57:09.83487+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/subscriptions-api-get-subscription",
+      "title": "[GET] Получение данных подписки",
+      "file": "docs.softline.com_ru-ru_checkout_subscriptions-api-get-subscription.md",
+      "fetchedAt": "2026-11-26T11:57:15.590688+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/subscriptions-api-modify-expiration-date",
+      "title": "[POST] Изменение даты окончания действия подписки",
+      "file": "docs.softline.com_ru-ru_checkout_subscriptions-api-modify-expiration-date.md",
+      "fetchedAt": "2026-11-26T11:57:21.035842+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/subscriptions-api-modify-activity",
+      "title": "[POST] Изменение активности подписки подписки (отмена и восстановление)",
+      "file": "docs.softline.com_ru-ru_checkout_subscriptions-api-modify-activity.md",
+      "fetchedAt": "2026-11-26T11:57:27.425565+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/subscriptions-api-modify-next-billing-price",
+      "title": "[POST] Изменение стоимости продления подписки",
+      "file": "docs.softline.com_ru-ru_checkout_subscriptions-api-modify-next-billing-price.md",
+      "fetchedAt": "2026-11-26T11:57:32.535037+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/subscriptions-api-modify-next-product-name",
+      "title": "[POST] Изменение названия продукта для продления подписки",
+      "file": "docs.softline.com_ru-ru_checkout_subscriptions-api-modify-next-product-name.md",
+      "fetchedAt": "2026-11-26T11:57:37.459397+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/subscriptions-api-testing",
+      "title": "Тестирование",
+      "file": "docs.softline.com_ru-ru_checkout_subscriptions-api-testing.md",
+      "fetchedAt": "2026-11-26T11:57:42.746726+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/webhooks-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_checkout_webhooks-overview.md",
+      "fetchedAt": "2026-11-26T11:57:47.928782+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/webhooks-get-started",
+      "title": "Начало работы",
+      "file": "docs.softline.com_ru-ru_checkout_webhooks-get-started.md",
+      "fetchedAt": "2026-11-26T11:57:53.844976+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/webhooks-request",
+      "title": "[POST] Отправка webhook-оповещения",
+      "file": "docs.softline.com_ru-ru_checkout_webhooks-request.md",
+      "fetchedAt": "2026-11-26T11:57:58.56689+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/webhooks-events",
+      "title": "Справочник событий",
+      "file": "docs.softline.com_ru-ru_checkout_webhooks-events.md",
+      "fetchedAt": "2026-11-26T11:58:03.27642+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/webhooks-examples",
+      "title": "Примеры",
+      "file": "docs.softline.com_ru-ru_checkout_webhooks-examples.md",
+      "fetchedAt": "2026-11-26T11:58:08.54964+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/webhooks-testing",
+      "title": "Тестирование",
+      "file": "docs.softline.com_ru-ru_checkout_webhooks-testing.md",
+      "fetchedAt": "2026-11-26T11:58:13.763259+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/integration",
+      "title": "Интеграция",
+      "file": "docs.softline.com_ru-ru_checkout_integration.md",
+      "fetchedAt": "2026-11-26T11:58:18.944405+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/products-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_merchant-portal_products-overview.md",
+      "fetchedAt": "2026-11-26T11:58:23.079549+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/reports-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_merchant-portal_reports-overview.md",
+      "fetchedAt": "2026-11-26T11:58:26.762689+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/guides",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_checkout_guides.md",
+      "fetchedAt": "2026-11-26T11:58:31.899206+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/checkout-page",
+      "title": "Корзина (Checkout Page)",
+      "file": "docs.softline.com_ru-ru_checkout_checkout-page.md",
+      "fetchedAt": "2026-11-26T11:58:36.965995+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/sales-tools",
+      "title": "Инструменты повышения продаж",
+      "file": "docs.softline.com_ru-ru_checkout_sales-tools.md",
+      "fetchedAt": "2026-11-26T11:58:42.106887+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/modes",
+      "title": "Режимы работы с порталом",
+      "file": "docs.softline.com_ru-ru_merchant-portal_modes.md",
+      "fetchedAt": "2026-11-26T11:58:47.380346+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/products-create",
+      "title": "Создание продукта",
+      "file": "docs.softline.com_ru-ru_merchant-portal_products-create.md",
+      "fetchedAt": "2026-11-26T11:58:52.271938+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/products",
+      "title": "Продукты",
+      "file": "docs.softline.com_ru-ru_checkout_products.md",
+      "fetchedAt": "2026-11-26T11:58:57.641925+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/products-prices",
+      "title": "Настройка цен",
+      "file": "docs.softline.com_ru-ru_merchant-portal_products-prices.md",
+      "fetchedAt": "2026-11-26T11:59:01.886984+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/products-manage",
+      "title": "Управление продуктами",
+      "file": "docs.softline.com_ru-ru_merchant-portal_products-manage.md",
+      "fetchedAt": "2026-11-26T11:59:05.725162+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/order-processing",
+      "title": "Обработка заказов",
+      "file": "docs.softline.com_ru-ru_checkout_order-processing.md",
+      "fetchedAt": "2026-11-26T11:59:11.07716+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/products-fulfillment-webservice",
+      "title": "Настройка веб-сервиса",
+      "file": "docs.softline.com_ru-ru_merchant-portal_products-fulfillment-webservice.md",
+      "fetchedAt": "2026-11-26T11:59:14.716376+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/renewal",
+      "title": "Продажа продлений",
+      "file": "docs.softline.com_ru-ru_checkout_renewal.md",
+      "fetchedAt": "2026-11-26T11:59:19.421608+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/auto-payments-with-checkout-use-case",
+      "title": "Покупка через корзину с последующими автоплатежами",
+      "file": "docs.softline.com_ru-ru_payment_auto-payments-with-checkout-use-case.md",
+      "fetchedAt": "2026-11-26T11:59:23.55211+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/products-renewal",
+      "title": "Настройка автопродлений и бесплатного пробного периода",
+      "file": "docs.softline.com_ru-ru_merchant-portal_products-renewal.md",
+      "fetchedAt": "2026-11-26T11:59:28.29274+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/reports-dimensions-metrics",
+      "title": "Параметры и показатели в отчете",
+      "file": "docs.softline.com_ru-ru_merchant-portal_reports-dimensions-metrics.md",
+      "fetchedAt": "2026-11-26T11:59:31.7022+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/promotions-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_merchant-portal_promotions-overview.md",
+      "fetchedAt": "2026-11-26T11:59:35.809679+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/about",
+      "title": "О портале",
+      "file": "docs.softline.com_ru-ru_merchant-portal_about.md",
+      "fetchedAt": "2026-11-26T11:59:39.822709+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/checkout-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_merchant-portal_checkout-overview.md",
+      "fetchedAt": "2026-11-26T11:59:43.825629+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/products-fulfillment-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_merchant-portal_products-fulfillment-overview.md",
+      "fetchedAt": "2026-11-26T11:59:47.349889+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/products-fulfillment-pre-filled-list",
+      "title": "Настройка предзаполненного списка лицензий",
+      "file": "docs.softline.com_ru-ru_merchant-portal_products-fulfillment-pre-filled-list.md",
+      "fetchedAt": "2026-11-26T11:59:51.097969+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/products-fulfillment-mock-webservice",
+      "title": "Настройка эмуляции веб-сервиса",
+      "file": "docs.softline.com_ru-ru_merchant-portal_products-fulfillment-mock-webservice.md",
+      "fetchedAt": "2026-11-26T11:59:55.482062+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/products-faq",
+      "title": "FAQ",
+      "file": "docs.softline.com_ru-ru_merchant-portal_products-faq.md",
+      "fetchedAt": "2026-11-26T11:59:59.312583+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/promotions-create",
+      "title": "Создание промоакции",
+      "file": "docs.softline.com_ru-ru_merchant-portal_promotions-create.md",
+      "fetchedAt": "2026-11-26T12:00:02.885192+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/promotions-manage",
+      "title": "Управление промоакциями",
+      "file": "docs.softline.com_ru-ru_merchant-portal_promotions-manage.md",
+      "fetchedAt": "2026-11-26T12:00:07.01456+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/promotions-statistics",
+      "title": "Статистика применения",
+      "file": "docs.softline.com_ru-ru_merchant-portal_promotions-statistics.md",
+      "fetchedAt": "2026-11-26T12:00:11.675415+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/payment-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_merchant-portal_payment-overview.md",
+      "fetchedAt": "2026-11-26T12:00:15.414487+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/webhooks-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_merchant-portal_webhooks-overview.md",
+      "fetchedAt": "2026-11-26T12:00:19.345053+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/webhooks-create-endpoint",
+      "title": "Подключение вебхуков",
+      "file": "docs.softline.com_ru-ru_merchant-portal_webhooks-create-endpoint.md",
+      "fetchedAt": "2026-11-26T12:00:23.601045+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/webhooks-testing",
+      "title": "Тестирование",
+      "file": "docs.softline.com_ru-ru_merchant-portal_webhooks-testing.md",
+      "fetchedAt": "2026-11-26T12:00:27.489228+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/webhooks-manage",
+      "title": "Управление вебхуками (эндпоинтами)",
+      "file": "docs.softline.com_ru-ru_merchant-portal_webhooks-manage.md",
+      "fetchedAt": "2026-11-26T12:00:31.81641+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/webhooks-statistics",
+      "title": "Статистика",
+      "file": "docs.softline.com_ru-ru_merchant-portal_webhooks-statistics.md",
+      "fetchedAt": "2026-11-26T12:00:35.749361+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/products-api-guides",
+      "title": "Руководства",
+      "file": "docs.softline.com_ru-ru_checkout_products-api-guides.md",
+      "fetchedAt": "2026-11-26T12:00:41.618208+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/generate-checkout-link-api-guides",
+      "title": "Руководства",
+      "file": "docs.softline.com_ru-ru_checkout_generate-checkout-link-api-guides.md",
+      "fetchedAt": "2026-11-26T12:00:47.165017+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/promotions-api-guides",
+      "title": "Руководства",
+      "file": "docs.softline.com_ru-ru_checkout_promotions-api-guides.md",
+      "fetchedAt": "2026-11-26T12:00:52.491675+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/checkout/references",
+      "title": "Справочники",
+      "file": "docs.softline.com_ru-ru_checkout_references.md",
+      "fetchedAt": "2026-11-26T12:00:58.408904+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/checkout",
+      "title": "Softline Checkout",
+      "file": "docs.softline.com_ru-ru_merchant-portal_checkout.md",
+      "fetchedAt": "2026-11-26T12:01:02.662785+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/dev-tools",
+      "title": "Инструменты разработчика",
+      "file": "docs.softline.com_ru-ru_merchant-portal_dev-tools.md",
+      "fetchedAt": "2026-11-26T12:01:06.804253+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/payment-api-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_payment_payment-api-overview.md",
+      "fetchedAt": "2026-11-26T12:01:10.471079+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/payment",
+      "title": "Softline Payments",
+      "file": "docs.softline.com_ru-ru_merchant-portal_payment.md",
+      "fetchedAt": "2026-11-26T12:01:14.345977+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/payment-form",
+      "title": "Платежная форма",
+      "file": "docs.softline.com_ru-ru_payment_payment-form.md",
+      "fetchedAt": "2026-11-26T12:01:18.501772+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/authentication-api-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_payment_authentication-api-overview.md",
+      "fetchedAt": "2026-11-26T12:01:22.587515+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/authentication-api-request",
+      "title": "[POST] Получение токена",
+      "file": "docs.softline.com_ru-ru_payment_authentication-api-request.md",
+      "fetchedAt": "2026-11-26T12:01:27.029733+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/authentication-api-token-usage",
+      "title": "Применение токена",
+      "file": "docs.softline.com_ru-ru_payment_authentication-api-token-usage.md",
+      "fetchedAt": "2026-11-26T12:01:32.364664+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/authentication-api-testing",
+      "title": "Тестирование",
+      "file": "docs.softline.com_ru-ru_payment_authentication-api-testing.md",
+      "fetchedAt": "2026-11-26T12:01:36.563163+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/payment-api-get-started",
+      "title": "Начало работы",
+      "file": "docs.softline.com_ru-ru_payment_payment-api-get-started.md",
+      "fetchedAt": "2026-11-26T12:01:40.452447+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/payment-form-via-iframe",
+      "title": "Платежная форма в iframe",
+      "file": "docs.softline.com_ru-ru_payment_payment-form-via-iframe.md",
+      "fetchedAt": "2026-11-26T12:01:43.565955+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/webhooks-overview",
+      "title": "Обзор возможностей",
+      "file": "docs.softline.com_ru-ru_payment_webhooks-overview.md",
+      "fetchedAt": "2026-11-26T12:01:47.236015+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/webhooks-get-started",
+      "title": "Начало работы",
+      "file": "docs.softline.com_ru-ru_payment_webhooks-get-started.md",
+      "fetchedAt": "2026-11-26T12:01:51.183421+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/webhooks-request",
+      "title": "[POST] Отправка webhook-оповещения",
+      "file": "docs.softline.com_ru-ru_payment_webhooks-request.md",
+      "fetchedAt": "2026-11-26T12:01:55.546575+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/webhooks-examples",
+      "title": "Примеры",
+      "file": "docs.softline.com_ru-ru_payment_webhooks-examples.md",
+      "fetchedAt": "2026-11-26T12:01:59.810461+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/webhooks-events",
+      "title": "Справочник событий",
+      "file": "docs.softline.com_ru-ru_payment_webhooks-events.md",
+      "fetchedAt": "2026-11-26T12:02:04.095126+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/webhooks-testing",
+      "title": "Тестирование",
+      "file": "docs.softline.com_ru-ru_payment_webhooks-testing.md",
+      "fetchedAt": "2026-11-26T12:02:08.079667+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/orders-api-get-list",
+      "title": "[POST] Получение списка платежей",
+      "file": "docs.softline.com_ru-ru_payment_orders-api-get-list.md",
+      "fetchedAt": "2026-11-26T12:02:12.527178+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/orders-api-get-order",
+      "title": "[GET] Получение данных платежа",
+      "file": "docs.softline.com_ru-ru_payment_orders-api-get-order.md",
+      "fetchedAt": "2026-11-26T12:02:17.166581+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/orders-api-create-refund-request",
+      "title": "[POST] Создание заявки на возврат",
+      "file": "docs.softline.com_ru-ru_payment_orders-api-create-refund-request.md",
+      "fetchedAt": "2026-11-26T12:02:20.265918+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/order-additional-params",
+      "title": "Дополнительные параметры платежа",
+      "file": "docs.softline.com_ru-ru_payment_order-additional-params.md",
+      "fetchedAt": "2026-11-26T12:02:24.14642+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/references-payment-methods-overview",
+      "title": "Обзор платежных методов",
+      "file": "docs.softline.com_ru-ru_payment_references-payment-methods-overview.md",
+      "fetchedAt": "2026-11-26T12:02:27.581367+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/references-payment-methods-card",
+      "title": "Банковская карта",
+      "file": "docs.softline.com_ru-ru_payment_references-payment-methods-card.md",
+      "fetchedAt": "2026-11-26T12:02:31.196039+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/references-payment-methods-bank-transfer",
+      "title": "Банковский платеж",
+      "file": "docs.softline.com_ru-ru_payment_references-payment-methods-bank-transfer.md",
+      "fetchedAt": "2026-11-26T12:02:34.909895+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/use-cases",
+      "title": "Сценарии использования",
+      "file": "docs.softline.com_ru-ru_payment_use-cases.md",
+      "fetchedAt": "2026-11-26T12:02:38.530711+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/integration",
+      "title": "Интеграция",
+      "file": "docs.softline.com_ru-ru_payment_integration.md",
+      "fetchedAt": "2026-11-26T12:02:42.784179+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/payment-api",
+      "title": "Payments API",
+      "file": "docs.softline.com_ru-ru_payment_payment-api.md",
+      "fetchedAt": "2026-11-26T12:02:46.67656+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/order-processing",
+      "title": "Обработка платежей",
+      "file": "docs.softline.com_ru-ru_payment_order-processing.md",
+      "fetchedAt": "2026-11-26T12:02:53.465399+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/payment/references",
+      "title": "Справочники",
+      "file": "docs.softline.com_ru-ru_payment_references.md",
+      "fetchedAt": "2026-11-26T12:02:57.40467+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/news",
+      "title": "Публикация в новостях — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_news.md",
+      "fetchedAt": "2026-11-26T12:03:01.831788+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/stock",
+      "title": "Проведение акций — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_stock.md",
+      "fetchedAt": "2026-11-26T12:03:06.874147+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/referer",
+      "title": "Рефереры - отслеживание переходов — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_referer.md",
+      "fetchedAt": "2026-11-26T12:03:10.310458+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/cart-settings-overwiew",
+      "title": "Начало работы — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_cart-settings-overwiew.md",
+      "fetchedAt": "2026-11-26T12:03:14.680444+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/cart-settings-params",
+      "title": "Параметры корзины — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_cart-settings-params.md",
+      "fetchedAt": "2026-11-26T12:03:17.604082+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/cart-template",
+      "title": "Шаблон страницы — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_cart-template.md",
+      "fetchedAt": "2026-11-26T12:03:21.589279+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/cart-style",
+      "title": "Стили корзины — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_cart-style.md",
+      "fetchedAt": "2026-11-26T12:03:25.741364+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/email",
+      "title": "Уведомления — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_email.md",
+      "fetchedAt": "2026-11-26T12:03:29.706103+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/sale-on-allsoft",
+      "title": "Запуск продаж на Allsoft.ru — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_sale-on-allsoft.md",
+      "fetchedAt": "2026-11-26T12:03:33.810545+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/promo",
+      "title": "Продвижение — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_promo.md",
+      "fetchedAt": "2026-11-26T12:03:37.739871+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/product",
+      "title": "Управление каталогом — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_product.md",
+      "fetchedAt": "2026-11-26T12:03:41.556932+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/delivery",
+      "title": "Доставка продуктов — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_delivery.md",
+      "fetchedAt": "2026-11-26T12:03:45.835133+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/discounts",
+      "title": "Скидки — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_discounts.md",
+      "fetchedAt": "2026-11-26T12:03:49.62457+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/sales",
+      "title": "Продажи — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_sales.md",
+      "fetchedAt": "2026-11-26T12:03:53.51787+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/additional-channels",
+      "title": "Дополнительные каналы продаж — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_additional-channels.md",
+      "fetchedAt": "2026-11-26T12:03:58.354103+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/allsoft/cart",
+      "title": "Корзина — Продажи на маркетплейсе Allsoft",
+      "file": "docs.softline.com_ru-ru_allsoft_cart.md",
+      "fetchedAt": "2026-11-26T12:04:02.351635+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/subscriptions/switch-tariff-plan",
+      "title": "Переключение тарифного плана",
+      "file": "docs.softline.com_ru-ru_subscriptions_switch-tariff-plan.md",
+      "fetchedAt": "2026-11-26T12:04:06.762058+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/reports-compare",
+      "title": "Сравнение показателей за периоды",
+      "file": "docs.softline.com_ru-ru_merchant-portal_reports-compare.md",
+      "fetchedAt": "2026-11-26T12:04:38.551032+00:00"
+    },
+    {
+      "url": "https://docs.softline.com/ru-ru/merchant-portal/reports-separate",
+      "title": "Сравнение показателей по типам продукта",
+      "file": "docs.softline.com_ru-ru_merchant-portal_reports-separate.md",
+      "fetchedAt": "2026-11-26T12:04:42.964142+00:00"
+    }
+  ]
+}
