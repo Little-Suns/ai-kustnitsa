@@ -26,17 +26,23 @@
       .split('|').map((s) => s.trim()).filter(Boolean),
     position: ds.position === 'left' ? 'left' : 'right',
     theme: ['light', 'dark'].includes(ds.theme) ? ds.theme : 'auto',
-    font: ds.font !== 'none',
+    // Fonts are opt-in: nothing is loaded from third parties by default (visitor IP, CSP of the host page).
+    // data-font="google" — Onest from Google Fonts; data-font="https://…/onest.woff2" — Onest from your own host.
+    font: (ds.font || '').trim(),
     openOnLoad: ds.open === 'true',
   };
   const STORE_KEY = 'slchat:' + cfg.api;
+  const OPEN_KEY = STORE_KEY + ':open'; // per tab (sessionStorage): a new tab does not pop the window open
   const MAX_LEN = 4000;
 
   // ---------- storage (localStorage may be blocked: private mode, sandboxed iframes) ----------
   const store = {
     get() { try { return JSON.parse(localStorage.getItem(STORE_KEY) || 'null') || {}; } catch { return {}; } },
     set(patch) { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...store.get(), ...patch })); } catch { /* ignore */ } },
-    clear() { try { localStorage.removeItem(STORE_KEY); } catch { /* ignore */ } },
+  };
+  const tabStore = {
+    get() { try { return sessionStorage.getItem(OPEN_KEY) === '1'; } catch { return false; } },
+    set(v) { try { if (v) sessionStorage.setItem(OPEN_KEY, '1'); else sessionStorage.removeItem(OPEN_KEY); } catch { /* ignore */ } },
   };
 
   // ---------- styles (slidzy packages/ui tokens as CSS variables) ----------
@@ -51,7 +57,7 @@
   --sh-xl: 0 12px 32px -6px rgb(60 45 20 / .16), 0 4px 10px -4px rgb(60 45 20 / .08);
   --sh-2xl: 0 24px 64px -12px rgb(60 45 20 / .24), 0 6px 16px -6px rgb(60 45 20 / .08);
   --r-xs: 4px; --r-ctl: 8px; --r-pop: 10px; --r-island: 14px; --r-group: 24px; --r-pill: 35px;
-  --font: 'Onest', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font: Onest, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color-scheme: light;
   font: 400 16px/22px var(--font); color: rgb(var(--c-fg));
   -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
@@ -242,9 +248,10 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
     return el;
   }
 
+  // Relative urls come from the gateway (a quote is `/api/quotes/{id}.pdf`), so they resolve against cfg.api, not the site.
   function safeUrl(raw) {
     try {
-      const u = new URL(String(raw), location.href);
+      const u = new URL(String(raw), cfg.api + '/');
       return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null;
     } catch { return null; }
   }
@@ -312,10 +319,19 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
   // ---------- shadow DOM shell ----------
   const host = h('div', { id: 'softline-chat-widget' });
   const shadow = host.attachShadow({ mode: 'open' });
-  const style = document.createElement('style');
-  style.textContent = CSS;
   const root = h('div', { class: 'root ' + cfg.position });
-  shadow.append(style, root);
+  // Constructable stylesheet: not subject to the host page's CSP style-src (no 'unsafe-inline' needed); <style> is the fallback.
+  let adopted = false;
+  try {
+    if ('adoptedStyleSheets' in shadow && typeof CSSStyleSheet === 'function') {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(CSS);
+      shadow.adoptedStyleSheets = [sheet];
+      adopted = true;
+    }
+  } catch { /* old browser: fall back to <style> */ }
+  if (!adopted) shadow.append(h('style', { text: CSS }));
+  shadow.append(root);
 
   const badge = h('span', { class: 'badge', hidden: true, 'aria-hidden': 'true' });
   const launcher = h('button', {
@@ -364,12 +380,18 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
   applyTheme();
   if (mq) (mq.addEventListener ? mq.addEventListener('change', applyTheme) : mq.addListener(applyTheme));
 
-  // @font-face does not register inside a shadow root, so the font stylesheet goes to the document head.
-  if (cfg.font && !document.querySelector('link[data-slc-font]')) {
+  // @font-face does not register inside a shadow root: a font has to be added to the document (opt-in, see cfg.font).
+  if (cfg.font === 'google' && !document.querySelector('link[data-slc-font]')) {
     document.head.append(h('link', {
       rel: 'stylesheet', 'data-slc-font': '',
       href: 'https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap',
     }));
+  } else if (/^https?:\/\//.test(cfg.font) && typeof FontFace === 'function' && document.fonts) {
+    try {
+      const face = new FontFace('Onest', `url(${JSON.stringify(cfg.font)})`, { weight: '400 700', display: 'swap' });
+      document.fonts.add(face);
+      face.load().catch(() => { /* blocked or missing: the system font stays */ });
+    } catch { /* ignore */ }
   }
 
   // ---------- state ----------
@@ -385,6 +407,9 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
     done: new Set(),       // turnIds that already got their final event (or went to the manager)
     unread: 0,
     isOpen: false,
+    epoch: 0,              // bumped when the dialog is dropped: late answers of the old one are ignored
+    creating: null,        // in-flight POST /api/conversations (two quick sends make one conversation)
+    histNote: null,        // "history did not load" note, removed once the stream is up
   };
 
   function scrollDown(force) {
@@ -523,13 +548,14 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
   // ---------- SSE events ----------
   function onEvent(type, data) {
     switch (type) {
-      case 'message':
-        if (data.role === 'user') { showMessage(data); S.active.add(data.id); break; }
+      case 'message': {
+        const fresh = !S.rendered.has(data.id); // a replayed duplicate must not bump the badge or speak again
+        if (data.role === 'user') { showMessage(data); if (fresh && !S.done.has(data.id)) S.active.add(data.id); break; }
         showMessage(data);
         finishTurn(data.turnId);
-        if (!S.isOpen) bumpUnread();
-        announce(data.text || '');
+        if (fresh) { if (!S.isOpen) bumpUnread(); announce(data.text || ''); }
         break;
+      }
       case 'status':
         if (data.code === 'waiting_manager') { finishTurn(data.turnId); break; } // the dialog is with a manager
         S.active.add(data.turnId);
@@ -597,6 +623,7 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
     const ctrl = new AbortController();
     stream.ctrl = ctrl;
     const conv = S.conv;
+    kick(); // armed before fetch: a request that hangs without an answer is retried too
     try {
       const res = await fetch(`${cfg.api}/api/conversations/${encodeURIComponent(conv.id)}/events?lastEventId=${S.lastEventId}`, {
         headers: { Authorization: 'Bearer ' + conv.token, Accept: 'text/event-stream' },
@@ -605,6 +632,7 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
       if (res.status === 401 || res.status === 404) { lostConversation(); return; }
       if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
       setOnline(true);
+      if (S.histNote) { S.histNote.remove(); S.histNote = null; }
       kick();
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       let buf = ''; let ev = { data: [], type: '', id: null };
@@ -666,38 +694,55 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
     return body;
   }
 
-  function lostConversation() { // token rejected or conversation gone: start over silently
+  // Drops the current dialog: the stream, the stored token and everything on screen.
+  function clearDialog() {
     stopStream();
+    S.epoch++;
     store.set({ conv: null, handoffs: null });
-    S.conv = null; S.lastEventId = 0; S.handoffs = {};
-    setOnline(true);
+    Object.assign(S, { conv: null, creating: null, lastEventId: 0, handoffs: {}, pending: [], histNote: null });
+    S.rendered.clear(); S.drafts.clear(); S.texts.clear(); S.active.clear(); S.done.clear();
+    list.textContent = '';
+    setStatus(null); setOnline(true);
+  }
+
+  function lostConversation() { // token rejected or conversation gone: the old messages go, a new dialog starts
+    if (!S.conv) return;
+    clearDialog();
+    add(h('div', { class: 'note', role: 'note', text: 'Прошлый диалог больше недоступен — начнём новый.' }));
+    greet();
   }
 
   async function start() {
     if (S.started) return;
     S.started = true;
+    const epoch = S.epoch;
     const saved = store.get();
     S.handoffs = saved.handoffs || {};
-    if (saved.conv && saved.conv.id && saved.conv.token) {
-      S.conv = saved.conv;
-      try {
-        const hist = await api(`/api/conversations/${encodeURIComponent(S.conv.id)}/messages`);
-        list.textContent = '';
-        if (!hist.messages.length) greet();
-        for (const m of hist.messages) {
-          const msg = showMessage(m);
-          // handoff events are not in the history: the widget remembers their tickets per turn
-          if (msg && m.turnId in S.handoffs) list.insertBefore(handoffNote(S.handoffs[m.turnId]), msg);
-        }
-        S.lastEventId = Number(hist.lastEventId) || 0;
-        connect();
-        return;
-      } catch (e) {
-        if (e.status === 401 || e.status === 404) lostConversation();
-        else { S.started = false; errorNote('Не удалось загрузить историю. Проверьте соединение.'); return; }
+    if (!(saved.conv && saved.conv.id && saved.conv.token)) { greet(); return; }
+    S.conv = saved.conv;
+    try {
+      const hist = await api(`/api/conversations/${encodeURIComponent(S.conv.id)}/messages`);
+      if (epoch !== S.epoch) return; // a new dialog was started meanwhile
+      // messages sent while the history was loading stay below it
+      const tail = [...list.childNodes].filter((n) => n !== statusRow);
+      tail.forEach((n) => n.remove());
+      if (!hist.messages.length) greet();
+      for (const m of hist.messages) {
+        const msg = showMessage(m);
+        // handoff events are not in the history: the widget remembers their tickets per turn
+        if (msg && m.turnId in S.handoffs) list.insertBefore(handoffNote(S.handoffs[m.turnId]), msg);
       }
+      tail.forEach(add);
+      S.lastEventId = Math.max(S.lastEventId, Number(hist.lastEventId) || 0);
+      connect();
+    } catch (e) {
+      if (epoch !== S.epoch) return;
+      if (e.status === 401 || e.status === 404) { lostConversation(); return; }
+      // The server keeps every event: the stream from the first one restores the dialog, and new answers keep coming.
+      S.histNote = errorNote('Не удалось загрузить историю — восстанавливаю…');
+      S.lastEventId = 0;
+      connect();
     }
-    greet();
   }
 
   function greet() {
@@ -709,15 +754,21 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
     }
   }
 
-  async function ensureConversation() {
-    if (S.conv) return S.conv;
-    const c = await api('/api/conversations', { method: 'POST', auth: false });
-    S.conv = { id: c.id, token: c.token };
-    S.lastEventId = 0;
-    store.set({ conv: S.conv, handoffs: {} });
-    S.handoffs = {};
-    connect();
-    return S.conv;
+  function ensureConversation() {
+    if (S.conv) return Promise.resolve(S.conv);
+    if (!S.creating) {
+      const epoch = S.epoch;
+      S.creating = api('/api/conversations', { method: 'POST', auth: false }).then((c) => {
+        if (epoch !== S.epoch) throw Object.assign(new Error('dialog reset'), { stale: true });
+        S.conv = { id: c.id, token: c.token };
+        S.lastEventId = 0;
+        store.set({ conv: S.conv, handoffs: {} });
+        S.handoffs = {};
+        connect();
+        return S.conv;
+      }).finally(() => { if (epoch === S.epoch) S.creating = null; });
+    }
+    return S.creating;
   }
 
   function submit() {
@@ -739,11 +790,14 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
     const p = { text, msg, id: null };
     S.pending.push(p);
     setStatus('Отправляю…');
+    const epoch = S.epoch;
     try {
-      await ensureConversation();
-      const r = await api(`/api/conversations/${encodeURIComponent(S.conv.id)}/messages`, {
+      const conv = await ensureConversation();
+      if (epoch !== S.epoch) return;
+      const r = await api(`/api/conversations/${encodeURIComponent(conv.id)}/messages`, {
         method: 'POST', body: JSON.stringify({ text }),
       });
+      if (epoch !== S.epoch) return; // «новый диалог» was pressed while sending: the answer belongs to the old one
       S.texts.set(r.messageId, text);
       if (S.rendered.has(r.messageId)) return; // echo already matched this bubble
       p.id = r.messageId;
@@ -751,12 +805,15 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
       S.active.add(r.messageId);
       if (statusRow.lastChild.textContent === 'Отправляю…') setStatus('Думаю…');
     } catch (e) {
+      if (e.stale || epoch !== S.epoch) return;
       const i = S.pending.indexOf(p);
       if (i >= 0) S.pending.splice(i, 1);
       msg.classList.add('failed');
       if (!S.active.size) setStatus(null);
-      if (e.status === 401 || e.status === 404) lostConversation();
-      const why = e.status === 429
+      const lost = e.status === 401 || e.status === 404;
+      if (lost) lostConversation();
+      const why = lost ? 'Сообщение не отправлено: диалог устарел. Нажмите «Повторить» — оно уйдёт в новый.'
+        : e.status === 429
         ? `Слишком много сообщений подряд. Попробуйте через ${e.retryAfter || 30} с.`
         : e.status === 400 ? 'Сообщение не отправлено: ' + e.message
           : 'Сообщение не отправлено — нет связи с сервером.';
@@ -765,12 +822,7 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
   }
 
   function resetConversation() {
-    stopStream();
-    store.set({ conv: null, handoffs: null });
-    Object.assign(S, { conv: null, lastEventId: 0, handoffs: {}, pending: [] });
-    S.rendered.clear(); S.drafts.clear(); S.texts.clear(); S.active.clear();
-    list.textContent = '';
-    setStatus(null); setOnline(true);
+    clearDialog();
     greet();
     input.focus();
   }
@@ -784,19 +836,20 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
     launcher.setAttribute('aria-label', `Открыть чат с консультантом, новых сообщений: ${S.unread}`);
   }
 
-  function open() {
+  // auto: reopened after a reload / data-open — the focus stays where the visitor is (no focus theft from the site).
+  function open(auto) {
     if (S.isOpen) return;
     S.isOpen = true;
-    returnFocus = document.activeElement;
+    returnFocus = auto === true ? null : document.activeElement;
     panel.hidden = false;
     root.classList.add('open');
     launcher.setAttribute('aria-expanded', 'true');
     launcher.setAttribute('aria-label', 'Закрыть чат');
     S.unread = 0; badge.hidden = true;
-    store.set({ open: true });
+    tabStore.set(true);
     start();
     scrollDown(true);
-    setTimeout(() => input.focus({ preventScroll: true }), 30);
+    if (auto !== true) setTimeout(() => input.focus({ preventScroll: true }), 30);
   }
 
   function close() {
@@ -806,7 +859,7 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
     root.classList.remove('open');
     launcher.setAttribute('aria-expanded', 'false');
     launcher.setAttribute('aria-label', 'Открыть чат с консультантом');
-    store.set({ open: false });
+    tabStore.set(false);
     const back = returnFocus && returnFocus !== document.body && returnFocus !== host && returnFocus.isConnected
       ? returnFocus : launcher;
     if (back === launcher) launcher.focus(); else back.focus({ preventScroll: true });
@@ -829,9 +882,9 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
   // ---------- mount ----------
   function mount() {
     (document.body || document.documentElement).append(host);
-    if (cfg.openOnLoad || store.get().open) open();
+    if (cfg.openOnLoad || tabStore.get()) open(true);
   }
   if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount, { once: true });
 
-  window.SoftlineChat = Object.freeze({ open, close, __ready: true });
+  window.SoftlineChat = Object.freeze({ open: () => open(), close, __ready: true });
 })();
