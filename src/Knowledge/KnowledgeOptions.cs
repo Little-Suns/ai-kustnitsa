@@ -1,0 +1,40 @@
+namespace Knowledge;
+
+/// <summary>Configuration section <c>Knowledge</c>: snapshot location, indexing and search settings.</summary>
+public sealed class KnowledgeOptions
+{
+    public const string Section = "Knowledge";
+
+    /// <summary>
+    /// Directory of the crawl snapshot (<c>index.json</c> + markdown pages). When empty, <c>materials/kb-snapshot</c>
+    /// is searched upwards from the current and the application directories.
+    /// </summary>
+    public string? SnapshotPath { get; set; }
+
+    /// <summary>Index the snapshot in the background at startup when <c>knowledge.chunks</c> is empty.</summary>
+    public bool IndexOnStartup { get; set; } = true;
+
+    /// <summary>Target lower bound of a chunk: small neighbouring sections are merged up to it.</summary>
+    public int ChunkMinTokens { get; set; } = 500;
+
+    /// <summary>Upper bound of a chunk: longer sections are split by paragraphs.</summary>
+    public int ChunkMaxTokens { get; set; } = 800;
+
+    /// <summary>How much of the previous piece is repeated at the start of the next one when a section is split.</summary>
+    public int ChunkOverlapTokens { get; set; } = 100;
+
+    /// <summary>Pages with less text than this (markdown characters) are not indexed: navigation hubs, empty stubs.</summary>
+    public int MinPageChars { get; set; } = 200;
+
+    /// <summary>Candidates taken from each retriever (full text, vector) before RRF fusion.</summary>
+    public int SearchCandidates { get; set; } = 20;
+
+    /// <summary>Default number of fragments returned by search_kb.</summary>
+    public int SearchDefaultLimit { get; set; } = 5;
+
+    /// <summary>Max number of fragments search_kb returns whatever the request says.</summary>
+    public int SearchMaxLimit { get; set; } = 10;
+
+    /// <summary>Constant k of Reciprocal Rank Fusion: score = Σ 1 / (k + rank).</summary>
+    public int RrfK { get; set; } = 60;
+}

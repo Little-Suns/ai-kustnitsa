@@ -48,7 +48,7 @@ dotnet test
 ```
 
 Smoke-тесты не требуют Docker: сервис поднимается через `WebApplicationFactory` с `Database:MigrateOnStartup=false`.
-Интеграционные тесты `ChatGateway.Tests` и `Catalog.Tests/Search` (поиск, с фейковым генератором эмбеддингов) поднимают
+Интеграционные тесты `ChatGateway.Tests`, `Catalog.Tests/Search` и `Knowledge.Tests/SearchIntegrationTests` (поиск, с фейковым генератором эмбеддингов) поднимают
 Postgres (`pgvector/pgvector:pg17`) через Testcontainers — нужен запущенный Docker.
 
 ## Раскладка
@@ -221,6 +221,43 @@ curl -s -XPOST localhost:5101/tools/search_products -H 'content-type: applicatio
 | `NumberPrefix`, `TimeZone` | `КП`, `Europe/Moscow` |
 | `CompanyName`, `LegalName`, `Address` (строки через `\n`), `Contacts`, `Sites` | реквизиты из шаблона |
 | `SignerName`, `SignerTitle`, `DraftMark` | подписант из шаблона, текст плашки |
+
+## База знаний (Knowledge)
+
+Источники — https://docs.softline.com/ru-ru (весь раздел) и https://store.softline.ru/delivery_info/. Обход один раз
+сохраняется снимком в репо (`materials/kb-snapshot/`: `index.json` с url, заголовком и датой + по markdown-файлу
+на страницу в `pages/`), стенд индексирует снимок и от доступности сайтов не зависит.
+
+- Обход: `dotnet run --project src/Knowledge -- crawl` (БД не нужна). BFS в пределах раздела, robots.txt,
+  пауза ≥ 1 с между запросами, User-Agent `AiKustnitsa/0.1 (hackathon prototype)` (store.softline.ru отвечает 403 на
+  UA со словом «Bot»). Настройки — секция `Crawler`: `MaxPages` (500), `DelayMilliseconds` (1000), `Seeds`
+  (`Url`, `Scope`, `MaxDepth`). HTML → markdown: берётся `<article>`/`<main>`, навигация, шапка, подвал, хлебные
+  крошки, картинки и оглавления из якорных ссылок вырезаются.
+- Индексация: при старте в фоне, если `knowledge.chunks` пуста (или модель настроена, а у части фрагментов нет
+  эмбеддингов); вручную — `curl -XPOST localhost:5102/admin/reindex` или `dotnet run --project src/Knowledge -- index`
+  (миграции + индексация + выход; нужен `ConnectionStrings__db`). Путь к снимку — `Knowledge:SnapshotPath`
+  (AppHost передаёт путь из репо, compose монтирует `./materials/kb-snapshot` в `/kb-snapshot`), без него ищется
+  `materials/kb-snapshot` вверх от текущего каталога.
+- Нарезка по заголовкам, 500–800 токенов (оценка ~3 символа на токен), длинные разделы режутся по абзацам с
+  перекрытием ~100 токенов, короткие соседние разделы склеиваются. Каждый фрагмент хранит url, заголовок страницы и
+  путь заголовков («Раздел > Подраздел»). Страницы короче 200 символов (хабы из ссылок) не индексируются.
+- `knowledge.chunks`: `tsv` — сгенерированный tsvector (russian с весами A/B + simple), GIN; `embedding vector(N)`
+  с HNSW (cosine) — колонку создаёт индексатор, N = `Llm:EmbeddingDimensions` (при смене размера колонка
+  пересоздаётся). Повторная индексация идемпотентна: ключ (url, номер фрагмента) + sha256 текста; неизменённые
+  фрагменты не трогаются, эмбеддинги для них не пересчитываются.
+- Без настроенной модели (`Llm:BaseUrl` + `Llm:EmbeddingModel`) индексируется только полнотекст, в лог — предупреждение;
+  эмбеддинги досчитаются при следующем старте или `reindex`, когда модель появится.
+
+Инструмент агента:
+
+```bash
+curl -s localhost:5102/tools/search_kb -H 'Content-Type: application/json' -d '{"query":"сроки доставки","limit":3}'
+# {"query":"…","mode":"hybrid|fulltext","results":[{"url":"…","title":"…","heading":"…","text":"…","score":0.03}]}
+```
+
+Гибрид: полнотекст (слова запроса через OR, `ts_rank_cd`; если в запросе только стоп-слова — конфигурация simple) и
+косинусная близость pgvector, по 20 кандидатов, слияние Reciprocal Rank Fusion (k = 60). `limit` по умолчанию 5,
+максимум 10. Без эмбеддингов (`mode: fulltext`) — только полнотекст.
 
 ## Настройка модели
 
