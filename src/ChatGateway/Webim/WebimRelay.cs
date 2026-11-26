@@ -119,10 +119,11 @@ public sealed class WebimRelay(
     {
         var settings = options.Value;
         var idleSince = time.GetUtcNow();
+        using var subscription = notifier.Subscribe(conversationId);
         while (!stopping.IsCancellationRequested)
         {
             // Take the signal before reading so an event committed in between wakes us up.
-            var signal = notifier.WaitAsync(conversationId);
+            var signal = subscription.NextAsync();
             int delivered;
             await using (var scope = scopes.CreateAsyncScope())
             {
