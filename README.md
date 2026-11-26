@@ -5,6 +5,7 @@
 API чата — [docs/chat-api.md](docs/chat-api.md), контракт gateway → agent — [docs/agent-contract.md](docs/agent-contract.md),
 кабинет менеджера (очередь обращений, ответы клиенту, метрики) — [docs/manager-api.md](docs/manager-api.md)
 (на стенде логин `manager`, пароль `manager`: `MANAGER_PASSWORD` в compose, `Manager__Password` в окружении).
+Подключение к чату Webim как «Умный бот 2.0» и мок Webim для демо — [docs/webim.md](docs/webim.md).
 
 ## Требования
 

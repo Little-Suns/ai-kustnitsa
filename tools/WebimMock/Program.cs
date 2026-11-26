@@ -396,7 +396,8 @@ namespace WebimMock
 
         private readonly List<ApiCall> _log = [];
         private int _logCounter;
-        private long _nextChatId = 3058;
+        // Ids keep growing across restarts of the mock: the bot remembers chats by id.
+        private long _nextChatId = DateTimeOffset.UtcNow.ToUnixTimeSeconds() % 1_000_000_000;
 
         public Dictionary<long, MockChat> Chats { get; } = new();
 
