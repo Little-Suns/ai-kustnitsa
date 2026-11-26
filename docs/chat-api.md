@@ -1,0 +1,213 @@
+# API чата (chat-gateway)
+
+Публичное API, через которое с агентом разговаривает виджет — наш или любой фронт Softline.
+Четыре эндпоинта: создать диалог, отправить сообщение, слушать события (SSE), прочитать историю.
+Ответ агента всегда приходит через поток событий, POST только ставит ход в очередь.
+
+Спецификация OpenAPI: `GET /openapi/v1.json` (на стенде `http://localhost:5100/openapi/v1.json`).
+
+## Коротко
+
+```
+POST /api/conversations                      → 201 {id, token, createdAt}
+POST /api/conversations/{id}/messages {text} → 202 {messageId, eventId}
+GET  /api/conversations/{id}/events          → 200 text/event-stream (SSE)
+GET  /api/conversations/{id}/messages        → 200 {messages: [...], lastEventId}
+```
+
+## Доступ к диалогу
+
+Пользователь не авторизуется. `POST /api/conversations` выдаёт `token` — случайную строку на 256 бит, которая
+даёт доступ к одному диалогу. Виджет хранит `id` и `token` в `localStorage` и передаёт токен во всех запросах:
+
+- заголовком `Authorization: Bearer <token>`;
+- или параметром `?access_token=<token>` — для `EventSource`, который не умеет ставить заголовки.
+
+Ошибки (тело — `application/problem+json`):
+
+| Код | Когда |
+| --- | --- |
+| 400 | пустой текст, текст длиннее 4000 символов, тело не JSON |
+| 401 | нет токена или токен не от этого диалога |
+| 404 | диалога с таким `id` нет |
+| 429 | превышен лимит запросов, в заголовке `Retry-After` — через сколько секунд повторить |
+
+## Эндпоинты
+
+### `POST /api/conversations`
+
+Тело не нужно. Ответ `201`:
+
+```json
+{ "id": "01a21790-95c2-7bfa-88d0-632ceeb8a2f9", "token": "YQ47hqtQu3P0JMxA982A5JxG59yWZn2wGFnYCDMSig8", "createdAt": "2026-11-26T11:14:41.21+00:00" }
+```
+
+### `POST /api/conversations/{id}/messages`
+
+```json
+{ "text": "Нужен Kaspersky на 25 ПК" }
+```
+
+Ответ `202`: `{ "messageId": "…", "eventId": 1 }`. `messageId` — id сообщения пользователя, он же `turnId` хода:
+все события ответа на это сообщение несут `turnId` = `messageId`. Сообщение пользователя тоже приходит в поток
+событием `message` с `role: "user"` (так его увидят другие вкладки).
+
+Можно отправлять, не дожидаясь ответа: ходы одного диалога выполняются строго по очереди.
+
+### `GET /api/conversations/{id}/events`
+
+Поток [Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html). У каждого события есть `id`
+(1, 2, 3, … внутри диалога), `event` (тип) и `data` (JSON в одну строку):
+
+```
+retry: 2000
+
+id: 14
+event: message
+data: {"id":"…","turnId":"…","role":"assistant","text":"…","buttons":[…],"attachments":[],"createdAt":"…"}
+
+: ping
+```
+
+- Поток не заканчивается сам, раз в 15 секунд приходит комментарий `: ping`, чтобы прокси не рвали соединение.
+- Без `Last-Event-ID` поток начинается с первого события диалога — так проще всего восстановить весь диалог.
+- **Переподключение.** Сервер хранит все события, поэтому продолжить можно с любого места: заголовок
+  `Last-Event-ID: N` (его сам отправляет `EventSource` при автопереподключении) или `?lastEventId=N`
+  (после перезагрузки страницы). Придут события с `id > N` — без дыр и без дублей. Заголовок важнее параметра.
+- После перезагрузки страницы удобнее так: `GET …/messages` → отрисовать историю → подписаться на
+  `…/events?lastEventId=<lastEventId из истории>`.
+
+### `GET /api/conversations/{id}/messages`
+
+Финальные сообщения пользователя и ассистента (без `status` и `text-delta`), не больше 500 последних:
+
+```json
+{
+  "messages": [
+    { "id": "…", "turnId": "…", "role": "user", "text": "Нужен Kaspersky на 25 ПК", "buttons": [], "attachments": [], "createdAt": "…" },
+    { "id": "…", "turnId": "…", "role": "assistant", "text": "…", "buttons": [ … ], "attachments": [ … ], "createdAt": "…" }
+  ],
+  "lastEventId": 19
+}
+```
+
+## События
+
+Все события хода несут `turnId`. Каждый ход заканчивается ровно одним финальным событием:
+`message` с `role: "assistant"` или `error`. До него идут любые `status` и `text-delta`, `handoff` — где угодно в ходе.
+
+| `event` | `data` | Что делать виджету |
+| --- | --- | --- |
+| `status` | `{turnId, text, code?}` | показать строку состояния: «Ищу в каталоге», «Готовлю КП». `code` — машинный вид (`thinking`, `searching_catalog`, `preparing_quote`, …), список не закрыт |
+| `text-delta` | `{turnId, text}` | дописать кусок в «печатающийся» пузырь ответа на `turnId` |
+| `message` | `{id, turnId, role, text, buttons, attachments, createdAt}` | финальное сообщение: заменить печатающийся пузырь (`text` — полный текст, не продолжение дельт); `role: "user"` — эхо сообщения пользователя, сверить по `id` с `messageId` из POST |
+| `handoff` | `{turnId, ticketId?, reason?, text?}` | диалог передан менеджеру: показать номер обращения |
+| `error` | `{turnId, code, message}` | ход не удался; `message` — текст для пользователя. Коды gateway: `agent_unavailable`, `agent_timeout`, `agent_incomplete`, `turn_interrupted`; остальные приходят от агента |
+
+Кнопки (`buttons`):
+
+```json
+[
+  { "type": "reply", "label": "Да, сделать КП", "value": "Да, сделайте КП" },
+  { "type": "link", "label": "Открыть в каталоге", "url": "https://store.softline.ru/…" }
+]
+```
+
+- `reply` — по нажатию отправить `value` как сообщение пользователя (`POST …/messages`).
+- `link` — открыть `url` в новой вкладке.
+
+Вложения (`attachments`): `{ "name": "КП-123.pdf", "url": "https://…", "contentType": "application/pdf", "size": 48213 }`
+(`contentType` и `size` необязательны).
+
+Новые типы событий и поля могут появиться — клиент должен пропускать то, чего не знает.
+
+У `EventSource` своё событие `error` (обрыв соединения) совпадает по имени с нашим. Отличаются они тем, что у
+нашего есть `data`, у обрыва — нет (см. пример ниже).
+
+## Ограничения
+
+| Что | Значение по умолчанию | Настройка |
+| --- | --- | --- |
+| Все запросы к `/api` с одного IP | 300 в минуту | `RateLimits:RequestsPerIpPerMinute` |
+| Новые диалоги с одного IP | 20 в минуту | `RateLimits:ConversationsPerIpPerMinute` |
+| Сообщения в один диалог | 12 в минуту | `RateLimits:MessagesPerConversationPerMinute` |
+| Длина сообщения | 4000 символов | — |
+| Ход агента целиком | 180 секунд | `Agent:TurnTimeoutSeconds` |
+
+За обратным прокси включите `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, иначе лимиты по IP считаются по адресу прокси.
+
+**CORS.** Сайты, на которых можно встроить виджет, — список `Cors:AllowedOrigins` (в compose — переменные
+`Cors__AllowedOrigins__0`, `Cors__AllowedOrigins__1`, …). По умолчанию `https://store.softline.ru`,
+в `Development` — `*` (любой). Разрешены `GET`, `POST` и заголовки `Authorization`, `Content-Type`, `Last-Event-ID`.
+
+## Пример на JS
+
+```js
+const api = 'https://chat.example.ru';
+let { id, token } = JSON.parse(localStorage.getItem('chat') ?? 'null')
+  ?? await fetch(`${api}/api/conversations`, { method: 'POST' }).then(r => r.json());
+localStorage.setItem('chat', JSON.stringify({ id, token }));
+
+const { messages, lastEventId } = await fetch(`${api}/api/conversations/${id}/messages`,
+  { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json());
+render(messages);
+
+const events = new EventSource(`${api}/api/conversations/${id}/events?access_token=${token}&lastEventId=${lastEventId}`);
+events.addEventListener('status', e => showStatus(JSON.parse(e.data)));
+events.addEventListener('text-delta', e => appendDelta(JSON.parse(e.data)));
+events.addEventListener('message', e => upsertMessage(JSON.parse(e.data)));
+events.addEventListener('handoff', e => showHandoff(JSON.parse(e.data)));
+events.addEventListener('error', e => e.data && showError(JSON.parse(e.data))); // без data — это обрыв, EventSource переподключится сам
+
+async function send(text) {
+  await fetch(`${api}/api/conversations/${id}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text }),
+  });
+}
+```
+
+## curl-сценарий
+
+На заглушке агента (эхо по словам; `/handoff` — передача менеджеру, `/error` — ошибка агента).
+Нужны `curl` и `jq`; стенд — `docker compose up -d --build` или `dotnet run --project src/AppHost`.
+
+```bash
+GW=http://localhost:5100
+
+# 1. Диалог и токен
+CONV=$(curl -s -X POST $GW/api/conversations); echo "$CONV"
+ID=$(echo "$CONV" | jq -r .id); TOKEN=$(echo "$CONV" | jq -r .token)
+
+# 2. Подписка на события в фоне (токен в query — как у EventSource)
+curl -sN "$GW/api/conversations/$ID/events?access_token=$TOKEN" > events.txt &
+SSE=$!
+
+# 3. Сообщение → 202, ответ придёт в поток
+curl -s -X POST "$GW/api/conversations/$ID/messages" \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"text":"Нужен Kaspersky на 25 ПК"}'; echo
+sleep 3
+
+# 4. Передача менеджеру и ошибка агента
+for t in /handoff /error; do
+  curl -s -X POST "$GW/api/conversations/$ID/messages" \
+    -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "{\"text\":\"$t\"}"; echo
+done
+sleep 2; kill $SSE
+
+# 5. Что пришло: message(user), status, text-delta…, message(assistant), …, handoff, …, error
+grep '^event:' events.txt | sort | uniq -c
+
+# 6. История и lastEventId
+curl -s "$GW/api/conversations/$ID/messages" -H "Authorization: Bearer $TOKEN" \
+  | jq -c '.lastEventId, (.messages[] | {role, text})'
+
+# 7. Переподключение: только события после id=5, первым придёт id: 6
+curl -sN --max-time 2 "$GW/api/conversations/$ID/events" \
+  -H "Authorization: Bearer $TOKEN" -H 'Last-Event-ID: 5' | grep -m3 '^id:'
+
+# 8. Без токена — 401
+curl -s -o /dev/null -w '%{http_code}\n' "$GW/api/conversations/$ID/messages"
+```

@@ -1,4 +1,5 @@
 using Agent.Data;
+using Agent.Turns;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -31,6 +32,8 @@ app.MapGet("/api/deps", async (IHttpClientFactory httpClientFactory, Cancellatio
     }
     return result;
 });
+
+app.MapEchoTurns(); // stub of the dialog turn (T-500), replaced by the real agent in T-501
 
 await app.MigrateDbAsync<AgentDbContext>();
 

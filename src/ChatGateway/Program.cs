@@ -1,12 +1,68 @@
+using ChatGateway.AgentApi;
+using ChatGateway.Api;
+using ChatGateway.Conversations;
+using ChatGateway.Data;
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+builder.AddServiceDb<GatewayDbContext>(GatewayDbContext.Schema);
+
+builder.Services.AddProblemDetails();
+builder.Services.AddOpenApi();
+builder.Services.AddSingleton(TimeProvider.System);
+
+// Agent: no resilience handler (a turn is not idempotent, the stream is long), the turn timeout is ours.
+builder.Services.Configure<AgentOptions>(builder.Configuration.GetSection(AgentOptions.Section));
+var agentHttp = builder.Services.AddHttpClient<AgentClient>(c =>
+{
+    c.BaseAddress = new Uri("https+http://agent");
+    c.Timeout = Timeout.InfiniteTimeSpan;
+});
+#pragma warning disable EXTEXP0001 // experimental, but the supported way to opt out of AddStandardResilienceHandler
+agentHttp.RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
+// Plain client for the /api/deps smoke check.
 builder.Services.AddHttpClient("agent", c => c.BaseAddress = new Uri("https+http://agent"));
+
+builder.Services.AddSingleton<ConversationNotifier>();
+builder.Services.AddSingleton<TurnDispatcher>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<TurnDispatcher>());
+builder.Services.AddScoped<EventStore>();
+builder.Services.AddScoped<TurnRunner>();
+builder.Services.AddScoped<ConversationAuthFilter>();
+
+// CORS: origins of the sites the widget is embedded into. "*" allows any origin (dev only).
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+{
+    if (allowedOrigins.Contains("*"))
+    {
+        policy.AllowAnyOrigin();
+    }
+    else
+    {
+        policy.WithOrigins(allowedOrigins);
+    }
+
+    policy.WithMethods("GET", "POST")
+        .WithHeaders("Authorization", "Content-Type", "Last-Event-ID")
+        .WithExposedHeaders("Location", "Retry-After")
+        .SetPreflightMaxAge(TimeSpan.FromMinutes(10));
+}));
+
+builder.Services.AddGatewayRateLimiting(
+    builder.Configuration.GetSection(RateLimitSettings.Section).Get<RateLimitSettings>() ?? new RateLimitSettings());
 
 var app = builder.Build();
 
+app.UseExceptionHandler();
+app.UseCors();
+app.UseRateLimiter();
+
 app.MapDefaultEndpoints();
-app.MapGet("/", () => new { service = "chat-gateway" });
+app.MapOpenApi();
+app.MapGet("/", () => new { service = "chat-gateway" }).ExcludeFromDescription();
 
 // Smoke check of service discovery: calls /health of downstream services.
 app.MapGet("/api/deps", async (IHttpClientFactory httpClientFactory, CancellationToken ct) =>
@@ -25,7 +81,11 @@ app.MapGet("/api/deps", async (IHttpClientFactory httpClientFactory, Cancellatio
         }
     }
     return result;
-});
+}).ExcludeFromDescription();
+
+app.MapConversationApi();
+
+await app.MigrateDbAsync<GatewayDbContext>();
 
 app.Run();
 

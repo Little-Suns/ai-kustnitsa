@@ -1,0 +1,121 @@
+using ChatGateway.AgentApi;
+using ChatGateway.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace ChatGateway.Conversations;
+
+// Runs one dialog turn: calls the agent and turns its NDJSON stream into conversation events.
+// Every turn ends with exactly one final event for the client: assistant "message" or "error".
+public sealed class TurnRunner(
+    GatewayDbContext db,
+    EventStore events,
+    AgentClient agent,
+    IOptions<AgentOptions> options,
+    TimeProvider time,
+    ILogger<TurnRunner> logger)
+{
+    public const string AgentUnavailableMessage = "Не получилось ответить. Попробуйте ещё раз чуть позже.";
+
+    public async Task RunAsync(Guid conversationId, Guid turnId, CancellationToken stopping)
+    {
+        var finished = false;
+        try
+        {
+            var request = await BuildRequestAsync(conversationId, turnId, stopping);
+
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+            timeout.CancelAfter(TimeSpan.FromSeconds(options.Value.TurnTimeoutSeconds));
+
+            await foreach (var ev in agent.RunTurnAsync(request, timeout.Token))
+            {
+                if (finished && ev.Type is ChatEventTypes.Message or ChatEventTypes.Error)
+                {
+                    logger.LogWarning("Agent sent extra {Type} after the final event of turn {TurnId}", ev.Type, turnId);
+                    continue;
+                }
+
+                finished |= await AppendAsync(conversationId, turnId, ev, timeout.Token);
+            }
+
+            if (!finished)
+            {
+                logger.LogWarning("Agent stream for turn {TurnId} ended without a final message", turnId);
+                await AppendErrorAsync(conversationId, turnId, "agent_incomplete", AgentUnavailableMessage);
+            }
+        }
+        catch (Exception ex) when (!finished)
+        {
+            var code = ex is OperationCanceledException
+                ? stopping.IsCancellationRequested ? "turn_interrupted" : "agent_timeout"
+                : "agent_unavailable";
+            logger.LogError(ex, "Turn {TurnId} of conversation {ConversationId} failed: {Code}", turnId, conversationId, code);
+            await AppendErrorAsync(conversationId, turnId, code, AgentUnavailableMessage);
+        }
+        catch (Exception ex)
+        {
+            // The client already has the final message; the tail of the stream is lost, nothing to report.
+            logger.LogWarning(ex, "Agent stream for turn {TurnId} broke after the final message", turnId);
+        }
+    }
+
+    private async Task<AgentTurnRequest> BuildRequestAsync(Guid conversationId, Guid turnId, CancellationToken ct)
+    {
+        var userMessage = await db.Messages.AsNoTracking().SingleAsync(m => m.Id == turnId, ct);
+        var history = await db.Messages.AsNoTracking()
+            .Where(m => m.ConversationId == conversationId && m.EventId < userMessage.EventId)
+            .OrderByDescending(m => m.EventId)
+            .Take(options.Value.HistoryLimit)
+            .Select(m => new AgentHistoryItem(m.Role, m.Text))
+            .ToListAsync(ct);
+        history.Reverse();
+        return new AgentTurnRequest(conversationId, turnId, userMessage.Text, history);
+    }
+
+    // Returns true when the event is final for the turn.
+    private async Task<bool> AppendAsync(Guid conversationId, Guid turnId, AgentEvent ev, CancellationToken ct)
+    {
+        switch (ev.Type)
+        {
+            case ChatEventTypes.Status:
+                await events.AppendAsync(conversationId, ev.Type, new StatusEventData(turnId, ev.Text ?? "", ev.Code), ct: ct);
+                return false;
+
+            case ChatEventTypes.TextDelta when !string.IsNullOrEmpty(ev.Text):
+                await events.AppendAsync(conversationId, ev.Type, new TextDeltaEventData(turnId, ev.Text), ct: ct);
+                return false;
+
+            case ChatEventTypes.Handoff:
+                await events.AppendAsync(conversationId, ev.Type, new HandoffEventData(turnId, ev.TicketId, ev.Reason, ev.Text), ct: ct);
+                return false;
+
+            case ChatEventTypes.Message:
+                await events.AppendMessageAsync(new ChatMessage
+                {
+                    Id = Guid.CreateVersion7(),
+                    ConversationId = conversationId,
+                    TurnId = turnId,
+                    Role = ChatRoles.Assistant,
+                    Text = ev.Text ?? "",
+                    Buttons = EventStore.SerializeList(ev.Buttons),
+                    Attachments = EventStore.SerializeList(ev.Attachments),
+                    CreatedAt = time.GetUtcNow(),
+                }, ct);
+                return true;
+
+            case ChatEventTypes.Error:
+                await events.AppendAsync(conversationId, ev.Type,
+                    new ErrorEventData(turnId, ev.Code ?? "agent_error", ev.Message ?? AgentUnavailableMessage), ct: ct);
+                return true;
+
+            default:
+                // Unknown types are skipped so the agent can add new ones without breaking the gateway.
+                logger.LogDebug("Skipping agent event {Type}", ev.Type);
+                return false;
+        }
+    }
+
+    private Task AppendErrorAsync(Guid conversationId, Guid turnId, string code, string message) =>
+        // Not cancellable: the client must learn that the turn is over even during shutdown.
+        events.AppendAsync(conversationId, ChatEventTypes.Error, new ErrorEventData(turnId, code, message), ct: CancellationToken.None);
+}
