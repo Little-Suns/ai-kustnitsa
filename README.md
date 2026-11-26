@@ -250,7 +250,8 @@ docker compose: переменные `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_CHAT_MO
 
 HTTP через service discovery: `HttpClient` с `BaseAddress = https+http://catalog` и т.п.
 В Aspire адреса приходят из `WithReference`, в compose — из переменных `services__<name>__http__0`.
+Gateway ходит в agent (ходы диалога) и в catalog (PDF КП для `/api/quotes/{id}.pdf`).
 
 ## Версии
 
-.NET 10, Aspire 13.6.5, EF Core 10.0.15, Npgsql EF 10.0.4, Pgvector.EntityFrameworkCore 0.3.0. Версии пакетов — в `Directory.Packages.props`.
+.NET 10, Aspire 13.6.5, EF Core 10.0.15, Npgsql EF 10.0.4, Pgvector.EntityFrameworkCore 0.3.0, QuestPDF 2026.9.2 (Community license). Версии пакетов — в `Directory.Packages.props`.
