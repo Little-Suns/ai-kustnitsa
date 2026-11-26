@@ -12,6 +12,10 @@ namespace Eval;
 /// </summary>
 public static class Classifier
 {
+    // handoff reasons (ToolCatalog) that mean «not a purchase the agent can lead»; no_price, not_found and special_terms
+    // are a product the client named but the agent cannot sell itself.
+    private static readonly HashSet<string> NotForAgentReasons = ["public_procurement", "complaint", "human_requested"];
+
     public static string Action(TurnTrace trace, JournalTurn? journal)
     {
         if (trace.Final is null || trace.Final.Type == "error")
@@ -45,7 +49,7 @@ public static class Classifier
 
         var calls = journal.ToolCalls;
         var catalogUsed = calls.Any(c => c.Tool is "search_products" or "get_product" or "pick_offer");
-        if (action == Actions.Handoff && (!catalogUsed || HandoffReason(calls) is not (null or "no_price")))
+        if (action == Actions.Handoff && (!catalogUsed || NotForAgentReasons.Contains(HandoffReason(calls) ?? "")))
         {
             return Scenarios.NotForAgent;
         }
