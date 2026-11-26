@@ -1,0 +1,5 @@
+/* Tokens, base rules and Tailwind layers come from the @slidzy/ui copy in src/ui. */
+@import "./ui/styles/base.css";
+
+/* The cabinet is a work tool: dialog text, summaries and the journal must be selectable (base.css turns selection off). */
+.selectable, .selectable * { user-select: text; }

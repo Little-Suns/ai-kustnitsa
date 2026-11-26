@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#191A1C" />
+    <title>Кабинет менеджера</title>
+    <script>
+      // Pre-paint theme (no flash of the dark theme): repeats lib/theme.ts — key 'manager-ui.theme', default 'system'.
+      try {
+        var p = localStorage.getItem('manager-ui.theme') || 'system'
+        if (p === 'light' || (p === 'system' && matchMedia('(prefers-color-scheme: light)').matches)) document.documentElement.classList.add('theme-light')
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

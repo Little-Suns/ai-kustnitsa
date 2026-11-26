@@ -1,0 +1,115 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* height 100% (not 100dvh): fits whatever box the page is given — the browser viewport, or an embedding frame that pads itself */
+html, body { height: 100%; width: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+#root { width: 100%; height: 100%; overflow: hidden; }
+:root {
+  color-scheme: dark;
+  --c-shell: 38 40 44; --c-island: 25 26 28; --c-raised: 43 45 48; --c-raised-hover: 48 50 54;
+  --c-control: 30 31 34; --c-control-border: 62 65 72; --c-hover: 53 55 62; --c-pop: 53 55 62; --c-selected: 34 53 42;
+  --c-accent: 155 222 172; --c-on-accent: 17 18 20; --c-accent-hover: 174 231 188; --c-bubble: 65 93 67;
+  --c-fg: 228 230 235; --c-fg-2: 140 144 156; --c-fg-3: 92 96 107; --c-strong: 255 255 255; --c-on-color: 255 255 255;
+  --c-success: 87 150 92; --c-warning: 229 168 75; --c-danger: 219 92 92;
+  /* neutral overlays: white-alpha on dark */
+  --c-ov: 255 255 255; --a-line: .08; --a-line-soft: .06; --a-line-strong: .10; --a-line-hi: .25; --a-line-hi-sm: .20; --a-dot: .07;
+  --c-scrim: 0 0 0; --a-scrim: .6; --a-scrim-soft: .5;
+  /* home glow (light theme: -deep = core, -4 = pale accent, -m1/-m2 = mobile bottom wash) */
+  --c-glow-1: 33 215 137; --c-glow-2: 31 179 122; --c-glow-3: 34 190 200; --c-glow-deep: 14 59 44;
+  /* brand mark (prism): -hi/-lo = prism gradient + outer rays, -mid = middle ray, -beam = incoming light */
+  --c-logo-hi: 211 245 220; --c-logo-mid: 155 222 172; --c-logo-lo: 95 179 126; --c-logo-beam: 242 243 245;
+  --sh-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --sh-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --sh-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  /* prompt pill on the home screen: a step lighter than `raised`, a hairline and a soft shadow, so it is the first thing the eye finds */
+  --c-prompt: 54 57 62; --c-prompt-focus: 59 62 67; --prompt-edge: rgb(255 255 255 / 0.11);
+  --c-prompt-hover: 70 73 79; --c-prompt-fg-2: 166 170 181; /* `hover` would vanish on the pill; fg-2 keeps 4.5:1 on it */
+  --sh-prompt: 0 8px 28px -10px rgb(0 0 0 / 0.6);
+}
+/* light theme: warm paper tones (own class: the host page may set data-theme and must not drive ours) */
+html.theme-light {
+  color-scheme: light;
+  --c-shell: 218 211 199; --c-island: 247 244 238; --c-raised: 239 235 227; --c-raised-hover: 233 228 218;
+  --c-control: 251 249 245; --c-control-border: 211 204 192; --c-hover: 230 224 213; --c-pop: 251 249 245; --c-selected: 226 238 223;
+  --c-accent: 42 127 71; --c-on-accent: 255 255 255; --c-accent-hover: 35 109 60; --c-bubble: 220 235 216;
+  --c-fg: 36 34 31; --c-fg-2: 106 101 93; --c-fg-3: 133 127 118; --c-strong: 36 34 31; --c-on-color: 255 255 255;
+  --c-success: 47 125 58; --c-warning: 150 98 15; --c-danger: 194 69 47;
+  --c-ov: 36 30 20; --a-line: .08; --a-line-soft: .06; --a-line-strong: .12; --a-line-hi: .28; --a-line-hi-sm: .22; --a-dot: .10;
+  --c-scrim: 36 30 20; --a-scrim: .32; --a-scrim-soft: .24;
+  --c-glow-1: 52 168 98; --c-glow-2: 88 190 126; --c-glow-3: 32 160 148; --c-glow-deep: 40 150 85; --c-glow-4: 110 195 120; --c-glow-m1: 62 158 92; --c-glow-m2: 95 181 122;
+  --c-logo-hi: 127 203 151; --c-logo-mid: 60 154 94; --c-logo-lo: 42 127 71; --c-logo-beam: 36 34 31;
+  --sh-sm: 0 1px 2px 0 rgb(60 45 20 / 0.06);
+  --sh-xl: 0 12px 32px -6px rgb(60 45 20 / 0.16), 0 4px 10px -4px rgb(60 45 20 / 0.08);
+  --sh-2xl: 0 24px 64px -12px rgb(60 45 20 / 0.24), 0 6px 16px -6px rgb(60 45 20 / 0.08);
+  /* light: a white pill on the paper, outlined and lifted */
+  --c-prompt: 255 255 255; --c-prompt-focus: 255 255 255; --prompt-edge: rgb(60 45 20 / 0.16);
+  --c-prompt-hover: 230 224 213; --c-prompt-fg-2: 106 101 93; /* the usual hover / fg-2 read on white */
+  --sh-prompt: 0 1px 2px rgb(60 45 20 / 0.06), 0 8px 24px -8px rgb(60 45 20 / 0.18);
+}
+:root { --kb: 0px; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); }
+
+/* safe-area + on-screen keyboard helpers */
+.safe-t { padding-top: var(--sat); }
+.safe-x { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+.safe-b-sheet { padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px); }
+@media (max-width: 767px) {
+  .dock-pad { padding-bottom: calc(var(--kb) + max(var(--sab), 12px)); transition: padding-bottom .15s ease-out; }
+  .dock-pad-sm { padding-bottom: calc(var(--kb) + max(var(--sab), 8px)); transition: padding-bottom .15s ease-out; }
+  html.kb-open .dock-pad { padding-bottom: calc(var(--kb) + 12px); }
+  html.kb-open .dock-pad-sm { padding-bottom: calc(var(--kb) + 8px); }
+}
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+body {
+  background: rgb(var(--c-shell)); color: rgb(var(--c-fg)); font-family: 'Onest', system-ui, sans-serif;
+  font-size: 16px; -webkit-font-smoothing: antialiased; user-select: none;
+}
+input, textarea, button, select { font-family: inherit; }
+input, textarea { user-select: text; }
+
+* { scrollbar-width: thin; scrollbar-color: rgb(var(--c-control-border)) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgb(var(--c-control-border)); border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: rgb(var(--c-fg-3)); background-clip: content-box; border: 2px solid transparent; }
+
+button:focus-visible, input:focus-visible, [tabindex]:focus-visible, select:focus-visible {
+  /* inset: an outer ring gets clipped by scroll containers (nav lists, menus, filter rows) */
+  outline: 2px solid rgb(var(--c-accent)); outline-offset: -2px;
+}
+/* mint- and danger-filled controls: a mint inset ring would be invisible / clash on them */
+.bg-accent:focus-visible, .bg-danger:focus-visible { outline-color: rgb(var(--c-on-accent)); }
+/* a field whose wrapper draws the focus ring itself (TextField, chip inputs, Composer) opts out with `outline-none`;
+   without this the rule above (0,1,1) beats the utility (0,1,0) and the field gets a second ring inside the wrapper's */
+.outline-none:focus-visible { outline: none; }
+input[type=range] { accent-color: rgb(var(--c-accent)); }
+
+@keyframes aipulse { 0%,100% { opacity: .55 } 50% { opacity: 1 } }
+.ai-pulse { animation: aipulse 1.8s ease-in-out infinite; }
+@keyframes shimmerbar { 0% { background-position: 200% 0 } 100% { background-position: -200% 0 } }
+.ai-shimmer { background-size: 200% 100%; animation: shimmerbar 1.6s linear infinite; }
+/* AI particles (packages/ui/src/components/AiMark.tsx): each dot twinkles + drifts on its own --d / --dl; --ai-speed < 1 = busy */
+@keyframes ai-dot {
+  0%, 100% { opacity: .55; transform: translate(0, 0) scale(.7); }
+  50% { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(1); }
+}
+.ai-dot { transform-box: fill-box; transform-origin: center; animation: ai-dot calc(var(--d) * var(--ai-speed, 1)) ease-in-out var(--dl) infinite; }
+@media (prefers-reduced-motion: reduce) { .ai-dot { animation: none; } }
+
+input[type=range].dk-range { -webkit-appearance: none; appearance: none; height: 5px; border-radius: 5px; outline-offset: 4px; cursor: pointer; }
+input[type=range].dk-range::-webkit-slider-thumb { -webkit-appearance: none; width: 15px; height: 15px; border-radius: 50%; background: rgb(var(--c-fg)); border: 2px solid rgb(var(--c-accent)); }
+input[type=range].dk-range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: rgb(var(--c-fg)); border: 2px solid rgb(var(--c-accent)); }
+
+/* Sheet / Dialog entrance animations (components/Sheet.tsx, Dialog.tsx) */
+@keyframes conv-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes sheet-up { from { transform: translateY(100%) } to { transform: none } }
+@keyframes up-fade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes up-pop { from { opacity: 0; transform: scale(.98) } to { opacity: 1; transform: none } }
+.sheet-up { animation: sheet-up .24s cubic-bezier(.16,.84,.3,1) both; }
+.sheet-fade { animation: conv-in .2s ease-out both; }
+.up-fade { animation: up-fade .16s ease-out both; }
+.up-pop { animation: up-pop .18s cubic-bezier(.16,.84,.3,1) both; }
+@media (prefers-reduced-motion: reduce) { .sheet-up, .sheet-fade, .up-fade, .up-pop { animation: none; } }
+/* Lite mode (no GPU, see lib/lite.ts): the AI loops of the shared components are off */
+html.lite .ai-dot, html.lite .ai-shimmer { animation: none; }
