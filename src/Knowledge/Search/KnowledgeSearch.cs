@@ -69,31 +69,34 @@ public sealed partial class KnowledgeSearch(
         return terms.Count == 0 ? null : string.Join(" | ", terms);
     }
 
-    // Colloquial compounds that the stemmer cannot connect with the wording of the sites
-    // ("физлицу" vs "физическое лицо"). Prefix → words added to the query next to the original word.
-    private static readonly (string Prefix, string[] Words)[] Expansions =
+    // Colloquial words that the stemmer cannot connect with the wording of the sites
+    // ("физлицу" vs "физическое лицо", "купить" vs "приобретаете"). Prefix → tsquery terms added next to the word;
+    // multi-word terms are phrases, so "лицо" alone does not match every "юридическое лицо".
+    private static readonly (string Prefix, string[] Terms)[] Expansions =
     [
-        ("физлиц", ["физическое", "лицо"]),
-        ("юрлиц", ["юридическое", "лицо"]),
-        ("ип", ["индивидуальный", "предприниматель"]),
+        ("физлиц", ["(физическое <-> лицо)"]),
+        ("юрлиц", ["(юридическое <-> лицо)"]),
+        ("ип", ["(индивидуальный <-> предприниматель)"]),
+        ("купит", ["приобретать"]),
+        ("купл", ["приобретать"]),
     ];
 
     private static IEnumerable<string> Expand(string word)
     {
         yield return word;
-        foreach (var (prefix, words) in Expansions)
+        foreach (var (prefix, terms) in Expansions)
         {
             if (prefix.Length <= 2 ? word == prefix : word.StartsWith(prefix, StringComparison.Ordinal))
             {
-                foreach (var w in words)
+                foreach (var term in terms)
                 {
-                    yield return w;
+                    yield return term;
                 }
             }
         }
     }
 
-    private static async Task<List<StoredChunk>> FullTextAsync(NpgsqlConnection connection, string query, int limit, CancellationToken ct)
+    private async Task<List<StoredChunk>> FullTextAsync(NpgsqlConnection connection, string query, int limit, CancellationToken ct)
     {
         var tsQuery = OrQuery(query);
         if (tsQuery is null)
@@ -101,6 +104,8 @@ public sealed partial class KnowledgeSearch(
             return [];
         }
 
+        // ts_rank (term frequency with A/B/D weights) ranked the target pages better than ts_rank_cd on the
+        // reference questions; the source boost lifts customer-facing pages over vendor/merchant documentation.
         await using var cmd = new NpgsqlCommand("""
             WITH q AS (
                 SELECT CASE WHEN numnode(to_tsquery('russian', @q)) > 0
@@ -110,10 +115,15 @@ public sealed partial class KnowledgeSearch(
             SELECT c.id, c.url, c.title, c.heading_path, c.text
             FROM knowledge.chunks c, q
             WHERE c.tsv @@ q.q
-            ORDER BY ts_rank_cd(c.tsv, q.q, 1) DESC, c.id
+            ORDER BY ts_rank(c.tsv, q.q) * coalesce(
+                (SELECT max(b.factor) FROM unnest(@prefixes, @factors) AS b(prefix, factor) WHERE starts_with(regexp_replace(c.url, '^https?://', ''), b.prefix)),
+                1) DESC, c.id
             LIMIT @limit
             """, connection);
+        var boosts = options.Value.SourceBoosts;
         cmd.Parameters.AddWithValue("q", tsQuery);
+        cmd.Parameters.AddWithValue("prefixes", boosts.Keys.ToArray());
+        cmd.Parameters.AddWithValue("factors", boosts.Values.Select(v => (float)v).ToArray());
         cmd.Parameters.AddWithValue("limit", limit);
         return await ChunkStore.ReadChunksAsync(cmd, ct);
     }

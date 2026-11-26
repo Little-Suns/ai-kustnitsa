@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace Knowledge.Crawling;
 
-public sealed record CrawlResult(string OutputPath, int Saved, int Failed, int SkippedByRobots, TimeSpan Elapsed);
+public sealed record CrawlResult(string OutputPath, int Saved, int Empty, int Failed, int SkippedByRobots, TimeSpan Elapsed);
 
 /// <summary>
 /// Breadth-first crawl of the configured seeds within their scope: honours robots.txt, waits at least 1 s between
@@ -35,6 +35,7 @@ public sealed class SiteCrawler(
         var files = new HashSet<string>(StringComparer.Ordinal);
         var visited = new HashSet<Uri>();
         var failed = 0;
+        var empty = 0;
         var skipped = 0;
 
         // Shallow seeds first, so a single page (delivery_info) is never squeezed out by the MaxPages budget.
@@ -76,10 +77,20 @@ public sealed class SiteCrawler(
                 visited.Add(UrlScope.Normalize(finalUrl));
                 var page = HtmlToMarkdown.Convert(html, finalUrl);
                 var pageUrl = finalUrl.GetLeftPart(UriPartial.Path);
-                var file = UniqueFileName(KbSnapshot.FileNameFor(finalUrl), files);
-                pages.Add((new SnapshotPage(pageUrl, page.Title, file, DateTimeOffset.UtcNow), page.Markdown));
-                logger.LogInformation("Saved {Count}/{Max}: {Url} ({Chars} chars, depth {Depth})",
-                    pages.Count, options.MaxPages, pageUrl, page.Markdown.Length, depth);
+                if (page.Markdown.Trim().Length == 0)
+                {
+                    // docs.softline.com renders a few pages (broken links, some API references) only in the browser:
+                    // the server HTML has an empty <article>. Nothing to save, but their navigation links are followed.
+                    empty++;
+                    logger.LogWarning("{Url}: no content in server HTML, not saved", pageUrl);
+                }
+                else
+                {
+                    var file = UniqueFileName(KbSnapshot.FileNameFor(finalUrl), files);
+                    pages.Add((new SnapshotPage(pageUrl, page.Title, file, DateTimeOffset.UtcNow), page.Markdown));
+                    logger.LogInformation("Saved {Count}/{Max}: {Url} ({Chars} chars, depth {Depth})",
+                        pages.Count, options.MaxPages, pageUrl, page.Markdown.Length, depth);
+                }
 
                 if (depth >= seed.MaxDepth)
                 {
@@ -108,9 +119,10 @@ public sealed class SiteCrawler(
         }
 
         KbSnapshot.Write(output, options.UserAgent, pages);
-        var result = new CrawlResult(output, pages.Count, failed, skipped, Stopwatch.GetElapsedTime(started));
-        logger.LogInformation("Crawl finished: {Saved} pages saved to {Path}, {Failed} failed, {Skipped} disallowed by robots.txt, {Elapsed}",
-            result.Saved, result.OutputPath, result.Failed, result.SkippedByRobots, result.Elapsed);
+        var result = new CrawlResult(output, pages.Count, empty, failed, skipped, Stopwatch.GetElapsedTime(started));
+        logger.LogInformation(
+            "Crawl finished: {Saved} pages saved to {Path}, {Empty} without content, {Failed} failed, {Skipped} disallowed by robots.txt, {Elapsed}",
+            result.Saved, result.OutputPath, result.Empty, result.Failed, result.SkippedByRobots, result.Elapsed);
         return result;
     }
 
