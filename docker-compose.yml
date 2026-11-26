@@ -59,7 +59,7 @@ services:
     environment:
       <<: *internal-env
       Feed__Path: /feed/store-softline-feed.xml.gz
-      Admin__Token: ${ADMIN_TOKEN:-demo-admin-token}   # /admin/*: header X-Admin-Token
+      Admin__Token: ${ADMIN_TOKEN:?set ADMIN_TOKEN in .env, e.g. openssl rand -hex 32}   # /admin/*: header X-Admin-Token
     volumes:
       - ./materials/feed:/feed:ro   # materials/ is in .dockerignore, the feed is mounted, not baked in
 
@@ -71,7 +71,7 @@ services:
     environment:
       <<: *internal-env
       Knowledge__SnapshotPath: /kb-snapshot
-      Admin__Token: ${ADMIN_TOKEN:-demo-admin-token}   # /admin/*: header X-Admin-Token
+      Admin__Token: ${ADMIN_TOKEN:?set ADMIN_TOKEN in .env, e.g. openssl rand -hex 32}   # /admin/*: header X-Admin-Token
     volumes:
       - ./materials/kb-snapshot:/kb-snapshot:ro   # crawl snapshot, indexed at startup when knowledge.chunks is empty
 

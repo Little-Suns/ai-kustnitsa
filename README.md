@@ -72,6 +72,7 @@ docker compose ps                        # все сервисы (healthy)
 | `MANAGER_PASSWORD` | да | пароль кабинета менеджера (логин `MANAGER_LOGIN`, по умолчанию `manager`) |
 | `MANAGER_SECRET` | да | ключ подписи сессий кабинета; смена завершает все сессии |
 | `WEBIM_WEBHOOK_SECRET` | да | секрет в пути вебхука Webim; адаптер включается только с `WEBIM_BASE_URL` и `WEBIM_TOKEN` |
+| `ADMIN_TOKEN` | да | заголовок `X-Admin-Token` служебных `/admin/*` catalog и knowledge (импорт фида, переиндексация) |
 | `PUBLISH_HOST` | нет | интерфейс для 5100/5104/5105: `127.0.0.1`, если перед ними TLS-прокси на этом же хосте; по умолчанию `0.0.0.0` |
 | `COMPOSE_SUBNET` | нет | подсеть сети compose (`172.29.53.0/24`); только из неё gateway доверяет `X-Forwarded-*` |
 | `MANAGER_SECURE_COOKIE` | нет | пусто — cookie кабинета `Secure`; `false` — только для стенда по http не на localhost |
@@ -94,7 +95,8 @@ docker compose ps                        # все сервисы (healthy)
 
 Один `Dockerfile` на все сервисы, сервис выбирается `--build-arg SERVICE=<Project>`.
 Служебные эндпоинты `/admin/*` Catalog и Knowledge требуют заголовок `X-Admin-Token` = `Admin:Token`
-(в compose — `ADMIN_TOKEN`, по умолчанию `demo-admin-token`; без настроенного токена — открыты, как в Aspire и тестах).
+(в compose — `ADMIN_TOKEN` из `.env`, в `.env.dev` — `dev-admin-token`; без настроенного токена — открыты, как в Aspire
+и тестах). В командах ниже `$ADMIN_TOKEN` — это значение.
 
 ## Тесты
 
@@ -144,7 +146,7 @@ Catalog грузит YML-фид (`materials/feed/store-softline-feed.xml.gz`) в
 
 - Путь — конфиг `Feed:Path`. AppHost передаёт путь из корня репо, compose монтирует `./materials/feed` в `/feed` (read-only).
 - При старте импорт запускается в фоне, если `catalog.offers` пуста (`Feed:ImportOnStartup=false` — отключить).
-- Вручную: `curl -XPOST -H "X-Admin-Token: ${ADMIN_TOKEN:-demo-admin-token}" localhost:5101/admin/import-feed` (возвращает счётчики) или
+- Вручную: `curl -XPOST -H "X-Admin-Token: $ADMIN_TOKEN" localhost:5101/admin/import-feed` (возвращает счётчики) или
   `dotnet run --project src/Catalog -- import-feed` (миграции + импорт + выход; нужны `ConnectionStrings__db` и `Feed__Path`).
 - `offers.params` — все `<param>` как есть: `{"имя": ["значение", ...]}`. Нормализованные колонки
   (`Feed/OfferNormalizer.cs`, «другое или отсутствует» → NULL): `users_max` (параметр «К-во пользователей до» или
@@ -158,7 +160,7 @@ Catalog грузит YML-фид (`materials/feed/store-softline-feed.xml.gz`) в
 Карточка = семейство вариантов одного продукта; по карточкам идёт поиск, `pick_offer` выбирает вариант внутри.
 Пересобираются в той же транзакции, что и импорт фида (~5 с из ~11 с импорта): `Feed/ProductGroupsRebuilder.cs` →
 чистые `Feed/ProductGroupBuilder.cs`, `Feed/GroupNamer.cs`. Только карточки: `dotnet run --project src/Catalog -- rebuild-groups`
-или `curl -XPOST -H "X-Admin-Token: ${ADMIN_TOKEN:-demo-admin-token}" localhost:5101/admin/rebuild-groups`.
+или `curl -XPOST -H "X-Admin-Token: $ADMIN_TOKEN" localhost:5101/admin/rebuild-groups`.
 
 - `key` — `group_id` текстом; позиция без `group_id` — отдельная карточка с ключом `o:<offerId>`.
   Итого 12 538 = 4 413 групп + 8 125 одиночных позиций. `offer_ids[]` — варианты.
@@ -238,7 +240,7 @@ curl -s -XPOST localhost:5101/tools/search_products -H 'content-type: applicatio
 при `N ≤ 2000` (ограничение pgvector), иначе точный перебор (12,5 тыс. строк).
 
 Фоновая индексация (`GroupEmbeddingIndexer`) — при старте и раз в `Search:IndexIntervalSeconds` (60 с; поиск
-изменившихся карточек — один дешёвый запрос), пропускает время импорта. Вручную: `curl -XPOST -H "X-Admin-Token: ${ADMIN_TOKEN:-demo-admin-token}" localhost:5101/admin/index-embeddings`.
+изменившихся карточек — один дешёвый запрос), пропускает время импорта. Вручную: `curl -XPOST -H "X-Admin-Token: $ADMIN_TOKEN" localhost:5101/admin/index-embeddings`.
 Без `Llm:BaseUrl` / `Llm:EmbeddingModel` индексация выключена с предупреждением в логе, поиск работает по полнотексту.
 После обновления схемы на существующей базе нужен `rebuild-groups` (заполнит `name_terms`, `is_russian`).
 
@@ -298,7 +300,7 @@ curl -s -XPOST localhost:5101/tools/search_products -H 'content-type: applicatio
   (`Url`, `Scope`, `MaxDepth`). HTML → markdown: берётся `<article>`/`<main>`, навигация, шапка, подвал, хлебные
   крошки, картинки и оглавления из якорных ссылок вырезаются.
 - Индексация: при старте в фоне, если `knowledge.chunks` пуста (или модель настроена, а у части фрагментов нет
-  эмбеддингов); вручную — `curl -XPOST -H "X-Admin-Token: ${ADMIN_TOKEN:-demo-admin-token}" localhost:5102/admin/reindex` или `dotnet run --project src/Knowledge -- index`
+  эмбеддингов); вручную — `curl -XPOST -H "X-Admin-Token: $ADMIN_TOKEN" localhost:5102/admin/reindex` или `dotnet run --project src/Knowledge -- index`
   (миграции + индексация + выход; нужен `ConnectionStrings__db`). Путь к снимку — `Knowledge:SnapshotPath`
   (AppHost передаёт путь из репо, compose монтирует `./materials/kb-snapshot` в `/kb-snapshot`), без него ищется
   `materials/kb-snapshot` вверх от текущего каталога. Если у больше 10 % страниц из `index.json` нет файла в `pages/`
@@ -337,7 +339,7 @@ docs.softline.com — документация для вендоров и мер
 статьи «вопрос — ответ» без персональных данных, цен и номеров (проверка регэкспами), сливает дубли, противоречия
 отправляет в кабинет «на проверку». Статьи (`knowledge.chunks.source = auto`, url `kb://auto/{id}`) сразу находит
 `search_kb`, откат — «Скрыть» в разделе «База знаний» кабинета. Без `Llm:ChatModel` выключено (предупреждение в логе);
-прогнать вручную — `curl -XPOST -H "X-Admin-Token: ${ADMIN_TOKEN:-demo-admin-token}" localhost:5102/admin/learn`.
+прогнать вручную — `curl -XPOST -H "X-Admin-Token: $ADMIN_TOKEN" localhost:5102/admin/learn`.
 
 Снимок от 26.11.2026: 433 страницы (432 из docs.softline.com/ru-ru + delivery_info), 3,6 МБ; 425 страниц
 индексируются (короче 200 символов — хабы), 1 115 фрагментов. 11 страниц docs отдают пустой `<article>` без JS
