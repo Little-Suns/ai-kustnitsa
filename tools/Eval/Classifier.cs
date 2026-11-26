@@ -94,14 +94,16 @@ public static class Classifier
     }
 
     /// <summary>
-    /// Amounts in the assistant's answers that no tool output and no client message of the dialog contains —
-    /// the same extraction as the agent's guard (PriceGuard), but checked against the journal, not the agent's state.
+    /// Amounts in the assistant's answers that are not prices of tool outputs nor the client's budget (slot budget
+    /// of update_slots) — the same rule as the agent's guard (PriceGuard), but checked against the journal, not the
+    /// agent's state.
     /// </summary>
     public static IReadOnlyList<string> PricesOutsideFeed(IReadOnlyList<TurnTrace> turns, IReadOnlyList<JournalTurn> journal)
     {
-        var allowed = new HashSet<decimal>(journal.SelectMany(j => j.ToolCalls)
-            .SelectMany(c => PriceGuard.NumbersInToolOutput(c.Output)));
-        allowed.UnionWith(turns.SelectMany(t => PriceGuard.NumbersIn(t.UserText)));
+        var calls = journal.SelectMany(j => j.ToolCalls).ToList();
+        var allowed = new HashSet<decimal>(calls.SelectMany(c => PriceGuard.PricesInToolOutput(c.Output)));
+        allowed.UnionWith(calls.Where(c => c.Tool == "update_slots")
+            .SelectMany(c => PriceGuard.NumbersIn(Parse(c.Input)?["slots"]?["budget"]?.ToString())));
         return turns.SelectMany(t => PriceGuard.Unknown(t.AssistantText, allowed)).Select(m => m.Text).ToList();
     }
 
