@@ -16,8 +16,7 @@ namespace Knowledge.Tests;
 /// <summary>One pgvector/pgvector:pg17 container for the test class; every test starts from an empty schema.</summary>
 public sealed class PostgresFixture : IAsyncLifetime
 {
-    public PostgreSqlContainer Container { get; } = new PostgreSqlBuilder()
-        .WithImage("pgvector/pgvector:pg17")
+    public PostgreSqlContainer Container { get; } = new PostgreSqlBuilder("pgvector/pgvector:pg17")
         .WithDatabase("softline")
         .Build();
 
