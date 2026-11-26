@@ -37,7 +37,7 @@ public sealed class PriceGuardTests
     [Fact]
     public void Amount_not_in_tool_answers_is_unknown()
     {
-        var allowed = new HashSet<decimal>(PriceGuard.NumbersInToolOutput("""{"status":"match","price":45990.00,"total":91980,"qty":2}"""));
+        var allowed = new HashSet<decimal>(PriceGuard.PricesInToolOutput("""{"status":"match","price":45990.00,"total":91980,"qty":2}"""));
 
         Assert.Empty(PriceGuard.Unknown("Цена 45 990 ₽, за 2 шт. — 91 980 ₽.", allowed));
         var unknown = Assert.Single(PriceGuard.Unknown("Цена 45 990 ₽, со скидкой 39 990 ₽.", allowed));
@@ -55,7 +55,7 @@ public sealed class PriceGuardTests
     [Fact]
     public void Numbers_inside_tool_strings_are_allowed_too()
     {
-        var allowed = new HashSet<decimal>(PriceGuard.NumbersInToolOutput(
+        var allowed = new HashSet<decimal>(PriceGuard.PricesInToolOutput(
             """[{"url":"https://store.softline.ru/delivery_info/","text":"Доставка по Москве — 1 000 ₽"}]"""));
 
         Assert.Empty(PriceGuard.Unknown("Доставка по Москве стоит 1 000 ₽.", allowed));
@@ -162,7 +162,7 @@ public sealed class DialogStateTests
             """{"mode":"hybrid","results":[{"group_id":"1","name":"A"},{"group_id":"2","name":"B","vendor":"V"}]}""");
 
         Assert.Equal(["1", "2"], state.Products.Select(p => p.GroupId));
-        Assert.Contains(2m, state.Amounts);
+        Assert.DoesNotContain(2m, state.AllowedAmounts()); // a group id is not a price (T-524)
     }
 
     [Fact]

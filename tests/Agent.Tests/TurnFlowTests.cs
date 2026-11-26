@@ -105,7 +105,7 @@ public sealed class TurnFlowTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.DoesNotContain(events, e => e.ToString().Contains("39 990") || e.ToString().Contains("35 000"));
 
         var regenerate = _host.ModelRequests()[2]["messages"]!.AsArray().Last()!;
-        Assert.Equal("user", (string?)regenerate["role"]);
+        Assert.Equal("system", (string?)regenerate["role"]); // service instructions are system messages (T-524)
         Assert.Contains("39 990 ₽", (string?)regenerate["content"]);
         Assert.Null(_host.ModelRequests()[2]["tools"]);
 
