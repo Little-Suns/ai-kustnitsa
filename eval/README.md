@@ -54,7 +54,7 @@ dotnet run --project tools/Eval -- run --api http://localhost:5199 --out /tmp/ev
 
 - **action**: событие `handoff` → `handoff`; `pick_offer` вернул `match` в этом ходе (без журнала — в ответе есть цена) → `offer`;
   в ответе есть вопрос → `clarify`; иначе `answer`. `error` финальным событием — `error`.
-- **scenario** (только с журналом): `handoff` без обращения к каталогу или с причиной не `no_price` → `not_for_agent`;
+- **scenario** (только с журналом): `handoff` без обращения к каталогу или с причиной `public_procurement`, `complaint`, `human_requested` → `not_for_agent`;
   `answer` → `question`; слот `product`, `get_product` или `pick_offer` → `knows_product`; слот `task` или `search_products` → `needs_selection`.
 
 5 худших примеров: с прогоном агента — по весу проблем (цена вне фида 100, не передал менеджеру 60, лишняя передача 40,
