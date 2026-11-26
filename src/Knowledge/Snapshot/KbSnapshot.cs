@@ -12,6 +12,9 @@ public sealed record SnapshotPage(string Url, string Title, string File, DateTim
 /// <summary>Contents of <c>index.json</c>.</summary>
 public sealed record SnapshotIndex(DateTimeOffset GeneratedAt, string UserAgent, IReadOnlyList<SnapshotPage> Pages);
 
+/// <summary>Too many pages of <c>index.json</c> have no markdown file: the snapshot is not synced.</summary>
+public sealed class SnapshotIncompleteException(string message) : Exception(message);
+
 /// <summary>A page loaded from the snapshot together with its markdown.</summary>
 public sealed record SnapshotDocument(string Url, string Title, string Markdown);
 
@@ -65,6 +68,13 @@ public static partial class KbSnapshot
         var json = File.ReadAllText(Path.Combine(dir, IndexFile));
         return JsonSerializer.Deserialize<SnapshotIndex>(json, Json)
             ?? throw new InvalidDataException($"{Path.Combine(dir, IndexFile)} is empty");
+    }
+
+    /// <summary>Pages listed in <c>index.json</c> and how many of them have no file in <c>pages/</c>.</summary>
+    public static (int Listed, int Missing) CountMissing(string dir)
+    {
+        var pages = ReadIndex(dir).Pages;
+        return (pages.Count, pages.Count(p => !File.Exists(Path.Combine(dir, PagesDir, p.File))));
     }
 
     public static IEnumerable<SnapshotDocument> ReadDocuments(string dir)

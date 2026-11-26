@@ -142,9 +142,72 @@ public sealed class SearchIntegrationTests(PostgresFixture fixture) : IClassFixt
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    private WebApplicationFactory<Program> CreateApp(bool withModel) =>
+    [Fact]
+    public async Task Too_long_query_is_rejected()
+    {
+        await using var app = CreateApp(withModel: false);
+        var client = app.CreateClient();
+
+        var ok = await client.PostAsJsonAsync("/tools/search_kb", new { query = new string('а', 1000) });
+        var tooLong = await client.PostAsJsonAsync("/tools/search_kb", new { query = new string('а', 1001) });
+
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
+        Assert.Contains("1000", await tooLong.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Slow_query_embedding_falls_back_to_full_text_within_the_timeout()
+    {
+        await using var app = CreateApp(withModel: true, configure: b => b.UseSetting("Knowledge:SearchEmbeddingTimeoutMs", "300"));
+        await Index(app);
+        _embeddings.Delay = TimeSpan.FromSeconds(30);
+
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        var found = await Search(app, "сроки доставки");
+
+        Assert.True(started.Elapsed < TimeSpan.FromSeconds(10), $"search took {started.Elapsed}");
+        Assert.Equal("fulltext", found.Mode);
+        Assert.Equal("https://store.example/delivery", found.Results[0].Url);
+    }
+
+    [Fact]
+    public async Task Partially_mounted_snapshot_does_not_delete_fragments()
+    {
+        await using var app = CreateApp(withModel: false);
+        var first = await Index(app);
+
+        // index.json still lists 4 pages, but the files of 2 of them are gone (half-copied volume, broken mount).
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(_snapshot, KbSnapshot.PagesDir)).Take(2))
+        {
+            File.Delete(file);
+        }
+
+        var response = await app.CreateClient().PostAsync("/admin/reindex", null);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Contains("2 of 4", await response.Content.ReadAsStringAsync());
+        Assert.Equal(first.Chunks, await Scalar("SELECT count(*) FROM knowledge.chunks"));
+    }
+
+    [Fact]
+    public async Task One_missing_page_file_is_tolerated()
+    {
+        var pages = DefaultPages();
+        pages.AddRange(Enumerable.Range(1, 8).Select(i => new Page($"https://store.example/extra{i}", $"Страница {i}", $"# Страница {i}\n\nТекст страницы номер {i}.")));
+        WriteSnapshot(pages);
+        await using var app = CreateApp(withModel: false);
+        File.Delete(Path.Combine(_snapshot, KbSnapshot.PagesDir, KbSnapshot.FileNameFor(new Uri("https://store.example/extra1"))));
+
+        var result = await Index(app);
+
+        Assert.Equal(11, result.Pages);
+    }
+
+    private WebApplicationFactory<Program> CreateApp(bool withModel, Action<Microsoft.AspNetCore.Hosting.IWebHostBuilder>? configure = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
+            configure?.Invoke(b);
             b.UseSetting("ConnectionStrings:db", _postgres.GetConnectionString());
             b.UseSetting("Knowledge:IndexOnStartup", "false");
             b.UseSetting("Knowledge:SnapshotPath", _snapshot);
@@ -237,11 +300,19 @@ internal sealed partial class FakeEmbeddingGenerator(int dimensions) : IEmbeddin
 
     public int Calls { get; private set; }
 
+    /// <summary>Simulates a slow model; the wait honours the cancellation token like a real HTTP call.</summary>
+    public TimeSpan Delay { get; set; }
+
     public IReadOnlyList<string> Inputs => _inputs.ToList();
 
-    public Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(
+    public async Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(
         IEnumerable<string> values, EmbeddingGenerationOptions? options = null, CancellationToken cancellationToken = default)
     {
+        if (Delay > TimeSpan.Zero)
+        {
+            await Task.Delay(Delay, cancellationToken);
+        }
+
         Calls++;
         var list = values.ToList();
         lock (_inputs)
@@ -249,7 +320,7 @@ internal sealed partial class FakeEmbeddingGenerator(int dimensions) : IEmbeddin
             _inputs.AddRange(list);
         }
 
-        return Task.FromResult(new GeneratedEmbeddings<Embedding<float>>(list.Select(v => new Embedding<float>(Vectorize(v)))));
+        return new GeneratedEmbeddings<Embedding<float>>(list.Select(v => new Embedding<float>(Vectorize(v))));
     }
 
     private float[] Vectorize(string text)

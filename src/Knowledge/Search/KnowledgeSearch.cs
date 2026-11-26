@@ -144,7 +144,10 @@ public sealed partial class KnowledgeSearch(
                 return null;
             }
 
-            var embedding = await generator.GenerateAsync([query], cancellationToken: ct);
+            // Own budget: a slow or retrying model must not hold the agent's turn; full text answers instead.
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromMilliseconds(Math.Max(1, options.Value.SearchEmbeddingTimeoutMs)));
+            var embedding = await generator.GenerateAsync([query], cancellationToken: timeout.Token);
             await using var cmd = new NpgsqlCommand("""
                 SELECT id, url, title, heading_path, text
                 FROM knowledge.chunks

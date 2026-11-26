@@ -53,6 +53,21 @@ public sealed class KnowledgeOptions
         ["kb://auto/"] = 2.5,
     };
 
+    /// <summary>Longer search_kb queries are rejected (400): the agent asks short questions, a pasted page is abuse.</summary>
+    public int SearchMaxQueryChars { get; set; } = 1000;
+
+    /// <summary>
+    /// Budget for embedding the query; past it search_kb answers from full text alone instead of waiting for the model
+    /// (the provider's own timeout and retries are much longer).
+    /// </summary>
+    public int SearchEmbeddingTimeoutMs { get; set; } = 5000;
+
+    /// <summary>
+    /// When more than this share of the pages listed in index.json have no markdown file (a half-copied or broken
+    /// mount), indexing refuses to sync: otherwise the fragments of the missing pages would be deleted.
+    /// </summary>
+    public double MaxMissingPageShare { get; set; } = 0.1;
+
     /// <summary>Constant k of Reciprocal Rank Fusion: score = Σ 1 / (k + rank).</summary>
     public int RrfK { get; set; } = 60;
 }

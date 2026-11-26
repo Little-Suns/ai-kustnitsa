@@ -4,6 +4,8 @@ using Knowledge.Data;
 using Knowledge.Indexing;
 using Knowledge.Learning;
 using Knowledge.Search;
+using Knowledge.Snapshot;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -36,6 +38,7 @@ builder.Services.AddSingleton<KbLearner>();
 builder.Services.AddHostedService<LearningWorker>();
 
 var app = builder.Build();
+app.UseAdminToken();
 
 // CLI: dotnet run --project src/Knowledge -- crawl  (crawls the sites into materials/kb-snapshot, no database needed)
 if (args.Contains("crawl"))
@@ -48,10 +51,19 @@ app.MapDefaultEndpoints();
 app.MapGet("/", () => new { service = "knowledge" });
 
 // Agent tool: 3–5 knowledge base fragments with page URL. Hybrid (vector + full text, RRF) or full text only.
-app.MapPost("/tools/search_kb", async (SearchKbRequest request, KnowledgeSearch search, CancellationToken ct) =>
-    string.IsNullOrWhiteSpace(request.Query)
-        ? Results.Problem("query is required", statusCode: StatusCodes.Status400BadRequest)
-        : Results.Ok(await search.SearchAsync(request.Query, request.Limit, ct)));
+app.MapPost("/tools/search_kb", async (SearchKbRequest request, KnowledgeSearch search, IOptions<KnowledgeOptions> options,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Query))
+    {
+        return Results.Problem("query is required", statusCode: StatusCodes.Status400BadRequest);
+    }
+
+    var max = options.Value.SearchMaxQueryChars;
+    return request.Query.Length > max
+        ? Results.Problem($"query is longer than {max} characters", statusCode: StatusCodes.Status400BadRequest)
+        : Results.Ok(await search.SearchAsync(request.Query, request.Limit, ct));
+});
 
 // Re-index the snapshot (idempotent: unchanged chunks keep their embeddings). Returns the counters.
 app.MapPost("/admin/reindex", async (KnowledgeIndexer indexer, CancellationToken ct) =>
@@ -60,7 +72,7 @@ app.MapPost("/admin/reindex", async (KnowledgeIndexer indexer, CancellationToken
     {
         return Results.Ok(await indexer.IndexAsync(ct));
     }
-    catch (IndexInProgressException ex)
+    catch (Exception ex) when (ex is IndexInProgressException or SnapshotIncompleteException)
     {
         return Results.Problem(ex.Message, statusCode: StatusCodes.Status409Conflict);
     }
