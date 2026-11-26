@@ -4,6 +4,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 builder.AddServiceDb<AgentDbContext>(AgentDbContext.Schema);
+builder.AddLlm();
 builder.Services.AddHttpClient("catalog", c => c.BaseAddress = new Uri("https+http://catalog"));
 builder.Services.AddHttpClient("knowledge", c => c.BaseAddress = new Uri("https+http://knowledge"));
 

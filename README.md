@@ -58,7 +58,8 @@ src/
   Agent/            диалог, слоты, инструменты, журнал        — схема agent
   Catalog/          фид, группы, поиск, pick_offer, КП          — схема catalog
   Knowledge/        обход базы знаний, поиск                    — схема knowledge
-tests/<Service>.Tests/  xUnit
+  Llm/              общий клиент LLM и эмбеддингов (AddLlm)
+tests/<Service>.Tests/  xUnit; Llm.Tests — с фейковым OpenAI-совместимым сервером на WireMock
 ```
 
 ## База данных
@@ -90,6 +91,45 @@ Catalog грузит YML-фид (`materials/feed/store-softline-feed.xml.gz`) в
   `license_type[]`, `org_type[]` (параметры повторяются), `in_ru_registry`, `platform`, `product_type` (софт / электроника).
 - Контрольные числа: 136 040 offers, 9 311 категорий, 44 601 с `available` и `price > 0`, 4 413 различных `group_id`
   + 8 125 offers без `group_id` (вся электроника) — вместе 4 414.
+
+## Настройка модели
+
+Доступ к LLM и эмбеддингам — библиотека `src/Llm` поверх Microsoft.Extensions.AI и OpenAI SDK, подходит любой
+OpenAI-совместимый API. Провайдер меняется только конфигом, секция `Llm`:
+
+| Ключ | По умолчанию | Что это |
+| --- | --- | --- |
+| `BaseUrl` | — | адрес API, например `https://api.openai.com/v1` |
+| `ApiKey` | — | ключ; **никогда не коммитим**, только env / user-secrets |
+| `ChatModel` | — | модель чата |
+| `EmbeddingModel` | — | модель эмбеддингов |
+| `EmbeddingDimensions` | 1536 | размер вектора; уходит в запрос и сверяется с ответом, должен совпадать с колонками pgvector |
+| `TimeoutSeconds` | 60 | таймаут одной попытки |
+| `MaxRetries` | 3 | ретраи на 408/429/5xx с экспоненциальным backoff и учётом `Retry-After` |
+| `MaxParallelEmbeddings` | 4 | сколько запросов эмбеддингов одновременно на процесс |
+| `EmbeddingBatchSize` | 64 | сколько текстов в одном запросе эмбеддингов |
+| `InputPricePerMillionTokens`, `OutputPricePerMillionTokens` | — | цена за 1M токенов, если задана — считается стоимость |
+
+Aspire: значения — параметры AppHost (`llm-base-url`, `llm-api-key`, `llm-chat-model`, `llm-embedding-model`,
+`llm-embedding-dimensions`, ключ — секретный). В сервисы передаются только заданные параметры, незаданные не блокируют
+запуск. Значения кладём в user-secrets:
+
+```bash
+dotnet user-secrets set "Parameters:llm-base-url" "https://api.openai.com/v1" --project src/AppHost
+dotnet user-secrets set "Parameters:llm-api-key" "<ключ>" --project src/AppHost
+dotnet user-secrets set "Parameters:llm-chat-model" "<модель>" --project src/AppHost
+dotnet user-secrets set "Parameters:llm-embedding-model" "<модель>" --project src/AppHost
+```
+
+docker compose: переменные `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_CHAT_MODEL`, `LLM_EMBEDDING_MODEL`,
+`LLM_EMBEDDING_DIMENSIONS` в окружении или в `.env` рядом с `docker-compose.yml` (он в `.gitignore`).
+
+Без настроек сервисы стартуют, а ошибка с именем недостающего ключа возникает при первом обращении к модели.
+
+В коде: `builder.AddLlm()` (уже вызван в Agent, Catalog, Knowledge) регистрирует `IChatClient` с вызовом функций
+и `IEmbeddingGenerator<string, Embedding<float>>` с батчами. Usage (токены, стоимость) пишется в лог `Llm.Chat` /
+`Llm.Embeddings` и в метрики/трейсы OpenTelemetry `gen_ai.*` (источник `AiKustnitsa.Llm`); для журнала диалога —
+`LlmUsageCalculator.From(response)`, при вызове инструментов usage суммируется по всем запросам к модели.
 
 ## Связи между сервисами
 

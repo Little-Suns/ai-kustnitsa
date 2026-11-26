@@ -12,3 +12,6 @@ TestResults/
 *.trx
 artifacts/
 .DS_Store
+
+# Local secrets for docker compose
+.env
