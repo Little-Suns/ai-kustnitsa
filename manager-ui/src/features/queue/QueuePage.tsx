@@ -8,19 +8,21 @@ import { Empty, ErrorNote, Freshness, Loading, Section, StatusBadge, inputClass 
 import { DialogState } from '../dialog/DialogPage'
 
 /**
- * Ticket tabs count `counts` by status (regardless of filters); dialog tabs list every conversation, handed off or not —
- * the agent journal of a dialog the agent handled alone is opened from here.
+ * Three tabs: handed-off tickets that still need a manager, dialogs the agent handles alone, and every dialog (closed
+ * tickets included; the ticket status is a badge in the row, the narrowing is the «Показать» select).
  */
 type Tab = { id: string; title: string; statuses: TicketStatus[]; dialogs?: ConversationFilter }
 const TABS: Tab[] = [
-  { id: 'active', title: 'Активные', statuses: ['open', 'in_progress', 'answered'] },
-  { id: 'open', title: 'Новые', statuses: ['open'] },
-  { id: 'in_progress', title: 'В работе', statuses: ['in_progress'] },
-  { id: 'answered', title: 'Отвечено', statuses: ['answered'] },
-  { id: 'done', title: 'Завершённые', statuses: ['returned_to_agent', 'closed'] },
-  { id: 'all', title: 'Все обращения', statuses: [] },
+  { id: 'active', title: 'Ждут менеджера', statuses: ['open', 'in_progress', 'answered'] },
   { id: 'agent', title: 'Ведёт ассистент', statuses: [], dialogs: 'agent' },
   { id: 'dialogs', title: 'Все диалоги', statuses: [], dialogs: 'all' },
+]
+
+const DIALOG_FILTERS: { id: ConversationFilter; title: string }[] = [
+  { id: 'all', title: 'Все диалоги' },
+  { id: 'tickets', title: 'С передачей менеджеру' },
+  { id: 'quotes', title: 'С КП' },
+  { id: 'agent', title: 'Без передачи менеджеру' },
 ]
 
 const SORTS = [
@@ -35,9 +37,11 @@ export function QueuePage() {
   const [tab, setTab] = useStoredState('manager-ui.queue.tab', 'active')
   const [reason, setReason] = useStoredState('manager-ui.queue.reason', '')
   const [sort, setSort] = useStoredState('manager-ui.queue.sort', 'newest')
+  const [dialogFilter, setDialogFilter] = useStoredState('manager-ui.queue.dialogFilter', 'all')
   const current = TABS.find((t) => t.id === tab) ?? TABS[0]
   const statuses = current.statuses
-  const dialogs = current.dialogs
+  const shownFilter = (DIALOG_FILTERS.find((f) => f.id === dialogFilter) ?? DIALOG_FILTERS[0]).id
+  const dialogs: ConversationFilter | undefined = current.id === 'dialogs' ? shownFilter : current.dialogs
   // Ticket tabs: the full list; on a dialog tab one item, only for the counts on the ticket tabs.
   const list = usePolling(
     () => api.tickets({ status: statuses.join(','), reason, sort, limit: dialogs ? 1 : 200 }),
@@ -47,13 +51,13 @@ export function QueuePage() {
   // The other way round: dialog counts are always shown, the list only on a dialog tab.
   const convs = usePolling(
     () => api.conversations({ filter: dialogs ?? 'all', sort, limit: dialogs ? 200 : 1 }),
-    [tab, sort],
+    [tab, sort, shownFilter],
     QUEUE_REFRESH_MS,
   )
   const now = useNow(15_000)
   const counts = list.data?.counts ?? {}
   const countOf = (t: Tab) => t.dialogs
-    ? convs.data?.counts[t.dialogs] ?? 0
+    ? convs.data?.counts[t.id === 'dialogs' ? 'all' : t.dialogs] ?? 0
     : (t.statuses.length ? t.statuses : (Object.keys(counts) as TicketStatus[])).reduce((n, k) => n + (counts[k] ?? 0), 0)
   const shown = dialogs ? convs : list
   const items = list.data?.items ?? []
@@ -86,6 +90,11 @@ export function QueuePage() {
             {Object.entries(REASON_LABELS).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
           </select>
         )}
+        {current.id === 'dialogs' && (
+          <select value={shownFilter} onChange={(e) => setDialogFilter(e.target.value)} aria-label="Показать" className={cx(inputClass, 'h-10 w-full sm:w-64')}>
+            {DIALOG_FILTERS.map((f) => <option key={f.id} value={f.id}>{f.title}</option>)}
+          </select>
+        )}
         <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Сортировка" className={cx(inputClass, 'h-10 w-full sm:w-60')}>
           {SORTS.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
         </select>
@@ -99,7 +108,7 @@ export function QueuePage() {
       <ErrorNote>{!shown.data && shown.error}</ErrorNote>
       {dialogs ? (
         convs.loading && !convs.data ? <Loading /> : dialogItems.length === 0 ? (
-          <Empty>{dialogs === 'agent' ? 'Диалогов, которые ведёт ассистент, нет.' : 'Диалогов нет.'}</Empty>
+          <Empty>{current.id === 'agent' ? 'Диалогов, которые ведёт ассистент, нет.' : 'Диалогов нет.'}</Empty>
         ) : (
           <div className="flex flex-col">
             <div className="hidden lg:grid grid-cols-dialogs gap-4 px-3 pb-2 text-meta text-fg-3 border-b border-line">
@@ -114,7 +123,7 @@ export function QueuePage() {
           </div>
         )
       ) : list.loading && !list.data ? <Loading /> : items.length === 0 ? (
-        <Empty>{tab === 'active' ? 'Активных обращений нет — ассистент справляется сам. Его диалоги — во вкладке «Ведёт ассистент».' : 'Обращений нет.'}</Empty>
+        <Empty>{current.id === 'active' ? 'Обращений, которые ждут менеджера, нет — ассистент справляется сам. Его диалоги — во вкладке «Ведёт ассистент».' : 'Обращений нет.'}</Empty>
       ) : (
         <div className="flex flex-col">
           <div className="hidden lg:grid grid-cols-queue gap-4 px-3 pb-2 text-meta text-fg-3 border-b border-line">
