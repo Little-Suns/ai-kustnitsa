@@ -22,7 +22,8 @@ const DIALOG_FILTERS: { id: ConversationFilter; title: string }[] = [
   { id: 'all', title: 'Все диалоги' },
   { id: 'tickets', title: 'С передачей менеджеру' },
   { id: 'quotes', title: 'С КП' },
-  { id: 'agent', title: 'Без передачи менеджеру' },
+  { id: 'agent', title: 'Ведёт ассистент' },
+  { id: 'ended', title: 'Завершённые' },
 ]
 
 const SORTS = [

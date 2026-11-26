@@ -93,6 +93,9 @@ export interface TicketCard {
 export interface ConversationSummary {
   conversationId: string
   createdAt: string
+  /** Set when the dialog is over (`idle`: no messages for Conversations:IdleEndHours); null — still going. */
+  endedAt: string | null
+  endReason: string | null
   lastMessageAt: string
   messageCount: number
   firstUserText: string | null
@@ -102,7 +105,7 @@ export interface ConversationSummary {
   ticket: Ticket | null
 }
 
-export type ConversationFilter = 'agent' | 'tickets' | 'quotes' | 'all'
+export type ConversationFilter = 'agent' | 'tickets' | 'quotes' | 'ended' | 'all'
 
 export interface ConversationList {
   items: ConversationSummary[]
@@ -127,6 +130,10 @@ export interface Metrics {
   conversations: number
   handedOff: number
   tickets: number
+  /** Dialogs that ended in the period, and of them never handed off to a manager. */
+  ended: number
+  closedWithoutHuman: number
+  /** closedWithoutHuman / ended; null — no dialog ended in the period. */
   withoutHumanShare: number | null
   handoffReasons: Record<string, number>
   ticketsByStatus: Record<string, number>
