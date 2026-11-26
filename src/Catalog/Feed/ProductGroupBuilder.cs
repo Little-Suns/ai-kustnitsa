@@ -73,7 +73,7 @@ public static partial class ProductGroupBuilder
     ];
 
     // Raw params already represented by normalized columns or flags.
-    private static readonly HashSet<string> NormalizedSourceParams = new(StringComparer.Ordinal)
+    public static readonly IReadOnlySet<string> NormalizedSourceParams = new HashSet<string>(StringComparer.Ordinal)
     {
         OfferNormalizer.UsersParam,
         OfferNormalizer.NodesParam,

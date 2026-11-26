@@ -128,7 +128,7 @@ public static class ProductGroupsRebuilder
         return cards;
     }
 
-    private static IReadOnlyDictionary<string, IReadOnlyList<string>> ParseParams(string json) =>
+    public static IReadOnlyDictionary<string, IReadOnlyList<string>> ParseParams(string json) =>
         JsonSerializer.Deserialize<Dictionary<string, List<string>>>(json)?
             .ToDictionary(kv => kv.Key, kv => (IReadOnlyList<string>)kv.Value, StringComparer.Ordinal)
         ?? new Dictionary<string, IReadOnlyList<string>>();

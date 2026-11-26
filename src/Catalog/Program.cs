@@ -1,5 +1,6 @@
 using Catalog.Data;
 using Catalog.Feed;
+using Catalog.Tools;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,6 +16,7 @@ var app = builder.Build();
 
 app.MapDefaultEndpoints();
 app.MapGet("/", () => new { service = "catalog" });
+app.MapCatalogTools();
 
 // Full reload of categories and offers from Feed:Path. Synchronous: returns the counters (~tens of seconds).
 app.MapPost("/admin/import-feed", async (FeedImporter importer, CancellationToken ct) =>
