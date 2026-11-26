@@ -45,33 +45,119 @@ public sealed class RrfTests
 public sealed class ExactMatchTests
 {
     [Theory]
-    [InlineData("нужен MDaemon Standard", "MDaemon", "MDaemon Technologies, Ltd.", 2)]
-    [InlineData("нужен MDaemon Standard", "MDaemon Messaging Server", "MDaemon Technologies, Ltd.", 1)]
-    [InlineData("mdaemon", "MDaemon Messaging Server", null, 2)] // whole query inside the name
-    [InlineData("Астра линукс", "Astra Linux Special Edition", "Группа Астра", 1)]
-    [InlineData("антивирус для почты", "MDaemon AntiVirus", "MDaemon Technologies, Ltd.", 0)]
-    [InlineData("нужен софт для группы", "Something", "Группа Компаний", 0)] // vendor noise words do not count
-    [InlineData("windows", "Win", null, 0)] // too short to be a name match
-    [InlineData("ёлка", "Елка", null, 2)]
-    public void Scores_name_and_vendor_mentions(string query, string name, string? vendor, int expected)
+    [InlineData("нужен MDaemon Standard", "MDaemon", "MDaemon Technologies, Ltd.", true)]
+    [InlineData("mdaemon", "MDaemon Messaging Server", null, true)] // whole query inside the name
+    [InlineData("нужен MDaemon Standard", "MDaemon Messaging Server", "MDaemon Technologies, Ltd.", false)]
+    [InlineData("windows", "Win", null, false)] // too short to be a name match
+    [InlineData("ёлка", "Елка", null, true)]
+    public void Phrase_is_the_name_in_the_query_or_the_query_in_the_name(string query, string name, string? vendor, bool expected)
     {
-        Assert.Equal(expected, ExactMatch.Score(query, name, vendor));
+        Assert.Equal(expected, ExactMatch.Score(query, name, vendor).Phrase);
     }
 
     [Fact]
     public void Name_must_match_whole_words()
     {
-        Assert.Equal(0, ExactMatch.Score("нужен MDaemonX", "MDaemon", null));
+        Assert.False(ExactMatch.Score("нужен MDaemonX", "MDaemon", null).Phrase);
     }
 
     [Fact]
-    public void Rank_orders_by_score_then_by_candidate_order()
+    public void Coverage_counts_query_words_in_name_and_vendor_with_morphology()
+    {
+        var match = ExactMatch.Score("Альт Рабочую станцию для школы", "BaseALT Альт Рабочая станция 11", "Базальт СПО");
+
+        // альт, рабочую ~ рабочая, станцию ~ станция of альт/рабочую/станцию/школы ("для" is a stop word).
+        Assert.Equal(0.75, match.Coverage, 6);
+        Assert.False(match.IsExact);
+    }
+
+    [Fact]
+    public void Variant_words_count_half_and_numbers_a_quarter()
+    {
+        var match = ExactMatch.Score("Astra Linux Смоленск 1.7", "Astra Linux Special Edition", "Группа Астра", "Смоленск Воронеж Орел");
+
+        // astra 1 + linux 1 + смоленск 0.5 (variant names) + 1, 7 unmatched numbers (0.25 each) over 3.5.
+        Assert.Equal(2.5 / 3.5, match.Coverage, 6);
+    }
+
+    // Astra Linux: "Linux Center" (MeeGo, Linux Eclipse) used to win on the vendor word "linux"; now the card that
+    // covers more of the query ranks first.
+    [Fact]
+    public void Generic_vendor_word_does_not_outrank_the_named_product()
+    {
+        var ranked = ExactMatch.Rank("Astra Linux Special Edition сервер Смоленск", [
+            ("meego", "MeeGo Linuxcenter Edition 1.1 (техподдержка)", "Linux Center", null),
+            ("eclipse", "Linux Eclipse 3.4", "Linux Center", null),
+            ("astra", "Astra Linux Special Edition 1.8, х86-64, «Максимальный»", "Группа Астра", "Смоленск Воронеж серверная"),
+        ]);
+
+        Assert.Equal("astra", ranked[0]);
+    }
+
+    // "Альт …" found Альт-Инвест / Альт-Прогноз (vendor "Альт") before BaseALT products.
+    [Fact]
+    public void Product_words_beat_a_shared_vendor_word()
+    {
+        var ranked = ExactMatch.Rank("Альт Рабочая станция 10 Эльбрус", [
+            ("invest", "Альт-Инвест 7", "Альт", null),
+            ("prognoz", "Альт-Прогноз 3", "Альт", null),
+            ("ws", "BaseALT Альт Рабочая станция 11", "Базальт СПО", "Эльбрус x86_64"),
+        ]);
+
+        Assert.Equal(["ws", "invest", "prognoz"], ranked);
+    }
+
+    // "vMix Pro": "pro" is in many candidate names, "vmix" only in the vMix card — the rare word decides.
+    [Fact]
+    public void Words_rare_among_candidates_weigh_more()
+    {
+        var ranked = ExactMatch.Rank("vMix Pro", [
+            ("gigaset", "GIGASET N870 IP PRO", "Gigaset", null),
+            ("ubiquiti", "Ubiquiti G5 Pro", "Ubiquiti", null),
+            ("razer", "Гарнитура Razer Kraken V4 Pro", "Razer", null),
+            ("vmix", "StudioCoast Pty Ltd VMIX", "StudioCoast Pty Ltd", "Pro Basic HD 4K"),
+        ]);
+
+        Assert.Equal("vmix", ranked[0]);
+        Assert.True(ExactMatch.Score("vMix Pro", "StudioCoast Pty Ltd VMIX", "StudioCoast Pty Ltd", "Pro Basic HD 4K").IsExact);
+    }
+
+    [Fact]
+    public void Vendor_noise_words_do_not_count()
+    {
+        Assert.Equal(0, ExactMatch.Score("нужен софт для группы", "Something", "Группа Компаний").Coverage);
+    }
+
+    [Theory]
+    [InlineData("Microsoft Power BI", "Microsoft Power BI", "Microsoft Corporation", true)] // the name is in the query
+    [InlineData("Континент-АП 4", "Код безопасности: «Континент АП/ZTN»", "Код Безопасности", true)] // all words, number aside
+    [InlineData("Microsoft Power BI", "Microsoft Project Professional 2024", "Microsoft Corporation", false)]
+    [InlineData("антивирус", "Антивирус Касперского", null, false)] // one generic word does not name a product
+    public void Exact_when_the_query_names_the_card(string query, string name, string? vendor, bool expected)
+    {
+        Assert.Equal(expected, ExactMatch.Score(query, name, vendor).IsExact);
+    }
+
+    [Theory]
+    [InlineData("рабочую", "рабочая", true)]
+    [InlineData("сервер", "серверная", true)]
+    [InlineData("pro", "professional", false)] // short words only whole
+    [InlineData("10", "11", false)]
+    [InlineData("инвест", "инвестиции", true)]
+    [InlineData("станция", "стандарт", false)]
+    public void Words_match_whole_or_by_a_long_common_prefix(string queryWord, string nameWord, bool expected)
+    {
+        Assert.Equal(expected, ExactMatch.WordsMatch(queryWord, nameWord));
+    }
+
+    [Fact]
+    public void Rank_orders_by_match_then_by_candidate_order()
     {
         var ranked = ExactMatch.Rank("нужен MDaemon", [
-            ("1", "MDaemon ActiveSync", "MDaemon Technologies"),
-            ("2", "Exchange", "Microsoft"),
-            ("3", "MDaemon", "MDaemon Technologies"),
-            ("4", "MDaemon AntiVirus", "MDaemon Technologies"),
+            ("1", "MDaemon ActiveSync", "MDaemon Technologies", null),
+            ("2", "Exchange", "Microsoft", null),
+            ("3", "MDaemon", "MDaemon Technologies", null),
+            ("4", "MDaemon AntiVirus", "MDaemon Technologies", null),
         ]);
 
         Assert.Equal(["3", "1", "4"], ranked);
@@ -260,5 +346,46 @@ public sealed class NameTermsTests
             "MDaemon Technologies, Ltd.");
 
         Assert.Equal("Standard лицензия на год пользователей Pro KL4863 2024", terms);
+    }
+}
+
+public sealed class ArticleCodesTests
+{
+    [Theory]
+    [InlineData("https://store.softline.ru/kaspersky/kl4863rakdq-4926/", 4926, "kl4863rakdq")]
+    [InlineData("https://store.softline.ru/drweb/lbs-ac-12m-1-b3-533197/", 533197, "lbs-ac-12m-1-b3")]
+    [InlineData("https://store.softline.ru/Microsoft/EMJ-00557-ANNIV2018-225618/", 225618, "emj-00557-anniv2018")]
+    [InlineData("https://store.softline.ru/aros/-538711/", 538711, null)] // no article
+    [InlineData("https://store.softline.ru/telerik/4621-357269/", 357269, null)] // a bare number is not a code
+    [InlineData("https://store.softline.ru/kaspersky/kl4863rakdq-4926/", 1, null)] // the tail is not this offer's id
+    [InlineData(null, 1, null)]
+    public void Article_is_the_url_slug_before_the_offer_id(string? url, long offerId, string? expected)
+    {
+        Assert.Equal(expected, ProductGroupBuilder.ArticleOf(url, offerId));
+    }
+
+    [Theory]
+    [InlineData("https://store.softline.ru/cronos/-503681/", "cronos")]
+    [InlineData("https://store.softline.ru/drweb/lbs-ac-12m-1-b3-533197/", "drweb")]
+    [InlineData("https://store.softline.ru/sm/-471126/", null)] // too short
+    [InlineData("https://store.softline.ru/catalog/", null)]
+    public void Vendor_slug_is_the_segment_before_the_article(string url, string? expected)
+    {
+        Assert.Equal(expected, ProductGroupBuilder.VendorSlugOf(url));
+    }
+
+    [Fact]
+    public void Card_codes_are_distinct_slugs_and_articles_of_its_variants()
+    {
+        GroupOffer Offer(long id, string url) => new(id, "Kaspersky Endpoint Security", "Kaspersky", null, url, null, 100, true, null,
+            new Dictionary<string, IReadOnlyList<string>>(), null, null, null, [], [], false, null, "софт");
+
+        var card = ProductGroupBuilder.Build(3953, [
+            Offer(4926, "https://store.softline.ru/kaspersky/kl4863rakdq-4926/"),
+            Offer(4927, "https://store.softline.ru/kaspersky/kl4863ramdq-4927/"),
+            Offer(4928, "https://store.softline.ru/kaspersky/-4928/"),
+        ], new Dictionary<long, CategoryNode>());
+
+        Assert.Equal("kaspersky kl4863rakdq kl4863ramdq", card.Codes);
     }
 }
