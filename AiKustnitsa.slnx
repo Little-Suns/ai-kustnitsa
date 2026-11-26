@@ -12,6 +12,7 @@
     <Project Path="tests/Agent.Tests/Agent.Tests.csproj" />
     <Project Path="tests/Catalog.Tests/Catalog.Tests.csproj" />
     <Project Path="tests/ChatGateway.Tests/ChatGateway.Tests.csproj" />
+    <Project Path="tests/E2E.Tests/E2E.Tests.csproj" />
     <Project Path="tests/Knowledge.Tests/Knowledge.Tests.csproj" />
     <Project Path="tests/Llm.Tests/Llm.Tests.csproj" />
   </Folder>

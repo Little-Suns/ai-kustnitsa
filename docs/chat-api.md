@@ -80,13 +80,15 @@ data: {"id":"…","turnId":"…","role":"assistant","text":"…","buttons":[…]
 
 ### `GET /api/conversations/{id}/messages`
 
-Финальные сообщения пользователя и ассистента (без `status` и `text-delta`), не больше 500 последних:
+Финальные сообщения пользователя, ассистента и менеджера (без `status` и `text-delta`), не больше 500 последних:
 
 ```json
 {
   "messages": [
     { "id": "…", "turnId": "…", "role": "user", "text": "Нужен Kaspersky на 25 ПК", "buttons": [], "attachments": [], "createdAt": "…" },
-    { "id": "…", "turnId": "…", "role": "assistant", "text": "…", "buttons": [ … ], "attachments": [ … ], "createdAt": "…" }
+    { "id": "…", "turnId": "…", "role": "assistant", "text": "…", "buttons": [ … ], "attachments": [ … ], "createdAt": "…" },
+    { "id": "…", "turnId": "…", "role": "manager", "text": "…", "buttons": [], "attachments": [], "createdAt": "…",
+      "author": { "role": "manager", "name": "Ольга" } }
   ],
   "lastEventId": 19
 }
@@ -95,15 +97,21 @@ data: {"id":"…","turnId":"…","role":"assistant","text":"…","buttons":[…]
 ## События
 
 Все события хода несут `turnId`. Каждый ход заканчивается ровно одним финальным событием:
-`message` с `role: "assistant"` или `error`. До него идут любые `status` и `text-delta`, `handoff` — где угодно в ходе.
+`message` с `role: "assistant"` или `error` (или `status` `waiting_manager`, если диалог у менеджера — см. ниже). До него идут любые `status` и `text-delta`, `handoff` — где угодно в ходе.
 
 | `event` | `data` | Что делать виджету |
 | --- | --- | --- |
 | `status` | `{turnId, text, code?}` | показать строку состояния: «Ищу в каталоге», «Готовлю КП». `code` — машинный вид (`thinking`, `searching_catalog`, `preparing_quote`, …), список не закрыт |
 | `text-delta` | `{turnId, text}` | дописать кусок в «печатающийся» пузырь ответа на `turnId` |
-| `message` | `{id, turnId, role, text, buttons, attachments, createdAt}` | финальное сообщение: заменить печатающийся пузырь (`text` — полный текст, не продолжение дельт); `role: "user"` — эхо сообщения пользователя, сверить по `id` с `messageId` из POST |
+| `message` | `{id, turnId, role, text, buttons, attachments, createdAt, author?}` | финальное сообщение: заменить печатающийся пузырь (`text` — полный текст, не продолжение дельт); `role: "user"` — эхо сообщения пользователя, сверить по `id` с `messageId` из POST; `role: "manager"` — ответ менеджера (не ход агента, `turnId` = `id`), подпись — `author.name` |
 | `handoff` | `{turnId, ticketId?, reason?, text?}` | диалог передан менеджеру: показать номер обращения |
 | `error` | `{turnId, code, message}` | ход не удался; `message` — текст для пользователя. Коды gateway: `agent_unavailable`, `agent_timeout`, `agent_incomplete`, `turn_interrupted`; остальные приходят от агента |
+
+**Передача менеджеру.** После `handoff` диалог ведёт менеджер ([manager-api.md](manager-api.md)): на следующие
+сообщения агент не отвечает — после эха сообщения приходит `status` с `code: "waiting_manager"` (ход закончен, ответа
+агента не будет; это вместо `message`/`error`), а ответ менеджера приходит событием `message` с `role: "manager"` и
+`author: {role: "manager", name}` — в любой момент, не в ответ на конкретный ход. Когда менеджер вернёт диалог агенту
+или закроет обращение, сообщения снова обрабатывает агент.
 
 Кнопки (`buttons`):
 
