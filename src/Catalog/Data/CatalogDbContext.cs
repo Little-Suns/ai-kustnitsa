@@ -17,6 +17,7 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
         "setweight(to_tsvector('simple'::regconfig, name || ' ' || coalesce(vendor, '')), 'A') || " +
         "setweight(to_tsvector('russian'::regconfig, name_terms), 'B') || " +
         "setweight(to_tsvector('simple'::regconfig, name_terms), 'B') || " +
+        "setweight(to_tsvector('simple'::regconfig, codes), 'B') || " +
         "setweight(to_tsvector('russian'::regconfig, search_text), 'C') || " +
         "setweight(to_tsvector('simple'::regconfig, search_text), 'D')";
 
@@ -101,6 +102,8 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
                 .HasIndex(x => x.SearchVector)
                 .HasMethod("GIN");
             e.Property(x => x.NameTerms).HasColumnName("name_terms").HasDefaultValue("");
+            // Vendor article codes of the variants (from offer URLs), simple tokens only.
+            e.Property(x => x.Codes).HasColumnName("codes").HasDefaultValue("");
             // russian stems Cyrillic and English words, simple keeps exact tokens (article numbers, versions, Latin names).
             e.Property(x => x.SearchFts).HasColumnName("search_fts")
                 .HasComputedColumnSql(SearchFtsSql, stored: true);

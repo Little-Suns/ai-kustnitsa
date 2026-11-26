@@ -16,7 +16,7 @@ public static class ProductGroupsRebuilder
     private const string GroupColumns =
         "key, group_id, name, vendor, category_id, category_ids, category_path, description, offer_ids, offer_count, " +
         "available_count, available, price_min, price_max, in_ru_registry, product_type, org_types, varying_params, " +
-        "common_params, url, picture, search_text, name_terms, is_russian, russian_sources";
+        "common_params, url, picture, search_text, name_terms, codes, is_russian, russian_sources";
 
     public static async Task<int> RebuildAsync(NpgsqlConnection conn, NpgsqlTransaction tx, RussianVendors russianVendors, CancellationToken ct)
     {
@@ -55,6 +55,7 @@ public static class ProductGroupsRebuilder
             await WriteAsync(w, c.Picture, ct);
             await w.WriteAsync(c.SearchText, NpgsqlDbType.Text, ct);
             await w.WriteAsync(c.NameTerms, NpgsqlDbType.Text, ct);
+            await w.WriteAsync(c.Codes, NpgsqlDbType.Text, ct);
             await w.WriteAsync(c.IsRussian, NpgsqlDbType.Boolean, ct);
             await w.WriteAsync(c.RussianSources ?? [], NpgsqlDbType.Array | NpgsqlDbType.Text, ct);
         }

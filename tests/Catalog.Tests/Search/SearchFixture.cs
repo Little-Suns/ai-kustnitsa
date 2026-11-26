@@ -79,14 +79,16 @@ public sealed class SearchFixture : IAsyncLifetime
     }
 
     // Category tree: 1 Сеть и интернет > 2 Почтовые клиенты; 3 Антивирусы и безопасность > 4 Антивирусы для организаций;
-    // 5 Российские операционные системы; 6 Ноутбуки; 7 Учёт.
+    // 5 Российские операционные системы; 6 Ноутбуки; 7 Учёт; 8 Дистрибутивы Linux; 9 Бизнес-аналитика.
+    // T-512: MeeGo (vendor "Linux Center") competes with Astra for "linux edition"; Power BI has no price while Power Automate
+    // and Project are sellable; the KES offer URL carries the article code kl4863rakdq.
     private Task SeedAsync() => ExecuteAsync(
         """
         INSERT INTO catalog.categories (id, parent_id, name) VALUES
             (1, NULL, 'Сеть и интернет'), (2, 1, 'Почтовые клиенты'),
             (3, NULL, 'Антивирусы и безопасность'), (4, 3, 'Антивирусы для организаций'),
             (5, NULL, 'Российские операционные системы'), (6, NULL, 'Ноутбуки'),
-            (7, NULL, 'Учёт');
+            (7, NULL, 'Учёт'), (8, NULL, 'Дистрибутивы Linux'), (9, NULL, 'Бизнес-аналитика');
 
         INSERT INTO catalog.offers (id, group_id, name, vendor, category_id, url, price, available, description, params,
                                     users_max, term_months, license_type, org_type, in_ru_registry, product_type) VALUES
@@ -99,7 +101,7 @@ public sealed class SearchFixture : IAsyncLifetime
             (201, 20, 'Kaspersky Security для почтовых серверов, 50 пользователей', '«Лаборатория Касперского»', 4,
              'https://store.test/ksms/', 3000, true, 'Защита почты от вирусов и спама', '{}', 50, 12, '{}', '{Коммерческая}', false, 'софт'),
             (202, 21, 'Kaspersky Endpoint Security для бизнеса Стандартный', '«Лаборатория Касперского»', 4,
-             'https://store.test/kes/', 2000, true, 'Антивирус для рабочих станций и файловых серверов', '{}', NULL, 12, '{}',
+             'https://store.test/kaspersky/kl4863rakdq-202/', 2000, true, 'Антивирус для рабочих станций и файловых серверов', '{}', NULL, 12, '{}',
              '{Государственная}', false, 'софт'),
             (301, 30, 'Astra Linux Special Edition', 'Группа Астра', 5, 'https://store.test/astra/', 10000, true,
              'Операционная система', '{}', NULL, NULL, '{}', '{}', true, 'софт'),
@@ -114,7 +116,15 @@ public sealed class SearchFixture : IAsyncLifetime
             (601, 60, 'Модуль о контролируемых сделках, включено в реестр рос. ПО №5469', 'ООО «Тест Софт»', 7,
              'https://store.test/deals/', 4000, true, 'Учёт сделок', '{}', NULL, NULL, '{}', '{}', false, 'софт'),
             (701, 70, 'Конвертер XML-файлов, предоставляемых Росреестром', 'RosreestrXML', 7,
-             'https://store.test/rosreestr/', 1500, true, 'Конвертер выписок', '{}', NULL, NULL, '{}', '{}', false, 'софт');
+             'https://store.test/rosreestr/', 1500, true, 'Конвертер выписок', '{}', NULL, NULL, '{}', '{}', false, 'софт'),
+            (801, 80, 'MeeGo Linuxcenter Edition 1.1 (техподдержка)', 'Linux Center', 8, 'https://store.test/meego/', 900, true,
+             'Дистрибутив Linux', '{}', NULL, NULL, '{}', '{}', false, 'софт'),
+            (901, 90, 'Microsoft Power BI Pro', 'Microsoft Corporation', 9, 'https://store.test/powerbi/', 0, false,
+             'Бизнес-аналитика', '{}', NULL, NULL, '{}', '{}', false, 'софт'),
+            (911, 91, 'Microsoft Power Automate', 'Microsoft Corporation', 9, 'https://store.test/automate/', 7000, true,
+             'Автоматизация процессов', '{}', NULL, NULL, '{}', '{}', false, 'софт'),
+            (921, 92, 'Microsoft Project Professional 2024', 'Microsoft Corporation', 9, 'https://store.test/project/', 60000, true,
+             'Управление проектами', '{}', NULL, NULL, '{}', '{}', false, 'софт');
         """);
 }
 

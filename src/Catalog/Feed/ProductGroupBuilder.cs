@@ -52,6 +52,8 @@ public sealed record ProductGroupCard(
     string? Picture,
     string SearchText,
     string NameTerms = "",
+    // Vendor article codes of the variants, space-separated (see ProductGroupBuilder.Codes).
+    string Codes = "",
     // RussianSource values in priority order; empty = not known to be Russian (see Feed/RussianOrigin).
     string[]? RussianSources = null)
 {
@@ -64,6 +66,7 @@ public static partial class ProductGroupBuilder
     public const string CategoryPathSeparator = " / ";
     public const int MaxSearchTextLength = 1500;
     public const int MaxNameTermsLength = 600;
+    public const int MaxCodesLength = 20000;
 
     // Raw params that vary across more values than this are noise for the agent (serial numbers, prices, ...).
     public const int MaxParamValues = 30;
@@ -147,7 +150,12 @@ public static partial class ProductGroupBuilder
             SearchText: "",
             RussianSources: RussianOrigin.Sources(ordered, vendor, russianVendors ?? RussianVendors.Empty));
 
-        return card with { SearchText = SearchText(card), NameTerms = NameTerms(ordered.Select(o => o.Name), name, vendor) };
+        return card with
+        {
+            SearchText = SearchText(card),
+            NameTerms = NameTerms(ordered.Select(o => o.Name), name, vendor),
+            Codes = Codes(ordered),
+        };
     }
 
     // Price is shown and offered only for these (TZ: price = 0 or unavailable -> "уточнит менеджер").
@@ -357,6 +365,49 @@ public static partial class ProductGroupBuilder
         return Truncate(string.Join(' ', terms), MaxNameTermsLength);
     }
 
+    // Codes from offer URLs "/<vendor slug>/<article>-<offer id>/": the feed's vendorCode is empty, but clients write
+    // articles in requests ("КП на артикул kl4863rapfs"), and the slug is the Latin brand of a Cyrillic vendor
+    // ("/cronos/" for «Кронос-Информ», "/drweb/" for «Доктор Веб»). URLs without an article ("/aros/-538711/") give only
+    // the slug; bare numbers are skipped.
+    public static string Codes(IEnumerable<GroupOffer> offers)
+    {
+        var codes = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var offer in offers)
+        {
+            foreach (var code in new[] { VendorSlugOf(offer.Url), ArticleOf(offer.Url, offer.Id) })
+            {
+                if (code is not null && seen.Add(code))
+                {
+                    codes.Add(code);
+                }
+            }
+        }
+
+        return Truncate(string.Join(' ', codes), MaxCodesLength);
+    }
+
+    public static string? ArticleOf(string? url, long offerId)
+    {
+        var match = ArticleUrlRegex().Match(url ?? "");
+        if (!match.Success || match.Groups[3].Value != offerId.ToString(CultureInfo.InvariantCulture))
+        {
+            return null;
+        }
+
+        var code = match.Groups[2].Value.ToLowerInvariant();
+        return code.Length >= MinCodeLength && !code.All(c => char.IsDigit(c) || c == '-') ? code : null;
+    }
+
+    public static string? VendorSlugOf(string? url)
+    {
+        var match = ArticleUrlRegex().Match(url ?? "");
+        var slug = match.Success ? match.Groups[1].Value.ToLowerInvariant() : "";
+        return slug.Length >= MinCodeLength && slug.Any(char.IsLetter) ? slug : null;
+    }
+
+    private const int MinCodeLength = 4;
+
     // Long numeric lists as a range: "5–100"; others joined.
     private static string Summarize(JsonArray values)
     {
@@ -389,6 +440,9 @@ public static partial class ProductGroupBuilder
 
     [GeneratedRegex(@"[\p{L}\p{N}]+(?:[.\-_][\p{L}\p{N}]+)*")]
     private static partial Regex WordRegex();
+
+    [GeneratedRegex(@"/([A-Za-z0-9._-]+)/([A-Za-z0-9][A-Za-z0-9._-]*)?-(\d+)/?$")]
+    private static partial Regex ArticleUrlRegex();
 
     [GeneratedRegex("<[^>]+>")]
     private static partial Regex TagRegex();

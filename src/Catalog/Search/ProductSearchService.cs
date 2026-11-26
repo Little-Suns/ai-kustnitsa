@@ -26,6 +26,12 @@ public sealed class ProductSearchService(
     // Weight of a bare number in the query relative to a word.
     private const string NumberWeight = "0.25";
 
+    // An article-like word (letters and digits, 8+ chars: "kl4863rapfs") also matches codes that differ in the last
+    // 3 characters: vendors encode the license band and term there (Kaspersky KL4863RA + "PFS"/"KDQ"), so a code
+    // of another band still finds the product line.
+    private const int MinArticleLength = 8;
+    private const int ArticleSuffixLength = 3;
+
     public async Task<SearchProductsResponse> SearchAsync(SearchQuery query, CancellationToken ct)
     {
         var o = options.Value;
@@ -48,7 +54,8 @@ public sealed class ProductSearchService(
             }
         }
 
-        var exact = ExactMatch.Rank(query.Text, fullText.Select(c => (c.Key, c.Name, c.Vendor)));
+        var exact = ExactMatch.Rank(query.Text, fullText);
+        var nameTerms = fullText.ToDictionary(c => c.Key, c => c.NameTerms, StringComparer.Ordinal);
         var rankings = new List<IReadOnlyList<string>> { fullText.Select(c => c.Key).ToList(), exact, category };
         if (vector is not null)
         {
@@ -59,9 +66,14 @@ public sealed class ProductSearchService(
         var keys = fused.Select(f => f.Key).ToList();
         var cards = await LoadCardsAsync(conn, keys, ct);
 
+        // A card without a price yields to an equally relevant sellable one, but not when the query names it exactly
+        // ("Microsoft Power BI" is the Power BI card even though only a manager can price it).
+        bool EscapesPenalty(SearchProductHit card) =>
+            card.Available || ExactMatch.Score(query.Text, card.Name, card.Vendor, nameTerms.GetValueOrDefault(card.GroupId)).IsExact;
+
         var top = fused
             .Where(f => cards.ContainsKey(f.Key))
-            .Select(f => (Card: cards[f.Key], Score: cards[f.Key].Available ? f.Score : f.Score * o.UnavailablePenalty))
+            .Select(f => (Card: cards[f.Key], Score: EscapesPenalty(cards[f.Key]) ? f.Score : f.Score * o.UnavailablePenalty))
             .OrderByDescending(x => x.Score)
             .Take(query.Limit)
             .Select(x => x.Card)
@@ -96,7 +108,7 @@ public sealed class ProductSearchService(
     // Score = sum over matched words of weight * idf * ts_rank (name/vendor A, variant name words B, search_text C/D),
     // so rare words ("mdaemon") outweigh frequent ones ("standard"); bare numbers ("50 сотрудников") weigh a quarter —
     // they mostly hit model numbers of electronics. Russian stop words ("и", "на") are dropped.
-    private static async Task<List<(string Key, string Name, string? Vendor)>> FullTextAsync(
+    private static async Task<List<(string Key, string Name, string? Vendor, string? NameTerms)>> FullTextAsync(
         NpgsqlConnection conn, SearchQuery query, int limit, CancellationToken ct)
     {
         if (query.Words.Count == 0)
@@ -111,7 +123,10 @@ public sealed class ProductSearchService(
                  SELECT w,
                         (SELECT string_agg(quote_literal(l) || CASE WHEN length(l) >= {MinPrefixLength} THEN ':*' ELSE '' END, ' & ')
                          FROM unnest(tsvector_to_array(to_tsvector('russian', w))) l) AS ru,
-                        plainto_tsquery('simple', w) AS sp
+                        CASE WHEN length(w) >= {MinArticleLength} AND w ~ '^[a-z0-9]+$' AND w ~ '[a-z]' AND w ~ '[0-9]'
+                             THEN plainto_tsquery('simple', w) || to_tsquery('simple', quote_literal(left(w, -{ArticleSuffixLength})) || ':*')
+                             ELSE plainto_tsquery('simple', w)
+                        END AS sp
                  FROM unnest(@words) AS w
              ), terms AS (
                  SELECT DISTINCT to_tsquery('simple', ru) || sp AS q,
@@ -126,11 +141,11 @@ public sealed class ProductSearchService(
                  CROSS JOIN LATERAL (SELECT count(*)::float8 AS n FROM {Groups} g WHERE g.search_fts @@ t.q) df
                  WHERE df.n > 0
              )
-             SELECT g.key, g.name, g.vendor, sum(w.idf * ts_rank(g.search_fts, w.q, 1)) AS score
+             SELECT g.key, g.name, g.vendor, g.name_terms, sum(w.idf * ts_rank(g.search_fts, w.q, 1)) AS score
              FROM {Groups} g
              JOIN weighted w ON g.search_fts @@ w.q
              WHERE {filter}
-             GROUP BY g.key, g.name, g.vendor
+             GROUP BY g.key, g.name, g.vendor, g.name_terms
              ORDER BY score DESC, g.key
              LIMIT @limit
              """, conn);
@@ -138,11 +153,11 @@ public sealed class ProductSearchService(
         cmd.Parameters.Add(new NpgsqlParameter("limit", NpgsqlDbType.Integer) { Value = limit });
         cmd.Parameters.AddRange(parameters.ToArray());
 
-        var result = new List<(string, string, string?)>();
+        var result = new List<(string, string, string?, string?)>();
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
         {
-            result.Add((r.GetString(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2)));
+            result.Add((r.GetString(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3)));
         }
 
         return result;

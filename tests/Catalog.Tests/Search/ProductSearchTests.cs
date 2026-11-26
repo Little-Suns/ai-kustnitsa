@@ -24,6 +24,39 @@ public sealed class ProductSearchTests(SearchFixture fx)
         Assert.Equal("https://store.test/mdaemon-101/", top.Url);
     }
 
+    // T-512: the vendor word "linux" of "Linux Center" no longer pulls MeeGo above the product the query names.
+    [Fact]
+    public async Task Product_named_by_several_words_beats_a_vendor_sharing_one_word()
+    {
+        var response = await fx.SearchAsync("Astra Linux Special Edition сервер бессрочная");
+
+        Assert.Equal("30", response.Results[0].GroupId);
+    }
+
+    // T-512: an exactly named card without a price is first, ahead of sellable cards of the same vendor.
+    [Fact]
+    public async Task Exact_name_beats_availability()
+    {
+        var response = await fx.SearchAsync("Microsoft Power BI");
+
+        var top = response.Results[0];
+        Assert.Equal("90", top.GroupId);
+        Assert.False(top.Available);
+        Assert.Null(top.PriceMin);
+    }
+
+    // T-512: article codes come from offer URLs; a code of another license band finds the same product line.
+    [Theory]
+    [InlineData("KL4863RAKDQ")]
+    [InlineData("kl4863rapfs")]
+    [InlineData("КП на артикул kl4863rapfs")]
+    public async Task Article_codes_find_the_product(string query)
+    {
+        var response = await fx.SearchAsync(query);
+
+        Assert.Equal("21", response.Results[0].GroupId);
+    }
+
     [Fact]
     public async Task Vector_part_finds_cards_without_shared_words()
     {
@@ -191,6 +224,6 @@ public sealed class ProductSearchTests(SearchFixture fx)
         var removed = await fx.IndexAsync();
         Assert.Equal(0, removed.Indexed);
         Assert.Equal(1, removed.Removed);
-        Assert.Equal(10, removed.Total);
+        Assert.Equal(14, removed.Total);
     }
 }

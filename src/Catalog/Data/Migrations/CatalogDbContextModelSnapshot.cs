@@ -175,6 +175,13 @@ namespace Catalog.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("category_path");
 
+                    b.Property<string>("Codes")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("")
+                        .HasColumnName("codes");
+
                     b.Property<string>("CommonParams")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -250,7 +257,7 @@ namespace Catalog.Data.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("tsvector")
                         .HasColumnName("search_fts")
-                        .HasComputedColumnSql("setweight(to_tsvector('russian'::regconfig, name || ' ' || coalesce(vendor, '')), 'A') || setweight(to_tsvector('simple'::regconfig, name || ' ' || coalesce(vendor, '')), 'A') || setweight(to_tsvector('russian'::regconfig, name_terms), 'B') || setweight(to_tsvector('simple'::regconfig, name_terms), 'B') || setweight(to_tsvector('russian'::regconfig, search_text), 'C') || setweight(to_tsvector('simple'::regconfig, search_text), 'D')", true);
+                        .HasComputedColumnSql("setweight(to_tsvector('russian'::regconfig, name || ' ' || coalesce(vendor, '')), 'A') || setweight(to_tsvector('simple'::regconfig, name || ' ' || coalesce(vendor, '')), 'A') || setweight(to_tsvector('russian'::regconfig, name_terms), 'B') || setweight(to_tsvector('simple'::regconfig, name_terms), 'B') || setweight(to_tsvector('simple'::regconfig, codes), 'B') || setweight(to_tsvector('russian'::regconfig, search_text), 'C') || setweight(to_tsvector('simple'::regconfig, search_text), 'D')", true);
 
                     b.Property<string>("SearchText")
                         .IsRequired()
