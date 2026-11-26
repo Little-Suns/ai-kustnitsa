@@ -35,4 +35,19 @@ public sealed class AgentOptions
 
     /// <summary>Tool answers longer than this are cut before going to the model.</summary>
     public int MaxToolOutputChars { get; set; } = 12_000;
+
+    /// <summary>
+    /// Tokens of all turns in the last 24 hours; above it a turn ends with <c>error agent_unavailable</c> before any
+    /// model call. 0 — no limit.
+    /// </summary>
+    public long DailyTokenBudget { get; set; }
+
+    /// <summary>The same for the cost (in the currency of <c>Llm:*PricePerMillionTokens</c>). 0 — no limit.</summary>
+    public decimal DailyCostBudget { get; set; }
+
+    /// <summary>
+    /// Service instructions of the agent (price regeneration, tools limit) go to the model as system messages.
+    /// false — as user messages, for providers / chat templates that accept a system message only first.
+    /// </summary>
+    public bool ServiceMessagesAsSystem { get; set; } = true;
 }

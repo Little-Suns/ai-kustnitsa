@@ -70,15 +70,19 @@ public sealed class TurnRunner(
     IOptions<AgentOptions> options,
     ILogger<TurnRunner> logger)
 {
+    public const string ManagerRole = Agent.Turns.TurnEndpoint.ManagerRole;
+
+    public const string ManagerPrefix = "[Ответ менеджера] ";
+
     public const string NoPricePhrase = "Цену и сроки по этой позиции уточнит менеджер.";
 
     public const string RegenerateInstruction =
-        "Служебная проверка (это сообщение не от клиента): в твоём ответе есть суммы, которых нет в ответах инструментов " +
+        "Служебная проверка: в твоём ответе есть суммы, которых нет в ответах инструментов " +
         "этого диалога: {0}. Перепиши ответ клиенту целиком без этих сумм — называй только цены, которые вернули инструменты, " +
         "а если цены нет, напиши, что её уточнит менеджер. Выведи только новый текст ответа клиенту.";
 
     private const string FinalizeInstruction =
-        "Служебное сообщение (не от клиента): лимит обращений к инструментам на этот ход исчерпан. Ответь клиенту по уже " +
+        "Служебное сообщение: лимит обращений к инструментам на этот ход исчерпан. Ответь клиенту по уже " +
         "полученным данным, без новых вызовов инструментов; если данных не хватает — задай уточняющий вопрос или предложи " +
         "передать вопрос менеджеру.";
 
@@ -94,7 +98,7 @@ public sealed class TurnRunner(
         {
             var chat = services.GetRequiredService<IChatClient>();
             await emit(new StatusEvent("thinking", "Думаю…"));
-            await RunLoopAsync(chat, input, outcome, emit, ct);
+            await RunLoopAsync(chat, input, outcome, emit, ct, requestAborted);
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested && !requestAborted.IsCancellationRequested)
         {
@@ -125,19 +129,19 @@ public sealed class TurnRunner(
     }
 
     private async Task RunLoopAsync(IChatClient chat, TurnInput input, TurnOutcome outcome, Func<TurnEvent, Task> emit,
-        CancellationToken ct)
+        CancellationToken ct, CancellationToken requestAborted)
     {
         var o = options.Value;
         var state = input.State;
         var messages = new List<ChatMessage> { new(ChatRole.System, SystemPrompt.Build(state, input.History.Count == 0)) };
-        messages.AddRange(input.History.Select(h =>
-            new ChatMessage(h.Role == "assistant" ? ChatRole.Assistant : ChatRole.User, h.Text)));
-        messages.Add(new ChatMessage(ChatRole.User, input.Text));
+        messages.AddRange(input.History.Select(ToChatMessage));
+        messages.Add(new ChatMessage(ChatRole.User, ClientText.Sanitize(input.Text)));
 
         // What happened in this turn: drives buttons, attachments and the no-price rule.
         JsonNode? lastPick = null;
         string? unavailableName = null;
         JsonObject? quote = null;
+        string? quoteOutput = null;
 
         string text;
         while (true)
@@ -147,7 +151,7 @@ public sealed class TurnRunner(
             {
                 logger.LogInformation("Turn {TurnId}: tools off (steps {Steps}, tokens {Tokens})", input.TurnId, outcome.Steps,
                     outcome.TotalTokens);
-                messages.Add(new ChatMessage(ChatRole.User, FinalizeInstruction));
+                messages.Add(new ChatMessage(ServiceRole, FinalizeInstruction));
             }
 
             var response = await chat.GetResponseAsync(messages, ChatOptions(toolsAllowed), ct);
@@ -173,7 +177,17 @@ public sealed class TurnRunner(
 
                 var args = ToJsonObject(call.Arguments);
                 var started = Stopwatch.GetTimestamp();
-                var result = await tools.ExecuteAsync(call.Name, args, state, ct);
+                var result = call.Name switch
+                {
+                    // One handoff per turn: a repeated one gets the ticket already given.
+                    ToolNames.Handoff when outcome.Handoffs.Count > 0 => new ToolResult(
+                        new JsonObject { ["status"] = "ok", ["ticket_id"] = outcome.Handoffs[0].TicketId, ["note"] = "Вопрос уже передан менеджеру в этом ходе." }
+                            .ToJsonString(DialogState.Json), "duplicate"),
+                    // One quote per turn: a repeated create_quote gets the quote already made.
+                    ToolNames.CreateQuote when quoteOutput is not null => new ToolResult(
+                        AddNote(quoteOutput, "КП в этом ходе уже создано, новое не создаётся."), "duplicate"),
+                    _ => await tools.ExecuteAsync(call.Name, args, state, input.TurnId, ct),
+                };
                 var elapsed = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
 
                 state.Observe(call.Name, args, result.Output);
@@ -191,8 +205,9 @@ public sealed class TurnRunner(
                         }
 
                         break;
-                    case ToolNames.CreateQuote when parsed is JsonObject q && result.Status == "ok" && q["url"] is not null:
+                    case ToolNames.CreateQuote when parsed is JsonObject q && result.Status is "ok" or "reused" && q["url"] is not null:
                         quote = q;
+                        quoteOutput = result.Output;
                         break;
                 }
 
@@ -253,7 +268,8 @@ public sealed class TurnRunner(
         var buttons = Buttons(lastPick, quote, outcome);
         var attachments = quote is null ? null : new[] { QuoteAttachment(quote) };
 
-        await StreamTextAsync(text, emit, ct);
+        // The answer is checked: the turn timeout no longer applies, only a client that went away stops the stream.
+        await StreamTextAsync(text, emit, requestAborted);
         outcome.Outcome = outcome.Handoffs.Count > 0 ? "handoff" : "answered";
         outcome.Final = new MessageEvent(text, buttons.Count > 0 ? buttons : null, attachments);
         await emit(outcome.Final);
@@ -266,7 +282,8 @@ public sealed class TurnRunner(
     private async Task<string> CheckPricesAsync(IChatClient chat, List<ChatMessage> messages, string text, DialogState state,
         TurnOutcome outcome, CancellationToken ct)
     {
-        var unknown = PriceGuard.Unknown(text, state.Amounts);
+        var allowed = state.AllowedAmounts();
+        var unknown = PriceGuard.Unknown(text, allowed);
         if (unknown.Count == 0)
         {
             return text;
@@ -277,7 +294,7 @@ public sealed class TurnRunner(
         outcome.PriceCheck = "regenerated";
 
         messages.Add(new ChatMessage(ChatRole.Assistant, text));
-        messages.Add(new ChatMessage(ChatRole.User,
+        messages.Add(new ChatMessage(ServiceRole,
             string.Format(RegenerateInstruction, string.Join(", ", unknown.Select(u => u.Text)))));
         var response = await chat.GetResponseAsync(messages, ChatOptions(toolsAllowed: false), ct);
         outcome.Add(usageCalculator.From(response));
@@ -289,7 +306,7 @@ public sealed class TurnRunner(
             return PriceGuard.Strip(text, unknown);
         }
 
-        var stillUnknown = PriceGuard.Unknown(retry, state.Amounts);
+        var stillUnknown = PriceGuard.Unknown(retry, allowed);
         if (stillUnknown.Count == 0)
         {
             return retry;
@@ -299,6 +316,8 @@ public sealed class TurnRunner(
         outcome.PriceCheck = "stripped";
         return PriceGuard.Strip(retry, stillUnknown);
     }
+
+    private ChatRole ServiceRole => options.Value.ServiceMessagesAsSystem ? ChatRole.System : ChatRole.User;
 
     private ChatOptions ChatOptions(bool toolsAllowed)
     {
@@ -311,6 +330,25 @@ public sealed class TurnRunner(
             Temperature = o.Temperature,
             MaxOutputTokens = o.MaxOutputTokens,
         };
+    }
+
+    // Client messages lose the trusted markers; manager answers (gateway role manager) are marked by the agent.
+    private static ChatMessage ToChatMessage(HistoryItem item) => item.Role switch
+    {
+        "assistant" => new ChatMessage(ChatRole.Assistant, item.Text),
+        ManagerRole => new ChatMessage(ChatRole.Assistant, ManagerPrefix + item.Text),
+        _ => new ChatMessage(ChatRole.User, ClientText.Sanitize(item.Text)),
+    };
+
+    private static string AddNote(string output, string note)
+    {
+        if (TryParse(output) is JsonObject obj)
+        {
+            obj["note"] = note;
+            return obj.ToJsonString(DialogState.Json);
+        }
+
+        return output;
     }
 
     private static async Task RegisterHandoffAsync(HandoffRequest handoff, DialogState state, TurnOutcome outcome,

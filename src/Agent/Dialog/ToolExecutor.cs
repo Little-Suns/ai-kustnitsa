@@ -26,7 +26,10 @@ public sealed class ToolExecutor(
     public const string CatalogClient = "catalog";
     public const string KnowledgeClient = "knowledge";
 
-    public async Task<ToolResult> ExecuteAsync(string tool, JsonObject? args, DialogState state, CancellationToken ct)
+    /// <summary>Catalog client for create_quote: no retries (a retried POST may make a second quote).</summary>
+    public const string CatalogQuoteClient = "catalog-quote";
+
+    public async Task<ToolResult> ExecuteAsync(string tool, JsonObject? args, DialogState state, Guid turnId, CancellationToken ct)
     {
         switch (tool)
         {
@@ -38,9 +41,20 @@ public sealed class ToolExecutor(
                 return await PostAsync(KnowledgeClient, tool, args ?? [], ct);
             case ToolNames.CreateQuote:
                 var check = QuoteGuard.Check(args, state);
-                return check.Error is not null
-                    ? new ToolResult(Error("rejected", check.Error), "rejected")
-                    : await PostAsync(CatalogClient, tool, check.Request!, ct);
+                if (check.Error is not null)
+                {
+                    return new ToolResult(Error("rejected", check.Error), "rejected");
+                }
+
+                // The same items and customer as a quote of this dialog: that quote, not a new one.
+                if (state.Quotes.LastOrDefault(q => q.Signature == check.Signature && q.Url is not null) is { } existing)
+                {
+                    return new ToolResult(Reused(existing), "reused");
+                }
+
+                // Catalog may dedupe by it (T-526); until then it is ignored.
+                check.Request!["idempotency_key"] = $"{turnId:N}-{check.Signature}";
+                return await PostAsync(CatalogQuoteClient, tool, check.Request, ct);
             case ToolNames.UpdateSlots:
                 var changed = state.MergeSlots(args?["slots"] as JsonObject);
                 return new ToolResult(
@@ -107,6 +121,16 @@ public sealed class ToolExecutor(
             return Unavailable(tool);
         }
     }
+
+    private static string Reused(QuoteRef quote) => new JsonObject
+    {
+        ["status"] = "created",
+        ["quote_id"] = quote.QuoteId,
+        ["number"] = quote.Number,
+        ["url"] = quote.Url,
+        ["total"] = quote.Total,
+        ["note"] = "КП с этими позициями и заказчиком уже создано в этом диалоге — это оно, новое не создавалось.",
+    }.ToJsonString(DialogState.Json);
 
     private static ToolResult Unavailable(string tool) => new(
         Error("unavailable", $"Инструмент {tool} сейчас недоступен. Продолжайте без него: не придумывайте данные, " +

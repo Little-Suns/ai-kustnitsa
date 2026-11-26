@@ -1,5 +1,6 @@
 using System.ClientModel;
 using System.ClientModel.Primitives;
+using System.Net;
 using Llm;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,8 +22,11 @@ public static class LlmExtensions
     /// <summary>ActivitySource and Meter name of gen_ai telemetry (traces, token usage, durations).</summary>
     public const string TelemetrySourceName = "AiKustnitsa.Llm";
 
+    /// <summary>Cap of model round-trips inside one GetResponseAsync when the caller passes invocable tools.</summary>
+    public const int MaxFunctionIterations = 3;
+
     /// <summary>
-    /// Registers <see cref="IChatClient"/> (with function invocation) and
+    /// Registers <see cref="IChatClient"/> (function invocation that stops on unknown calls) and
     /// <see cref="IEmbeddingGenerator{String, Embedding}"/> over an OpenAI-compatible API configured in section <c>Llm</c>.
     /// Configuration is validated lazily on first resolve, so services start without a key.
     /// </summary>
@@ -46,7 +50,14 @@ public static class LlmExtensions
         services.AddChatClient(sp => sp.GetRequiredKeyedService<OpenAIClient>(HttpClientName)
                 .GetChatClient(Options(sp).GetChatModel())
                 .AsIChatClient())
-            .UseFunctionInvocation()
+            // Unknown tool names (or any call while no tools are offered) go back to the caller instead of looping
+            // with «function not found» answers: the default loop makes up to 40 hidden paid calls. Callers that pass
+            // declarations only (the agent) get every call back and run the loop themselves.
+            .UseFunctionInvocation(configure: f =>
+            {
+                f.TerminateOnUnknownCalls = true;
+                f.MaximumIterationsPerRequest = MaxFunctionIterations;
+            })
             .UseOpenTelemetry(sourceName: TelemetrySourceName)
             .Use((inner, sp) => new UsageLoggingChatClient(
                 inner, sp.GetRequiredService<LlmUsageCalculator>(), Logger(sp, "Llm.Chat")));
@@ -79,9 +90,12 @@ public static class LlmExtensions
 
         if (retries > 0)
         {
-            // Default ShouldHandle: 408, 429, 5xx, HttpRequestException and attempt timeouts.
             pipeline.AddRetry(new HttpRetryStrategyOptions
             {
+                // 408, 429, 5xx, HttpRequestException and attempt timeouts, but not 429 insufficient_quota:
+                // the money is out, a retry only adds load and delays the error.
+                ShouldHandle = async args => HttpClientResiliencePredicates.IsTransient(args.Outcome)
+                                             && !await IsQuotaExhaustedAsync(args.Outcome.Result),
                 MaxRetryAttempts = retries,
                 BackoffType = DelayBackoffType.Exponential,
                 UseJitter = true,
@@ -91,6 +105,19 @@ public static class LlmExtensions
         }
 
         pipeline.AddTimeout(attemptTimeout);
+    }
+
+    private static async Task<bool> IsQuotaExhaustedAsync(HttpResponseMessage? response)
+    {
+        if (response is not { StatusCode: HttpStatusCode.TooManyRequests })
+        {
+            return false;
+        }
+
+        // Buffered: the SDK still reads the body of the final response.
+        await response.Content.LoadIntoBufferAsync();
+        var body = await response.Content.ReadAsStringAsync();
+        return body.Contains("insufficient_quota", StringComparison.OrdinalIgnoreCase);
     }
 
     private static OpenAIClient CreateOpenAIClient(IServiceProvider sp)

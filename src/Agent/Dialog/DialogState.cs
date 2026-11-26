@@ -14,17 +14,19 @@ public sealed record SeenProduct(string GroupId, string Name, string? Vendor);
 /// <summary>The last pick_offer: product being refined, slots sent, and what it still needs (its options with ids).</summary>
 public sealed record PickContext(string GroupId, Dictionary<string, string> Slots, string Status, JsonNode? Need);
 
-public sealed record QuoteRef(string? QuoteId, string? Number, string? Url, decimal? Total);
+/// <summary>A quote made in the dialog; <see cref="Signature"/> — of its items and customer (same signature = same quote).</summary>
+public sealed record QuoteRef(string? QuoteId, string? Number, string? Url, decimal? Total, string? Signature = null);
 
 /// <summary>
 /// The agent's memory of one dialog, kept in agent.dialogs between turns: slots (filled by the model via update_slots),
-/// matched offers and seen products (filled by code from tool answers), and every number the tools or the client said
-/// (the price post-check allows only these).
+/// matched offers and seen products (filled by code from tool answers), and the prices the tools returned
+/// (the price post-check allows only these and the client's budget).
 /// </summary>
 public sealed class DialogState
 {
     public const int MaxSeenProducts = 10;
-    public const int MaxAmounts = 3000;
+    /// <summary>Allowed prices kept per dialog: the newest win (FIFO), a flood of old ones cannot push a new price out.</summary>
+    public const int MaxPrices = 300;
     public const int MaxSlotLength = 300;
 
     /// <summary>Slot names the prompt describes; other names are accepted too (the model may need e.g. «platform»).</summary>
@@ -48,7 +50,8 @@ public sealed class DialogState
 
     public List<string> Handoffs { get; set; } = [];
 
-    public HashSet<decimal> Amounts { get; set; } = [];
+    /// <summary>Prices from the price fields of tool answers, oldest first.</summary>
+    public List<decimal> Prices { get; set; } = [];
 
     public PickContext? CurrentPick { get; set; }
 
@@ -110,24 +113,40 @@ public sealed class DialogState
         return changed;
     }
 
-    /// <summary>Remembers numbers said by the client or a tool (allowed amounts for the price post-check).</summary>
-    public void AddAmounts(IEnumerable<decimal> values)
+    /// <summary>Remembers prices from a tool answer; a price seen again moves to the end, the oldest go first.</summary>
+    public void AddPrices(IEnumerable<decimal> values)
     {
         foreach (var v in values)
         {
-            if (Amounts.Count >= MaxAmounts)
-            {
-                break;
-            }
+            Prices.Remove(v);
+            Prices.Add(v);
+        }
 
-            Amounts.Add(v);
+        if (Prices.Count > MaxPrices)
+        {
+            Prices.RemoveRange(0, Prices.Count - MaxPrices);
         }
     }
 
-    /// <summary>Learns from a tool answer: matched offers, seen products, numbers. Never throws on odd JSON.</summary>
+    /// <summary>
+    /// Amounts the answer may name: prices of tool answers and the client's budget (slot <c>budget</c>).
+    /// Other numbers of the client («на 50 пользователей») are never prices.
+    /// </summary>
+    public IReadOnlySet<decimal> AllowedAmounts()
+    {
+        var allowed = new HashSet<decimal>(Prices);
+        if (Slots.TryGetValue("budget", out var budget))
+        {
+            allowed.UnionWith(PriceGuard.NumbersIn(budget));
+        }
+
+        return allowed;
+    }
+
+    /// <summary>Learns from a tool answer: matched offers, seen products, prices. Never throws on odd JSON.</summary>
     public void Observe(string tool, JsonObject? args, string output)
     {
-        AddAmounts(PriceGuard.NumbersInToolOutput(output));
+        AddPrices(PriceGuard.PricesInToolOutput(output));
 
         JsonNode? root;
         try
@@ -162,7 +181,7 @@ public sealed class DialogState
             case ToolNames.PickOffer when root is JsonObject o && Str(o["status"]) == "match":
                 if (Long(o["offer_id"]) is { } offerId && Dec(o["price"]) is { } price)
                 {
-                    var qty = (int)(Long(o["qty"]) ?? 1);
+                    var qty = (int)Math.Clamp(Long(o["qty"]) ?? 1, 1, QuoteGuard.MaxQty);
                     var match = new MatchedOffer(offerId, Str(o["key"]), Str(o["name"]), price, qty, Dec(o["total"]) ?? price * qty,
                         Str(o["url"]));
                     Offers.RemoveAll(x => x.OfferId == offerId);
@@ -186,8 +205,13 @@ public sealed class DialogState
                 }
 
                 break;
-            case ToolNames.CreateQuote when root is JsonObject o && (Str(o["quote_id"]) ?? Str(o["number"])) is not null:
-                Quotes.Add(new QuoteRef(Str(o["quote_id"]), Str(o["number"]), Str(o["url"]), Dec(o["total"])));
+            case ToolNames.CreateQuote when root is JsonObject o && (Str(o["quote_id"]) ?? Str(o["number"])) is { } id:
+                if (!Quotes.Any(q => (q.QuoteId ?? q.Number) == id))
+                {
+                    Quotes.Add(new QuoteRef(Str(o["quote_id"]), Str(o["number"]), Str(o["url"]), Dec(o["total"]),
+                        QuoteGuard.Check(args, this).Signature));
+                }
+
                 break;
         }
     }
@@ -239,7 +263,8 @@ public sealed class DialogState
     internal static long? Long(JsonNode? node) => node switch
     {
         JsonValue v when v.TryGetValue<long>(out var l) => l,
-        JsonValue v when v.GetValueKind() == JsonValueKind.Number && v.TryGetValue<decimal>(out var d) => (long)d,
+        JsonValue v when v.GetValueKind() == JsonValueKind.Number && v.TryGetValue<decimal>(out var d) && d is >= long.MinValue and <= long.MaxValue
+            => (long)d,
         JsonValue v when v.GetValueKind() == JsonValueKind.String && long.TryParse(v.GetValue<string>(), out var s) => s,
         _ => null,
     };

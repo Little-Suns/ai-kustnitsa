@@ -43,7 +43,7 @@ public static class TurnEndpoint
         var existing = await db.Turns.AsNoTracking().FirstOrDefaultAsync(t => t.TurnId == request.TurnId, ct);
         if (existing is not null)
         {
-            await ReplayAsync(http, existing, ct);
+            await ReplayAsync(http, existing, options.Value, ct);
             return;
         }
 
@@ -56,7 +56,6 @@ public static class TurnEndpoint
         }
 
         var state = DialogState.Parse(dialog.State);
-        state.AddAmounts(PriceGuard.NumbersIn(text));
 
         var history = await LoadHistoryAsync(db, request, options.Value.HistoryLimit, ct);
 
@@ -78,14 +77,30 @@ public static class TurnEndpoint
         {
             db.ChangeTracker.Clear();
             var other = await db.Turns.AsNoTracking().FirstAsync(t => t.TurnId == request.TurnId, ct);
-            await ReplayAsync(http, other, ct);
+            await ReplayAsync(http, other, options.Value, ct);
             return;
         }
 
-        var outcome = await runner.RunAsync(
-            new TurnInput(request.ConversationId, request.TurnId, text, history, state),
-            ev => EmitAsync(http, ev, ct),
-            ct);
+        TurnOutcome outcome;
+        if (await OverDailyBudgetAsync(db, options.Value, ct) is { } spent)
+        {
+            // The paid key must not be drained on an unattended stand: no model call at all.
+            logger.LogError("Daily model budget exceeded ({Spent}): turn {TurnId} refused", spent, request.TurnId);
+            outcome = new TurnOutcome
+            {
+                Outcome = "budget_exceeded",
+                Error = "daily budget exceeded: " + spent,
+                Final = new ErrorEvent("agent_unavailable", "Консультант сейчас недоступен. Попробуйте, пожалуйста, позже."),
+            };
+            await EmitAsync(http, outcome.Final, ct);
+        }
+        else
+        {
+            outcome = await runner.RunAsync(
+                new TurnInput(request.ConversationId, request.TurnId, text, history, state),
+                ev => EmitAsync(http, ev, ct),
+                ct);
+        }
 
         // Persist even if the client went away: the journal and the state must not depend on the connection.
         try
@@ -128,13 +143,43 @@ public static class TurnEndpoint
 
     public const string ManagerRole = "manager";
 
-    // Manager answers go to the model as assistant turns marked as the manager's.
+    // Manager answers keep their role: TurnRunner gives them to the model as assistant turns marked as the manager's.
     private static List<HistoryItem> FromGateway(IReadOnlyList<TurnHistoryItem> history, int limit) =>
         history
             .Where(h => h.Role is "user" or "assistant" or ManagerRole && !string.IsNullOrWhiteSpace(h.Text))
             .TakeLast(Math.Max(1, limit))
-            .Select(h => h.Role == ManagerRole ? new HistoryItem("assistant", "[Ответ менеджера] " + h.Text) : new HistoryItem(h.Role, h.Text))
+            .Select(h => new HistoryItem(h.Role, h.Text))
             .ToList();
+
+    /// <summary>Tokens / cost of all turns in the last 24 hours when over <see cref="AgentOptions.DailyTokenBudget"/> or
+    /// <see cref="AgentOptions.DailyCostBudget"/>; null when within the budget or there is none.</summary>
+    private static async Task<string?> OverDailyBudgetAsync(AgentDbContext db, AgentOptions options, CancellationToken ct)
+    {
+        if (options.DailyTokenBudget <= 0 && options.DailyCostBudget <= 0)
+        {
+            return null;
+        }
+
+        var since = DateTimeOffset.UtcNow.AddHours(-24);
+        var spent = await db.Turns.AsNoTracking()
+            .Where(t => t.CreatedAt >= since)
+            .GroupBy(_ => 1)
+            .Select(g => new { Tokens = g.Sum(t => t.TotalTokens), Cost = g.Sum(t => t.Cost) ?? 0m })
+            .FirstOrDefaultAsync(ct);
+        if (spent is null)
+        {
+            return null;
+        }
+
+        if (options.DailyTokenBudget > 0 && spent.Tokens >= options.DailyTokenBudget)
+        {
+            return $"{spent.Tokens} tokens of {options.DailyTokenBudget}";
+        }
+
+        return options.DailyCostBudget > 0 && spent.Cost >= options.DailyCostBudget
+            ? $"cost {spent.Cost} of {options.DailyCostBudget}"
+            : null;
+    }
 
     private static async Task SaveAsync(AgentDbContext db, DialogRow dialog, TurnRow turn, DialogState state, TurnOutcome outcome,
         TurnRequest request, string text, DateTimeOffset started)
@@ -184,7 +229,7 @@ public static class TurnEndpoint
         await db.SaveChangesAsync(CancellationToken.None);
     }
 
-    private static async Task ReplayAsync(HttpContext http, TurnRow turn, CancellationToken ct)
+    private static async Task ReplayAsync(HttpContext http, TurnRow turn, AgentOptions options, CancellationToken ct)
     {
         if (turn.FinalEvent is { Length: > 0 } final)
         {
@@ -192,7 +237,13 @@ public static class TurnEndpoint
             return;
         }
 
-        await SendAsync(http, new ErrorEvent("turn_in_progress", "Этот запрос уже обрабатывается."), ct);
+        // Still running only if it is in_progress and younger than the turn timeout (+ room to save); otherwise the
+        // turn died with the process or the connection and will never finish.
+        var running = turn.Outcome == "in_progress"
+                      && DateTimeOffset.UtcNow - turn.CreatedAt < TimeSpan.FromSeconds(Math.Max(5, options.TurnTimeoutSeconds) + 30);
+        await SendAsync(http, running
+            ? new ErrorEvent("turn_in_progress", "Этот запрос уже обрабатывается.")
+            : new ErrorEvent("turn_interrupted", "Ответ на это сообщение прервался — отправьте его, пожалуйста, ещё раз."), ct);
     }
 
     // A client that went away does not stop the bookkeeping: the runner sees the cancelled token and finishes.

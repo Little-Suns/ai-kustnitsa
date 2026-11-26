@@ -1,9 +1,14 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 
 namespace Agent.Dialog;
 
-/// <summary>A create_quote request after the hard-rule check: items to send, or why it is rejected.</summary>
-public sealed record QuoteCheck(JsonObject? Request, string? Error);
+/// <summary>
+/// A create_quote request after the hard-rule check: items to send, or why it is rejected.
+/// <see cref="Signature"/>: hash of the items (any order), customer and payment — the same signature is the same quote.
+/// </summary>
+public sealed record QuoteCheck(JsonObject? Request, string? Error, string? Signature = null);
 
 /// <summary>
 /// Hard rule «КП только из позиций pick_offer»: every offer_id of create_quote must come from a pick_offer match of
@@ -38,13 +43,14 @@ public static class QuoteGuard
                               "Сначала подберите позицию через pick_offer.");
             }
 
-            var qty = (int)(DialogState.Long(obj["qty"]) ?? matched.Qty);
-            if (qty is < 1 or > MaxQty)
+            // The range is checked on the long: (int)4294967297 is 1. A number that does not fit a long is out of range too.
+            var rawQty = obj["qty"] is null ? matched.Qty : DialogState.Long(obj["qty"]);
+            if (rawQty is not { } qty || qty is < 1 or > MaxQty)
             {
                 return Reject($"qty для offer_id {offerId} должно быть от 1 до {MaxQty}.");
             }
 
-            normalized.Add(new JsonObject { ["offer_id"] = offerId, ["qty"] = qty });
+            normalized.Add(new JsonObject { ["offer_id"] = offerId, ["qty"] = (int)qty });
         }
 
         var payment = (DialogState.Str(args["payment"]) ?? "prepay").Trim().ToLowerInvariant();
@@ -71,7 +77,16 @@ public static class QuoteGuard
             ["customer_name"] = customer,
             ["payment"] = payment,
         };
-        return new QuoteCheck(request, null);
+        return new QuoteCheck(request, null, Sign(normalized, customer, payment));
+    }
+
+    private static string Sign(JsonArray items, string customer, string payment)
+    {
+        var lines = items.OfType<JsonObject>()
+            .Select(i => $"{(long)i["offer_id"]!}x{(int)i["qty"]!}")
+            .Order(StringComparer.Ordinal);
+        var text = string.Join(";", lines) + "|" + customer.ToLowerInvariant() + "|" + payment;
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16];
     }
 
     private static QuoteCheck Reject(string error) => new(null, error);

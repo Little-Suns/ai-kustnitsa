@@ -1,6 +1,7 @@
 using Agent.Data;
 using Agent.Dialog;
 using Agent.Turns;
+using Microsoft.Extensions.Http.Resilience;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,6 +10,14 @@ builder.AddServiceDb<AgentDbContext>(AgentDbContext.Schema);
 builder.AddLlm();
 builder.Services.AddHttpClient(ToolExecutor.CatalogClient, c => c.BaseAddress = new Uri("https+http://catalog"));
 builder.Services.AddHttpClient(ToolExecutor.KnowledgeClient, c => c.BaseAddress = new Uri("https+http://knowledge"));
+
+// create_quote is not idempotent yet: the standard handler from ServiceDefaults would retry it on 5xx / timeouts
+// and make a second quote. Same handler, retries off for POST.
+#pragma warning disable EXTEXP0001 // RemoveAllResilienceHandlers is the only way to drop handlers from ConfigureHttpClientDefaults.
+builder.Services.AddHttpClient(ToolExecutor.CatalogQuoteClient, c => c.BaseAddress = new Uri("https+http://catalog"))
+    .RemoveAllResilienceHandlers()
+    .AddStandardResilienceHandler(o => o.Retry.DisableForUnsafeHttpMethods());
+#pragma warning restore EXTEXP0001
 builder.Services.AddOptions<AgentOptions>().BindConfiguration(AgentOptions.SectionName);
 builder.Services.AddSingleton<TicketNumbers>();
 builder.Services.AddSingleton<ToolExecutor>();
