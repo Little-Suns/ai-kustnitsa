@@ -1,5 +1,5 @@
 # Stand without Aspire: 4 services + PostgreSQL with pgvector.
-# Ports on the host: chat-gateway 5100, catalog 5101, knowledge 5102, agent 5103, widget 5104, postgres 5432.
+# Ports on the host: chat-gateway 5100, catalog 5101, knowledge 5102, agent 5103, widget 5104, manager-ui 5105, postgres 5432.
 name: ai-kustnitsa
 
 x-service: &service
@@ -85,7 +85,7 @@ services:
       # Site allowed to embed the widget (CORS); more sites: Cors__AllowedOrigins__1, __2, ...
       Cors__AllowedOrigins__0: ${CHAT_ALLOWED_ORIGIN:-https://store.softline.ru}
       Cors__AllowedOrigins__1: ${CHAT_WIDGET_ORIGIN:-http://localhost:5104}   # demo page of the widget
-      Cors__AllowedOrigins__2: ${MANAGER_UI_ORIGIN:-http://localhost:5105}    # manager cabinet (T-504)
+      Cors__AllowedOrigins__2: ${MANAGER_UI_ORIGIN:-http://localhost:5105}    # manager cabinet on another domain (the manager-ui container proxies /api itself, same origin)
       # Manager cabinet: one account (docs/manager-api.md). Change the password outside the demo stand.
       Manager__Login: ${MANAGER_LOGIN:-manager}
       Manager__Password: ${MANAGER_PASSWORD:-manager}
@@ -100,6 +100,16 @@ services:
       - ./widget:/usr/share/nginx/html:ro
     ports:
       - "5104:80"
+
+  # Manager cabinet (manager-ui/README.md): static build behind nginx, /api proxied to chat-gateway — one origin,
+  # the session cookie works and CORS is not involved.
+  manager-ui:
+    build: ./manager-ui
+    restart: unless-stopped
+    depends_on:
+      - chat-gateway
+    ports:
+      - "5105:80"
 
 volumes:
   pgdata:
