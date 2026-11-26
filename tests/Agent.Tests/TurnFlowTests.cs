@@ -188,6 +188,9 @@ public sealed class TurnFlowTests(PostgresFixture postgres) : IAsyncLifetime
         var handoff = Final(events, "handoff");
         Assert.Equal("no_price", handoff.GetProperty("reason").GetString());
         var ticket = handoff.GetProperty("ticketId").GetString()!;
+        Assert.Matches(@"^H-\d{4,}$", ticket);
+        Assert.Contains("MDaemon Standard 500 users", handoff.GetProperty("summary").GetString());
+        Assert.Equal(JsonValueKind.Object, handoff.GetProperty("slots").ValueKind);
         var text = Final(events, "message").GetProperty("text").GetString()!;
         Assert.Contains("уточнит менеджер", text);
         Assert.Contains(ticket, text);

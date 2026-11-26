@@ -65,6 +65,7 @@ public sealed class TurnOutcome
 public sealed class TurnRunner(
     IServiceProvider services,
     ToolExecutor tools,
+    TicketNumbers tickets,
     LlmUsageCalculator usageCalculator,
     IOptions<AgentOptions> options,
     ILogger<TurnRunner> logger)
@@ -235,7 +236,7 @@ public sealed class TurnRunner(
             var matched = lastPick is JsonObject lp && DialogState.Str(lp["status"]) == "match" && DialogState.Dec(lp["price"]) > 0;
             if (outcome.Handoffs.Count == 0 && !matched)
             {
-                var handoff = new HandoffRequest(ToolExecutor.NewTicketId(), "no_price",
+                var handoff = new HandoffRequest(await tickets.NextAsync(ct), HandoffReasons.NoPrice,
                     $"Нет цены или наличия: {unavailableName}. Запрос клиента: {input.Text}");
                 await RegisterHandoffAsync(handoff, state, outcome, emit);
                 text += $"\n\nПередал запрос менеджеру, номер обращения {handoff.TicketId}.";
@@ -317,7 +318,8 @@ public sealed class TurnRunner(
     {
         outcome.Handoffs.Add(handoff);
         state.Handoffs.Add(handoff.TicketId);
-        await emit(new HandoffEvent(handoff.TicketId, handoff.Reason, "Вопрос передан менеджеру"));
+        await emit(new HandoffEvent(handoff.TicketId, handoff.Reason, "Вопрос передан менеджеру", handoff.Summary,
+            JsonSerializer.SerializeToNode(state.Slots, DialogState.Json) as JsonObject));
     }
 
     private IReadOnlyList<Button> Buttons(JsonNode? lastPick, JsonObject? quote, TurnOutcome outcome)

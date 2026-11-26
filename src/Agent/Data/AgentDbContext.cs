@@ -6,6 +6,8 @@ public sealed class AgentDbContext(DbContextOptions<AgentDbContext> options) : D
 {
     public const string Schema = "agent";
 
+    public const string TicketNumberSequence = "ticket_number_seq";
+
     public DbSet<DialogRow> Dialogs => Set<DialogRow>();
 
     public DbSet<DialogMessageRow> Messages => Set<DialogMessageRow>();
@@ -19,6 +21,9 @@ public sealed class AgentDbContext(DbContextOptions<AgentDbContext> options) : D
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
+
+        // Ticket numbers H-0001, H-0002, …: shared by all agent instances.
+        modelBuilder.HasSequence<long>(TicketNumberSequence).StartsAt(1).IncrementsBy(1);
 
         modelBuilder.Entity<DialogRow>(e =>
         {
@@ -207,7 +212,7 @@ public sealed class ToolCallRow
     public DateTimeOffset CreatedAt { get; set; }
 }
 
-/// <summary>Handoff to a manager (the queue with the manager UI is T-502).</summary>
+/// <summary>Handoff to a manager as the agent saw it; the queue itself (status, manager replies) lives in the gateway.</summary>
 public sealed class HandoffRow
 {
     public string TicketId { get; set; } = "";

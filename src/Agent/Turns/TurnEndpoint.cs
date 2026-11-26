@@ -101,6 +101,15 @@ public static class TurnEndpoint
     private static async Task<IReadOnlyList<HistoryItem>> LoadHistoryAsync(AgentDbContext db, TurnRequest request, int limit,
         CancellationToken ct)
     {
+        var sent = request.History ?? [];
+
+        // The dialog was with a manager: the gateway transcript has the manager's answers and the client's messages
+        // written meanwhile, the agent's own history has neither — the gateway's one is the truth here.
+        if (sent.Any(h => h.Role == ManagerRole))
+        {
+            return FromGateway(sent, limit);
+        }
+
         var own = await db.Messages.AsNoTracking()
             .Where(m => m.ConversationId == request.ConversationId)
             .OrderByDescending(m => m.Id)
@@ -114,12 +123,18 @@ public static class TurnEndpoint
         }
 
         // A dialog that started before the agent kept its own history: take what the gateway sent.
-        return (request.History ?? [])
-            .Where(h => h.Role is "user" or "assistant" && !string.IsNullOrWhiteSpace(h.Text))
-            .TakeLast(Math.Max(1, limit))
-            .Select(h => new HistoryItem(h.Role, h.Text))
-            .ToList();
+        return FromGateway(sent, limit);
     }
+
+    public const string ManagerRole = "manager";
+
+    // Manager answers go to the model as assistant turns marked as the manager's.
+    private static List<HistoryItem> FromGateway(IReadOnlyList<TurnHistoryItem> history, int limit) =>
+        history
+            .Where(h => h.Role is "user" or "assistant" or ManagerRole && !string.IsNullOrWhiteSpace(h.Text))
+            .TakeLast(Math.Max(1, limit))
+            .Select(h => h.Role == ManagerRole ? new HistoryItem("assistant", "[Ответ менеджера] " + h.Text) : new HistoryItem(h.Role, h.Text))
+            .ToList();
 
     private static async Task SaveAsync(AgentDbContext db, DialogRow dialog, TurnRow turn, DialogState state, TurnOutcome outcome,
         TurnRequest request, string text, DateTimeOffset started)

@@ -10,6 +10,7 @@ builder.AddLlm();
 builder.Services.AddHttpClient(ToolExecutor.CatalogClient, c => c.BaseAddress = new Uri("https+http://catalog"));
 builder.Services.AddHttpClient(ToolExecutor.KnowledgeClient, c => c.BaseAddress = new Uri("https+http://knowledge"));
 builder.Services.AddOptions<AgentOptions>().BindConfiguration(AgentOptions.SectionName);
+builder.Services.AddSingleton<TicketNumbers>();
 builder.Services.AddSingleton<ToolExecutor>();
 builder.Services.AddSingleton<TurnRunner>();
 
@@ -38,6 +39,7 @@ app.MapGet("/api/deps", async (IHttpClientFactory httpClientFactory, Cancellatio
 });
 
 app.MapTurns(); // dialog turn: docs/agent-contract.md
+app.MapJournal(); // journal and usage for the manager cabinet: docs/manager-api.md
 
 await app.MigrateDbAsync<AgentDbContext>();
 

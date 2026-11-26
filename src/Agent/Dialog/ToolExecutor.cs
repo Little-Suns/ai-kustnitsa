@@ -17,7 +17,11 @@ public sealed record ToolResult(string Output, string Status, HandoffRequest? Ha
 /// Answers of the services go to the model as they are (they are compact already). Never throws for a tool failure:
 /// the model gets a clear error and may go on without the tool.
 /// </summary>
-public sealed class ToolExecutor(IHttpClientFactory httpClientFactory, IOptions<AgentOptions> options, ILogger<ToolExecutor> logger)
+public sealed class ToolExecutor(
+    IHttpClientFactory httpClientFactory,
+    TicketNumbers tickets,
+    IOptions<AgentOptions> options,
+    ILogger<ToolExecutor> logger)
 {
     public const string CatalogClient = "catalog";
     public const string KnowledgeClient = "knowledge";
@@ -48,9 +52,10 @@ public sealed class ToolExecutor(IHttpClientFactory httpClientFactory, IOptions<
                     }.ToJsonString(DialogState.Json),
                     "ok");
             case ToolNames.Handoff:
+                state.MergeSlots(args?["slots"] as JsonObject);
                 var handoff = new HandoffRequest(
-                    NewTicketId(),
-                    Reason(DialogState.Str(args?["reason"])),
+                    await tickets.NextAsync(ct),
+                    HandoffReasons.Normalize(DialogState.Str(args?["reason"])),
                     DialogState.Str(args?["summary"])?.Trim() is { Length: > 0 } s ? s : "Клиенту нужна помощь менеджера");
                 return new ToolResult(
                     new JsonObject { ["status"] = "ok", ["ticket_id"] = handoff.TicketId }.ToJsonString(DialogState.Json),
@@ -59,15 +64,6 @@ public sealed class ToolExecutor(IHttpClientFactory httpClientFactory, IOptions<
                 return new ToolResult(Error("error", $"Инструмента {tool} нет."), "error");
         }
     }
-
-    public static string NewTicketId() => "H-" + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
-
-    public static string Reason(string? reason) => reason?.Trim().ToLowerInvariant() switch
-    {
-        null or "" => "other",
-        var r when r.Length > 64 => r[..64],
-        var r => r,
-    };
 
     private async Task<ToolResult> PostAsync(string client, string tool, JsonObject body, CancellationToken ct)
     {
