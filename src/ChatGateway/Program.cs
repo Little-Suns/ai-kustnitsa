@@ -24,6 +24,8 @@ agentHttp.RemoveAllResilienceHandlers();
 #pragma warning restore EXTEXP0001
 // Plain client for the /api/deps smoke check.
 builder.Services.AddHttpClient("agent", c => c.BaseAddress = new Uri("https+http://agent"));
+// Catalog: quote PDFs behind /api/quotes/{id}.pdf.
+builder.Services.AddHttpClient(QuoteProxyEndpoints.CatalogClient, c => c.BaseAddress = new Uri("https+http://catalog"));
 
 builder.Services.AddSingleton<ConversationNotifier>();
 builder.Services.AddSingleton<TurnDispatcher>();
@@ -84,6 +86,7 @@ app.MapGet("/api/deps", async (IHttpClientFactory httpClientFactory, Cancellatio
 }).ExcludeFromDescription();
 
 app.MapConversationApi();
+app.MapQuoteProxy();
 
 await app.MigrateDbAsync<GatewayDbContext>();
 

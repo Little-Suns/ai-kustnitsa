@@ -58,6 +58,7 @@ var agent = WithLlm(builder.AddProject<Projects.Agent>("agent"))
 builder.AddProject<Projects.ChatGateway>("chat-gateway")
     .WithReference(db)
     .WithReference(agent)
+    .WithReference(catalog)
     .WaitFor(db)
     .WithExternalHttpEndpoints()
     .WithHttpHealthCheck("/health");

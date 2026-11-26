@@ -13,6 +13,7 @@ POST /api/conversations                      → 201 {id, token, createdAt}
 POST /api/conversations/{id}/messages {text} → 202 {messageId, eventId}
 GET  /api/conversations/{id}/events          → 200 text/event-stream (SSE)
 GET  /api/conversations/{id}/messages        → 200 {messages: [...], lastEventId}
+GET  /api/quotes/{id}.pdf                    → 200 application/pdf (КП из вложения)
 ```
 
 ## Доступ к диалогу
@@ -118,6 +119,8 @@ data: {"id":"…","turnId":"…","role":"assistant","text":"…","buttons":[…]
 
 Вложения (`attachments`): `{ "name": "КП-123.pdf", "url": "https://…", "contentType": "application/pdf", "size": 48213 }`
 (`contentType` и `size` необязательны).
+`url` может быть относительным — от адреса gateway: КП приходит как `/api/quotes/{id}.pdf` (PDF отдаёт gateway,
+без токена диалога: ссылка со случайным id сама по себе ключ доступа).
 
 Новые типы событий и поля могут появиться — клиент должен пропускать то, чего не знает.
 
