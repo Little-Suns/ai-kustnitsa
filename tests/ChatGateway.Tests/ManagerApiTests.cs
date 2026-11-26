@@ -28,6 +28,20 @@ public sealed class ManagerApiTests(PostgresFixture postgres) : IAsyncLifetime
                 return;
             }
 
+            // Echo attaches a PDF to every answer; a dialog without quotes needs a plain answer.
+            if (request.Text.StartsWith("Просто ", StringComparison.Ordinal))
+            {
+                await send(new AgentEvent("message", Text: $"Ответ: {request.Text}"));
+                return;
+            }
+
+            if (request.Text.Contains("сделайте КП", StringComparison.Ordinal))
+            {
+                await send(new AgentEvent("message", Text: "КП готово.",
+                    Attachments: [new ChatAttachment("КП № 9.pdf", "/api/quotes/9.pdf", "application/pdf")]));
+                return;
+            }
+
             await FakeAgent.Echo(request, send, CancellationToken.None);
         };
         return Task.CompletedTask;
@@ -184,5 +198,80 @@ public sealed class ManagerApiTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.True(today.GetProperty("tickets").GetInt32() >= 1);
 
         Assert.Equal(HttpStatusCode.BadRequest, (await manager.GetAsync("/api/manager/metrics?from=2026-01-01&to=2026-12-31")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Dialogs_list_has_every_dialog_with_quotes_tickets_and_journal()
+    {
+        var manager = await _factory.ManagerClientAsync();
+
+        async Task<Guid> DialogAsync(params string[] texts)
+        {
+            var (client, conversation) = await _factory.StartConversationAsync();
+            var url = $"/api/conversations/{conversation.Id}";
+            await using var sse = await SseStream.OpenAsync(client, $"{url}/events");
+            foreach (var text in texts)
+            {
+                await client.PostAsJsonAsync($"{url}/messages", new { text });
+                await sse.ReadTurnsAsync(1);
+            }
+
+            return conversation.Id;
+        }
+
+        // The agent answers alone, the agent sends a quote alone, the agent hands off; an empty dialog is not listed.
+        var plain = await DialogAsync("Просто нужна почта", "Просто на 20 человек");
+        var quoted = await DialogAsync("сделайте КП на почту");
+        var handedOff = await DialogAsync("MDaemon без цены");
+        var (_, empty) = await _factory.StartConversationAsync();
+
+        async Task<JsonElement[]> ListAsync(string filter) =>
+            (await manager.GetFromJsonAsync<JsonElement>($"/api/manager/conversations?filter={filter}&limit=200"))
+                .GetProperty("items").EnumerateArray().ToArray();
+        static Guid[] Ids(JsonElement[] items) => items.Select(i => i.GetProperty("conversationId").GetGuid()).ToArray();
+
+        var all = await ListAsync("all");
+        Assert.Subset(Ids(all).ToHashSet(), new HashSet<Guid> { plain, quoted, handedOff });
+        Assert.DoesNotContain(empty.Id, Ids(all));
+
+        var first = all.Single(i => i.GetProperty("conversationId").GetGuid() == plain);
+        Assert.Equal(4, first.GetProperty("messageCount").GetInt32());
+        Assert.Equal("Просто нужна почта", first.GetProperty("firstUserText").GetString());
+        Assert.Equal("Ответ: Просто на 20 человек", first.GetProperty("lastText").GetString());
+        Assert.Equal("assistant", first.GetProperty("lastRole").GetString());
+        Assert.Equal(0, first.GetProperty("quoteCount").GetInt32());
+        Assert.Equal(JsonValueKind.Null, first.GetProperty("ticket").ValueKind);
+
+        // agent: no active ticket (the handed-off one waits for the manager); tickets: handed off; quotes: with a PDF.
+        var agent = Ids(await ListAsync("agent"));
+        Assert.Contains(plain, agent);
+        Assert.Contains(quoted, agent);
+        Assert.DoesNotContain(handedOff, agent);
+        var tickets = await ListAsync("tickets");
+        Assert.Equal(_ticketId, tickets.Single(i => i.GetProperty("conversationId").GetGuid() == handedOff)
+            .GetProperty("ticket").GetProperty("ticketId").GetString());
+        Assert.DoesNotContain(plain, Ids(tickets));
+        var quotes = Ids(await ListAsync("quotes"));
+        Assert.Contains(quoted, quotes);
+        Assert.Contains(handedOff, quotes);
+        Assert.DoesNotContain(plain, quotes);
+
+        // Dialog card of a dialog the agent handled alone: history, quote, journal.
+        _factory.Agent.Journal = """{"conversationId":"x","turns":[{"turnId":"t","toolCalls":[{"tool":"create_quote"}]}]}""";
+        var card = await manager.GetFromJsonAsync<JsonElement>($"/api/manager/conversations/{quoted}");
+        Assert.Equal(["user", "assistant"], card.GetProperty("messages").EnumerateArray().Select(m => m.GetProperty("role").GetString()));
+        Assert.Equal("/api/quotes/9.pdf", card.GetProperty("quotes")[0].GetProperty("url").GetString());
+        Assert.Empty(card.GetProperty("tickets").EnumerateArray());
+        Assert.Equal(1, card.GetProperty("conversation").GetProperty("quoteCount").GetInt32());
+        Assert.Equal("create_quote", card.GetProperty("journal").GetProperty("turns")[0].GetProperty("toolCalls")[0].GetProperty("tool").GetString());
+
+        var handedCard = await manager.GetFromJsonAsync<JsonElement>($"/api/manager/conversations/{handedOff}");
+        Assert.Equal(_ticketId, handedCard.GetProperty("tickets")[0].GetProperty("ticketId").GetString());
+        Assert.Equal("open", handedCard.GetProperty("conversation").GetProperty("ticket").GetProperty("status").GetString());
+
+        Assert.Equal(HttpStatusCode.NotFound, (await manager.GetAsync($"/api/manager/conversations/{empty.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await manager.GetAsync($"/api/manager/conversations/{Guid.NewGuid()}")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await manager.GetAsync("/api/manager/conversations?filter=nope")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _factory.CreateClient().GetAsync("/api/manager/conversations")).StatusCode);
     }
 }

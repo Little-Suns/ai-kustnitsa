@@ -1,19 +1,26 @@
-import { MessageCircle, RefreshCw } from 'lucide-react'
+import { FileText, MessageCircle, RefreshCw } from 'lucide-react'
 import { Chip, cx } from '../../ui'
 import { api } from '../../api/client'
-import type { Ticket, TicketStatus } from '../../api/types'
+import type { ConversationFilter, ConversationSummary, Ticket, TicketStatus } from '../../api/types'
 import { useNow, usePolling, useStoredState } from '../../lib/hooks'
 import { formatAgo, formatDateTime, plural, REASON_LABELS, reasonLabel, shortId, slotEntries, slotLabel } from '../../lib/format'
 import { Empty, ErrorNote, Freshness, Loading, Section, StatusBadge, inputClass } from '../../components/parts'
+import { DialogState } from '../dialog/DialogPage'
 
-/** Tabs over `counts` (by status, regardless of filters). */
-const TABS: { id: string; title: string; statuses: TicketStatus[] }[] = [
+/**
+ * Ticket tabs count `counts` by status (regardless of filters); dialog tabs list every conversation, handed off or not —
+ * the agent journal of a dialog the agent handled alone is opened from here.
+ */
+type Tab = { id: string; title: string; statuses: TicketStatus[]; dialogs?: ConversationFilter }
+const TABS: Tab[] = [
   { id: 'active', title: 'Активные', statuses: ['open', 'in_progress', 'answered'] },
   { id: 'open', title: 'Новые', statuses: ['open'] },
   { id: 'in_progress', title: 'В работе', statuses: ['in_progress'] },
   { id: 'answered', title: 'Отвечено', statuses: ['answered'] },
   { id: 'done', title: 'Завершённые', statuses: ['returned_to_agent', 'closed'] },
-  { id: 'all', title: 'Все', statuses: [] },
+  { id: 'all', title: 'Все обращения', statuses: [] },
+  { id: 'agent', title: 'Ведёт ассистент', statuses: [], dialogs: 'agent' },
+  { id: 'dialogs', title: 'Все диалоги', statuses: [], dialogs: 'all' },
 ]
 
 const SORTS = [
@@ -28,25 +35,38 @@ export function QueuePage() {
   const [tab, setTab] = useStoredState('manager-ui.queue.tab', 'active')
   const [reason, setReason] = useStoredState('manager-ui.queue.reason', '')
   const [sort, setSort] = useStoredState('manager-ui.queue.sort', 'newest')
-  const statuses = (TABS.find((t) => t.id === tab) ?? TABS[0]).statuses
+  const current = TABS.find((t) => t.id === tab) ?? TABS[0]
+  const statuses = current.statuses
+  const dialogs = current.dialogs
+  // Ticket tabs: the full list; on a dialog tab one item, only for the counts on the ticket tabs.
   const list = usePolling(
-    () => api.tickets({ status: statuses.join(','), reason, sort, limit: 200 }),
+    () => api.tickets({ status: statuses.join(','), reason, sort, limit: dialogs ? 1 : 200 }),
     [tab, reason, sort],
+    QUEUE_REFRESH_MS,
+  )
+  // The other way round: dialog counts are always shown, the list only on a dialog tab.
+  const convs = usePolling(
+    () => api.conversations({ filter: dialogs ?? 'all', sort, limit: dialogs ? 200 : 1 }),
+    [tab, sort],
     QUEUE_REFRESH_MS,
   )
   const now = useNow(15_000)
   const counts = list.data?.counts ?? {}
-  const countOf = (s: TicketStatus[]) => (s.length ? s : (Object.keys(counts) as TicketStatus[])).reduce((n, k) => n + (counts[k] ?? 0), 0)
+  const countOf = (t: Tab) => t.dialogs
+    ? convs.data?.counts[t.dialogs] ?? 0
+    : (t.statuses.length ? t.statuses : (Object.keys(counts) as TicketStatus[])).reduce((n, k) => n + (counts[k] ?? 0), 0)
+  const shown = dialogs ? convs : list
   const items = list.data?.items ?? []
-  const waiting = items.filter((t) => t.awaitingManager).length
+  const dialogItems = convs.data?.items ?? []
+  const waiting = dialogs ? 0 : items.filter((t) => t.awaitingManager).length
 
   return (
     <Section
       title="Очередь обращений"
       actions={(
         <div className="flex items-center gap-2">
-          <Freshness updatedAt={list.updatedAt} error={list.error} />
-          <button onClick={() => void list.reload()} aria-label="Обновить" title="Обновить"
+          <Freshness updatedAt={shown.updatedAt} error={shown.error} />
+          <button onClick={() => void shown.reload()} aria-label="Обновить" title="Обновить"
             className="w-9 h-9 rounded-full flex items-center justify-center text-fg-2 hover:bg-hover"><RefreshCw size={16} /></button>
         </div>
       )}
@@ -54,16 +74,18 @@ export function QueuePage() {
       <div role="tablist" aria-label="Статус" className="flex gap-1 overflow-x-auto no-scrollbar -mx-1 px-1">
         {TABS.map((t) => (
           <Chip key={t.id} role="tab" aria-selected={tab === t.id} active={tab === t.id} onClick={() => setTab(t.id)} className="px-4">
-            {t.title}{list.data && <span className="ml-1.5 text-fg-3">{countOf(t.statuses)}</span>}
+            {t.title}{(t.dialogs ? convs.data : list.data) && <span className="ml-1.5 text-fg-3">{countOf(t)}</span>}
           </Chip>
         ))}
       </div>
 
       <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
-        <select value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Причина передачи" className={cx(inputClass, 'h-10 w-full sm:w-56')}>
-          <option value="">Все причины</option>
-          {Object.entries(REASON_LABELS).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
-        </select>
+        {!dialogs && (
+          <select value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Причина передачи" className={cx(inputClass, 'h-10 w-full sm:w-56')}>
+            <option value="">Все причины</option>
+            {Object.entries(REASON_LABELS).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+          </select>
+        )}
         <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Сортировка" className={cx(inputClass, 'h-10 w-full sm:w-60')}>
           {SORTS.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
         </select>
@@ -74,9 +96,25 @@ export function QueuePage() {
         )}
       </div>
 
-      <ErrorNote>{!list.data && list.error}</ErrorNote>
-      {list.loading && !list.data ? <Loading /> : items.length === 0 ? (
-        <Empty>{tab === 'active' ? 'Активных обращений нет — ассистент справляется сам.' : 'Обращений нет.'}</Empty>
+      <ErrorNote>{!shown.data && shown.error}</ErrorNote>
+      {dialogs ? (
+        convs.loading && !convs.data ? <Loading /> : dialogItems.length === 0 ? (
+          <Empty>{dialogs === 'agent' ? 'Диалогов, которые ведёт ассистент, нет.' : 'Диалогов нет.'}</Empty>
+        ) : (
+          <div className="flex flex-col">
+            <div className="hidden lg:grid grid-cols-dialogs gap-4 px-3 pb-2 text-meta text-fg-3 border-b border-line">
+              <span>Диалог</span><span>Запрос и последнее сообщение</span><span>Сообщений</span><span>Состояние</span><span className="text-right">Последнее</span>
+            </div>
+            <ul className="flex flex-col divide-y divide-line-soft">
+              {dialogItems.map((c) => <DialogRow key={c.conversationId} c={c} now={now} />)}
+            </ul>
+            {convs.data && convs.data.total > dialogItems.length && (
+              <p className="text-meta text-fg-3 pt-3">Показаны {dialogItems.length} из {convs.data.total}.</p>
+            )}
+          </div>
+        )
+      ) : list.loading && !list.data ? <Loading /> : items.length === 0 ? (
+        <Empty>{tab === 'active' ? 'Активных обращений нет — ассистент справляется сам. Его диалоги — во вкладке «Ведёт ассистент».' : 'Обращений нет.'}</Empty>
       ) : (
         <div className="flex flex-col">
           <div className="hidden lg:grid grid-cols-queue gap-4 px-3 pb-2 text-meta text-fg-3 border-b border-line">
@@ -129,6 +167,43 @@ function Row({ t, now }: { t: Ticket; now: number }) {
         <div className="hidden lg:block"><StatusBadge status={t.status} /></div>
         <time dateTime={t.createdAt} title={formatDateTime(t.createdAt)} className="hidden lg:block text-meta text-fg-3 text-right">
           {formatAgo(t.createdAt, now)}
+        </time>
+      </a>
+    </li>
+  )
+}
+
+const LAST_ROLE: Record<string, string> = { user: 'Клиент', assistant: 'Ассистент', manager: 'Менеджер' }
+
+function DialogRow({ c, now }: { c: ConversationSummary; now: number }) {
+  return (
+    <li>
+      <a href={`#/dialog/${encodeURIComponent(c.conversationId)}`}
+        className="block px-3 py-3 rounded-ctl hover:bg-hover transition-colors lg:grid lg:grid-cols-dialogs lg:gap-4 lg:items-start">
+        <div className="flex items-center gap-2 lg:block">
+          <span className="font-mono font-medium text-fg">{shortId(c.conversationId)}</span>
+          {c.quoteCount > 0 && (
+            <span className="inline-flex items-center gap-1 text-micro text-accent lg:mt-1 lg:flex" title="Клиенту отправлено КП">
+              <FileText size={14} />КП{c.quoteCount > 1 && ` × ${c.quoteCount}`}
+            </span>
+          )}
+          <span className="flex-1 lg:hidden" />
+          <span className="lg:hidden"><DialogState c={c} /></span>
+        </div>
+        <div className="min-w-0 mt-1 lg:mt-0">
+          <p className="text-ui text-fg line-clamp-2 break-words">{c.firstUserText ?? '—'}</p>
+          {c.lastText && c.messageCount > 1 && (
+            <p className="text-micro text-fg-2 mt-1 truncate">{LAST_ROLE[c.lastRole ?? ''] ?? c.lastRole}: {c.lastText}</p>
+          )}
+        </div>
+        <div className="mt-2 lg:mt-0 flex items-center gap-2 text-meta lg:block">
+          <span className="text-fg-2">{c.messageCount}{c.ticket && <span className="text-fg-3"> · {c.ticket.ticketId}</span>}</span>
+          <span className="flex-1 lg:hidden" />
+          <time dateTime={c.lastMessageAt} title={formatDateTime(c.lastMessageAt)} className="text-fg-3 lg:hidden">{formatAgo(c.lastMessageAt, now)}</time>
+        </div>
+        <div className="hidden lg:block"><DialogState c={c} /></div>
+        <time dateTime={c.lastMessageAt} title={formatDateTime(c.lastMessageAt)} className="hidden lg:block text-meta text-fg-3 text-right">
+          {formatAgo(c.lastMessageAt, now)}
         </time>
       </a>
     </li>

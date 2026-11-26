@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { useHashRoute, usePolling } from '../lib/hooks'
 import { QueuePage } from '../features/queue/QueuePage'
 import { TicketPage } from '../features/ticket/TicketPage'
+import { DialogPage } from '../features/dialog/DialogPage'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
 import { KbPage } from '../features/kb/KbPage'
 import { ThemeSwitch } from './ThemeSwitch'
@@ -22,6 +23,7 @@ export function Shell({ onSignedOut }: { onSignedOut: () => void }) {
   const [page, ...rest] = useHashRoute()
   const section: Section = page === 'dashboard' ? 'dashboard' : page === 'kb' ? 'kb' : 'queue'
   const ticketId = page === 'ticket' ? rest[0] : undefined
+  const conversationId = page === 'dialog' ? rest[0] : undefined
   const [signature] = useSignature()
 
   // New tickets counter for the nav and the tab title: the manager sees a new handoff from any screen.
@@ -38,6 +40,7 @@ export function Shell({ onSignedOut }: { onSignedOut: () => void }) {
   }
 
   const body = ticketId ? <TicketPage key={ticketId} ticketId={ticketId} />
+    : conversationId ? <DialogPage key={conversationId} conversationId={conversationId} />
     : section === 'dashboard' ? <DashboardPage /> : section === 'kb' ? <KbPage /> : <QueuePage />
 
   return (

@@ -75,6 +75,8 @@ POST /api/manager/tickets/{ticketId}/take {name?}         → 200 {ticket, messa
 POST /api/manager/tickets/{ticketId}/reply {text, name?}  → 200 {ticket, message}
 POST /api/manager/tickets/{ticketId}/return {text?, name?} → 200 {ticket, message?}
 POST /api/manager/tickets/{ticketId}/close {text?, name?}  → 200 {ticket, message?}
+GET  /api/manager/conversations?filter=&sort=   → 200 {items, total, counts} — все диалоги, переданные и нет
+GET  /api/manager/conversations/{id}            → 200 {conversation, messages, quotes, tickets, journal}
 GET  /api/manager/metrics?date=YYYY-MM-DD | ?from=&to=    → 200 {...}
 GET  /api/manager/kb/status | /kb/articles | /kb/reviews   → база знаний из диалогов, см. ниже
 ```
@@ -116,6 +118,23 @@ GET  /api/manager/kb/status | /kb/articles | /kb/reviews   → база знан
 ```
 
 `counts` — по всем обращениям, без учёта фильтров (для вкладок кабинета).
+
+### `GET /conversations` — все диалоги
+
+Очередь показывает не только обращения: диалог, который агент ведёт сам, тоже виден в кабинете вместе с журналом агента
+(что спросил клиент, какие инструменты вызваны, источники, токены) и отправленными КП. Отдельного журнала запросов нет —
+журнал открывается в карточке диалога.
+
+- В списке — диалоги, где есть хотя бы одно сообщение: `{conversationId, createdAt, lastMessageAt, messageCount,
+  firstUserText, lastText, lastRole, quoteCount, ticket}`; `ticket` — последнее обращение диалога или `null`.
+- `filter`: `agent` — нет активного обращения (отвечает агент), `tickets` — передавался менеджеру, `quotes` — клиенту
+  отправлено КП (PDF-вложение или ссылка `/api/quotes/`), `all` (по умолчанию). `counts` — по всем четырём, без учёта
+  фильтра.
+- `sort`: `updated` (по последнему сообщению, по умолчанию), `newest`, `oldest`; `limit` до 200, `offset`.
+
+`GET /conversations/{id}` — карточка: `conversation` (как в списке), `messages` и `quotes` — как в карточке обращения,
+`tickets` — все обращения диалога (новые первыми), `journal` — журнал агента. Диалог без сообщений — 404.
+Ответить клиенту можно только в активном обращении (`/tickets/{ticketId}/reply`).
 
 ### `GET /tickets/{ticketId}` — карточка
 

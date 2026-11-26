@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type SetStateAction } 
 import { ArrowLeft, Bot, CheckCircle2, FileText, Hand, RotateCcw, Send, UserRound } from 'lucide-react'
 import { Button, cx } from '../../ui'
 import { api } from '../../api/client'
-import type { Message, Ticket, TicketCard } from '../../api/types'
+import type { Attachment, Message, Ticket, TicketCard } from '../../api/types'
 import { usePolling, useSessionState } from '../../lib/hooks'
 import { formatDateTime, formatTime, isActive, reasonLabel, safeHref, shortId, slotEntries, slotLabel } from '../../lib/format'
 import { Badge, ErrorNote, Freshness, Loading, Section, StatusBadge, inputClass } from '../../components/parts'
@@ -56,18 +56,7 @@ export function TicketPage({ ticketId }: { ticketId: string }) {
                 ))}
               </dl>
             )}
-            {quotes.length > 0 && (
-              <div className="flex flex-col gap-1.5">
-                <h3 className="text-meta text-fg-3">Коммерческие предложения</h3>
-                {quotes.filter((q) => safeHref(q.url)).map((q) => (
-                  <a key={q.url} href={safeHref(q.url)} target="_blank" rel="noopener noreferrer"
-                    className="flex items-center gap-2 h-10 px-3 rounded-ctl bg-raised hover:bg-raised-hover text-ui text-accent min-w-0">
-                    <FileText size={16} className="shrink-0" /><span className="truncate">{q.name}</span>
-                    <span className="ml-auto text-micro text-fg-3 shrink-0">PDF</span>
-                  </a>
-                ))}
-              </div>
-            )}
+            <QuoteLinks quotes={quotes} />
             {otherTickets.length > 0 && (
               <div className="flex flex-col gap-1.5">
                 <h3 className="text-meta text-fg-3">Другие обращения этого диалога</h3>
@@ -90,7 +79,7 @@ export function TicketPage({ ticketId }: { ticketId: string }) {
   )
 }
 
-function BackLink() {
+export function BackLink() {
   return (
     <a href="#/queue" className="inline-flex items-center gap-1.5 text-meta text-fg-2 hover:text-fg w-fit">
       <ArrowLeft size={16} />Очередь
@@ -129,7 +118,9 @@ function Header({ ticket, card, updatedAt, error, onChanged, draft, clearSent }:
         </div>
       </div>
       <p className="text-meta text-fg-2 flex flex-wrap gap-x-4 gap-y-1">
-        <span>Диалог <span className="font-mono">{shortId(card.ticket.conversationId)}</span></span>
+        <a href={`#/dialog/${encodeURIComponent(card.ticket.conversationId)}`} className="hover:text-fg underline-offset-2 hover:underline">
+          Диалог <span className="font-mono">{shortId(card.ticket.conversationId)}</span>
+        </a>
         <span>Передан {formatDateTime(ticket.createdAt)}</span>
         {ticket.takenAt && <span>Взят {formatDateTime(ticket.takenAt)}{ticket.managerName && ` · ${ticket.managerName}`}</span>}
         {ticket.closedAt && <span>{ticket.status === 'closed' ? 'Закрыт' : 'Возвращён'} {formatDateTime(ticket.closedAt)}</span>}
@@ -163,9 +154,26 @@ function Header({ ticket, card, updatedAt, error, onChanged, draft, clearSent }:
   )
 }
 
+/** Quotes (PDF) sent to the client in the dialog. */
+export function QuoteLinks({ quotes }: { quotes: Attachment[] }) {
+  if (quotes.length === 0) return null
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h3 className="text-meta text-fg-3">Коммерческие предложения</h3>
+      {quotes.filter((q) => safeHref(q.url)).map((q) => (
+        <a key={q.url} href={safeHref(q.url)} target="_blank" rel="noopener noreferrer"
+          className="flex items-center gap-2 h-10 px-3 rounded-ctl bg-raised hover:bg-raised-hover text-ui text-accent min-w-0">
+          <FileText size={16} className="shrink-0" /><span className="truncate">{q.name}</span>
+          <span className="ml-auto text-micro text-fg-3 shrink-0">PDF</span>
+        </a>
+      ))}
+    </div>
+  )
+}
+
 const ROLE_LABEL = { user: 'Клиент', assistant: 'Ассистент', manager: 'Менеджер' } as const
 
-function Dialog({ messages }: { messages: Message[] }) {
+export function Dialog({ messages }: { messages: Message[] }) {
   const box = useRef<HTMLDivElement>(null)
   const last = messages[messages.length - 1]?.id
   // follow new messages (initial load and polling) — the newest is what the manager needs

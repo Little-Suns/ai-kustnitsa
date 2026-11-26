@@ -1,4 +1,4 @@
-import type { KbArticle, KbReview, KbStatus, LoginResult, Metrics, TicketActionResult, TicketCard, TicketList } from './types'
+import type { ConversationCard, ConversationList, KbArticle, KbReview, KbStatus, LoginResult, Metrics, TicketActionResult, TicketCard, TicketList } from './types'
 
 // The cabinet talks to chat-gateway on the same origin (nginx / the Vite dev server proxy /api), so the session is the
 // HttpOnly cookie `manager_session` set by /login: no token in JS storage.
@@ -39,6 +39,7 @@ async function problemText(res: Response): Promise<string> {
 }
 
 export interface TicketQuery { status?: string; reason?: string; sort?: string; limit?: number }
+export interface ConversationQuery { filter?: string; sort?: string; limit?: number }
 
 const qs = (q: Record<string, string | number | undefined>) => {
   const p = new URLSearchParams()
@@ -52,6 +53,8 @@ export const api = {
   logout: () => request<void>('POST', '/logout'),
   tickets: (q: TicketQuery = {}) => request<TicketList>('GET', `/tickets${qs({ ...q })}`),
   ticket: (id: string) => request<TicketCard>('GET', `/tickets/${encodeURIComponent(id)}`),
+  conversations: (q: ConversationQuery = {}) => request<ConversationList>('GET', `/conversations${qs({ ...q })}`),
+  conversation: (id: string) => request<ConversationCard>('GET', `/conversations/${encodeURIComponent(id)}`),
   take: (id: string, name?: string) => request<TicketActionResult>('POST', `/tickets/${encodeURIComponent(id)}/take`, { name }),
   reply: (id: string, text: string, name?: string) =>
     request<TicketActionResult>('POST', `/tickets/${encodeURIComponent(id)}/reply`, { text, name }),

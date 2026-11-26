@@ -48,7 +48,7 @@ public sealed record TicketActionRequest(string? Text, string? Name);
 
 public sealed record TicketActionResponse(TicketDto Ticket, MessageDto? Message);
 
-// Manager cabinet API (docs/manager-api.md): queue of handed-off dialogs, replies into the same chat, metrics.
+// Manager cabinet API (docs/manager-api.md): queue of handed-off dialogs, all dialogs, replies into the same chat, metrics.
 public static class ManagerEndpoints
 {
     public const int MaxListLimit = 200;
@@ -83,6 +83,7 @@ public static class ManagerEndpoints
         secured.MapGet("/metrics", ManagerMetrics.GetAsync)
             .WithSummary("Dashboard metrics for a period")
             .WithDescription("date=YYYY-MM-DD or from/to (local dates, inclusive). Default: today.");
+        secured.MapManagerConversations();
 
         return app;
     }
@@ -192,15 +193,7 @@ public static class ManagerEndpoints
             return TypedResults.NotFound();
         }
 
-        var messages = await db.Messages.AsNoTracking()
-            .Where(m => m.ConversationId == ticket.ConversationId)
-            .OrderBy(m => m.TurnEventId).ThenBy(m => m.EventId)
-            .ToListAsync(ct);
-        var dtos = messages.Select(EventStore.ToDto).ToList();
-        var quotes = dtos.SelectMany(m => m.Attachments)
-            .Where(a => a.ContentType == "application/pdf" || a.Url.Contains("/api/quotes/", StringComparison.Ordinal))
-            .DistinctBy(a => a.Url)
-            .ToList();
+        var (dtos, quotes) = await ManagerConversations.LoadDialogAsync(db, ticket.ConversationId, ct);
         var others = await db.Tickets.AsNoTracking()
             .Where(t => t.ConversationId == ticket.ConversationId && t.Id != ticket.Id)
             .OrderBy(t => t.CreatedAt)

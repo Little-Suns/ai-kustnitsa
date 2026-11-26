@@ -89,6 +89,35 @@ export interface TicketCard {
   journal: Journal | null
 }
 
+/** Every dialog, handed off or not (GET /conversations). `ticket` — the latest ticket of the dialog. */
+export interface ConversationSummary {
+  conversationId: string
+  createdAt: string
+  lastMessageAt: string
+  messageCount: number
+  firstUserText: string | null
+  lastText: string | null
+  lastRole: MessageRole | null
+  quoteCount: number
+  ticket: Ticket | null
+}
+
+export type ConversationFilter = 'agent' | 'tickets' | 'quotes' | 'all'
+
+export interface ConversationList {
+  items: ConversationSummary[]
+  total: number
+  counts: Partial<Record<ConversationFilter, number>>
+}
+
+export interface ConversationCard {
+  conversation: ConversationSummary
+  messages: Message[]
+  quotes: Attachment[]
+  tickets: Ticket[]
+  journal: Journal | null
+}
+
 export interface TicketActionResult { ticket: Ticket; message: Message | null }
 
 export interface Metrics {
