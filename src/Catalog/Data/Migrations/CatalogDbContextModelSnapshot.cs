@@ -194,6 +194,13 @@ namespace Catalog.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<string>("NameTerms")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("")
+                        .HasColumnName("name_terms");
+
                     b.Property<int>("OfferCount")
                         .HasColumnType("integer")
                         .HasColumnName("offer_count");
@@ -223,6 +230,13 @@ namespace Catalog.Data.Migrations
                     b.Property<string>("ProductType")
                         .HasColumnType("text")
                         .HasColumnName("product_type");
+
+                    b.Property<NpgsqlTsVector>("SearchFts")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasColumnName("search_fts")
+                        .HasComputedColumnSql("setweight(to_tsvector('russian'::regconfig, name || ' ' || coalesce(vendor, '')), 'A') || setweight(to_tsvector('simple'::regconfig, name || ' ' || coalesce(vendor, '')), 'A') || setweight(to_tsvector('russian'::regconfig, name_terms), 'B') || setweight(to_tsvector('simple'::regconfig, name_terms), 'B') || setweight(to_tsvector('russian'::regconfig, search_text), 'C') || setweight(to_tsvector('simple'::regconfig, search_text), 'D')", true);
 
                     b.Property<string>("SearchText")
                         .IsRequired()
@@ -258,6 +272,10 @@ namespace Catalog.Data.Migrations
 
                     b.HasIndex("GroupId")
                         .IsUnique();
+
+                    b.HasIndex("SearchFts");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchFts"), "GIN");
 
                     b.HasIndex("SearchVector");
 

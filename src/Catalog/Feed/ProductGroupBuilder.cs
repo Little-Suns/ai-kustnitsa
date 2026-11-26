@@ -50,13 +50,15 @@ public sealed record ProductGroupCard(
     JsonObject CommonParams,
     string? Url,
     string? Picture,
-    string SearchText);
+    string SearchText,
+    string NameTerms = "");
 
 // Pure: offers of one group -> card.
 public static partial class ProductGroupBuilder
 {
     public const string CategoryPathSeparator = " / ";
     public const int MaxSearchTextLength = 1500;
+    public const int MaxNameTermsLength = 600;
 
     // Raw params that vary across more values than this are noise for the agent (serial numbers, prices, ...).
     public const int MaxParamValues = 30;
@@ -137,7 +139,7 @@ public static partial class ProductGroupBuilder
             Picture: cheapest?.Picture ?? ordered.Select(o => o.Picture).FirstOrDefault(p => !string.IsNullOrWhiteSpace(p)),
             SearchText: "");
 
-        return card with { SearchText = SearchText(card) };
+        return card with { SearchText = SearchText(card), NameTerms = NameTerms(ordered.Select(o => o.Name), name, vendor) };
     }
 
     // Price is shown and offered only for these (TZ: price = 0 or unavailable -> "уточнит менеджер").
@@ -326,6 +328,26 @@ public static partial class ProductGroupBuilder
         return Truncate(string.Join(". ", parts.Select(p => p.TrimEnd('.', ' ')).Where(p => p.Length > 0)), MaxSearchTextLength);
     }
 
+    // Words of variant names that are not in the card name or vendor (editions, article numbers, versions, "Standard"):
+    // indexed for full-text search only. Short numbers (user counts, terms) are noise and dropped.
+    public static string NameTerms(IEnumerable<string> offerNames, string name, string? vendor)
+    {
+        var known = new HashSet<string>(WordRegex().Matches($"{name} {vendor}").Select(m => m.Value), StringComparer.OrdinalIgnoreCase);
+        var terms = new List<string>();
+        foreach (var offerName in offerNames)
+        {
+            foreach (var word in WordRegex().Matches(GroupNamer.NormalizeText(offerName)).Select(m => m.Value))
+            {
+                if (!(word.Length <= 3 && word.All(char.IsDigit)) && known.Add(word))
+                {
+                    terms.Add(word);
+                }
+            }
+        }
+
+        return Truncate(string.Join(' ', terms), MaxNameTermsLength);
+    }
+
     // Long numeric lists as a range: "5–100"; others joined.
     private static string Summarize(JsonArray values)
     {
@@ -355,6 +377,9 @@ public static partial class ProductGroupBuilder
         var text = GroupNamer.NormalizeText(value);
         return text.Length == 0 ? null : text;
     }
+
+    [GeneratedRegex(@"[\p{L}\p{N}]+(?:[.\-_][\p{L}\p{N}]+)*")]
+    private static partial Regex WordRegex();
 
     [GeneratedRegex("<[^>]+>")]
     private static partial Regex TagRegex();
