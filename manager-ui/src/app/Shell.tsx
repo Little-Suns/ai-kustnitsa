@@ -37,7 +37,7 @@ export function Shell({ onSignedOut }: { onSignedOut: () => void }) {
 
   return (
     <div className="h-dvh flex flex-col md:flex-row md:gap-2 md:p-2 bg-shell text-fg font-sans text-ui">
-      <nav aria-label="Разделы" className="hidden md:flex w-60 shrink-0 rounded-island bg-island p-3 flex-col gap-1 overflow-y-auto">
+      <nav aria-label="Разделы" className="hidden md:flex w-64 shrink-0 rounded-island bg-island p-3 flex-col gap-1 overflow-y-auto">
         <Brand />
         {SECTIONS.map((s) => (
           <a key={s.id} href={`#/${s.id}`} aria-current={s.id === section ? 'page' : undefined}
@@ -85,7 +85,7 @@ function Brand({ compact }: { compact?: boolean }) {
     <a href="#/queue" className={cx('flex items-center gap-2.5 min-w-0', !compact && 'px-2 py-2 mb-2')}>
       <span className="w-9 h-9 rounded-full bg-accent text-on-accent flex items-center justify-center shrink-0"><Headset size={18} /></span>
       <span className="flex flex-col min-w-0 leading-tight">
-        <span className="font-semibold truncate">Кабинет менеджера</span>
+        <span className="font-semibold truncate">{compact ? 'Кабинет' : 'Кабинет менеджера'}</span>
         {!compact && <span className="text-micro text-fg-3 truncate">ИИ-консультант Softline</span>}
       </span>
     </a>

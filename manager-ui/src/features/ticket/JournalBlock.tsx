@@ -118,7 +118,7 @@ function Code({ title, text }: { title: string; text: string }) {
   return (
     <div className="min-w-0">
       <div className="text-micro text-fg-3 mb-1">{title}</div>
-      <pre className="font-mono text-micro text-fg-2 bg-island rounded-xs p-2 max-h-72 overflow-auto whitespace-pre-wrap break-all">{text}</pre>
+      <pre className="font-mono text-micro text-fg-2 bg-island rounded-xs p-2 max-h-72 overflow-auto whitespace-pre-wrap break-words">{text}</pre>
     </div>
   )
 }
