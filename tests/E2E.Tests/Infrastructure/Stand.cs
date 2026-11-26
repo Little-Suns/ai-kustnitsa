@@ -93,7 +93,17 @@ public sealed class AgentHost : WebApplicationFactory<AgentApp::Program>
         builder.UseSetting("services:catalog:http:0", Catalog.Url);
         builder.UseSetting("services:knowledge:http:0", Catalog.Url);
         builder.UseSetting("Agent:DeltaDelayMs", "0");
+        if (Knowledge is { } knowledge)
+        {
+            // search_kb goes to the real Knowledge service in memory.
+            builder.UseSetting("services:knowledge:http:0", "http://knowledge.test");
+            builder.ConfigureTestServices(services => services.AddHttpClient("knowledge")
+                .ConfigurePrimaryHttpMessageHandler(() => knowledge.Server.CreateHandler()));
+        }
     }
+
+    /// <summary>Set before the first request: the real Knowledge service for search_kb instead of the catalog stub.</summary>
+    public KnowledgeHost? Knowledge { get; init; }
 
     public override async ValueTask DisposeAsync()
     {
@@ -107,6 +117,9 @@ public sealed class AgentHost : WebApplicationFactory<AgentApp::Program>
 public sealed class GatewayHost(PostgresFixture postgres, AgentHost agent, IDictionary<string, string?>? settings = null)
     : WebApplicationFactory<Program>
 {
+    /// <summary>Set before the first request: the cabinet's «База знаний» proxies to it.</summary>
+    public KnowledgeHost? Knowledge { get; init; }
+
     public const string ManagerLogin = "manager";
     public const string ManagerPassword = "e2e-pass";
 
@@ -117,6 +130,7 @@ public sealed class GatewayHost(PostgresFixture postgres, AgentHost agent, IDict
         builder.UseSetting("Sse:HeartbeatSeconds", "1");
         builder.UseSetting("Manager:Login", ManagerLogin);
         builder.UseSetting("Manager:Password", ManagerPassword);
+        builder.UseSetting("services:knowledge:http:0", "http://knowledge.test");
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
         {
             builder.UseSetting(key, value);
@@ -126,6 +140,11 @@ public sealed class GatewayHost(PostgresFixture postgres, AgentHost agent, IDict
         {
             services.AddHttpClient<AgentClient>().ConfigurePrimaryHttpMessageHandler(() => agent.Server.CreateHandler());
             services.AddHttpClient<AgentJournalClient>().ConfigurePrimaryHttpMessageHandler(() => agent.Server.CreateHandler());
+            if (Knowledge is { } knowledge)
+            {
+                services.AddHttpClient<ChatGateway.Manager.KnowledgeAdminClient>()
+                    .ConfigurePrimaryHttpMessageHandler(() => knowledge.Server.CreateHandler());
+            }
         });
     }
 

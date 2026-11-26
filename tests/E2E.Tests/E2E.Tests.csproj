@@ -19,6 +19,7 @@
     <!-- Both services declare a global Program: the agent is referenced under an alias. -->
     <ProjectReference Include="..\..\src\ChatGateway\ChatGateway.csproj" />
     <ProjectReference Include="..\..\src\Agent\Agent.csproj" Aliases="AgentApp" />
+    <ProjectReference Include="..\..\src\Knowledge\Knowledge.csproj" Aliases="KnowledgeApp" />
   </ItemGroup>
 
   <ItemGroup>
