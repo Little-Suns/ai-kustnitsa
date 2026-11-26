@@ -29,11 +29,14 @@ public sealed class KnowledgeOptions
     /// <summary>Candidates taken from each retriever (full text, vector) before RRF fusion.</summary>
     public int SearchCandidates { get; set; } = 20;
 
-    /// <summary>Default number of fragments returned by search_kb.</summary>
-    public int SearchDefaultLimit { get; set; } = 5;
+    /// <summary>Default number of fragments returned by search_kb (~2 KB of text each).</summary>
+    public int SearchDefaultLimit { get; set; } = 3;
 
-    /// <summary>Max number of fragments search_kb returns whatever the request says.</summary>
-    public int SearchMaxLimit { get; set; } = 10;
+    /// <summary>
+    /// Max number of fragments search_kb returns whatever the request says: 5 fragments are ~11 000 characters,
+    /// just under the agent's Agent:MaxToolOutputChars (12 000).
+    /// </summary>
+    public int SearchMaxLimit { get; set; } = 5;
 
     /// <summary>
     /// Full-text rank multipliers by URL prefix. The agent serves store.softline.ru customers, while most of
