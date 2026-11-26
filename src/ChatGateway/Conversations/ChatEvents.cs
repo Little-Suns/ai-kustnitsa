@@ -19,6 +19,14 @@ public static class ChatRoles
 {
     public const string User = "user";
     public const string Assistant = "assistant";
+    public const string Manager = "manager";
+}
+
+// Status codes the gateway itself writes (the agent has its own: thinking, searching_catalog, …).
+public static class ChatStatusCodes
+{
+    // The dialog is with a manager: the message is saved and shown to the manager, the agent does not answer.
+    public const string WaitingManager = "waiting_manager";
 }
 
 public static class ChatJson
@@ -36,6 +44,9 @@ public sealed record ChatButton(string Type, string Label, string? Value = null,
 
 public sealed record ChatAttachment(string Name, string Url, string? ContentType = null, long? Size = null);
 
+// Who wrote the message; set for manager messages: {role: "manager", name}.
+public sealed record MessageAuthor(string Role, string? Name);
+
 public sealed record MessageDto(
     Guid Id,
     Guid TurnId,
@@ -43,7 +54,8 @@ public sealed record MessageDto(
     string Text,
     IReadOnlyList<ChatButton> Buttons,
     IReadOnlyList<ChatAttachment> Attachments,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    MessageAuthor? Author = null);
 
 public sealed record StatusEventData(Guid TurnId, string Text, string? Code = null);
 

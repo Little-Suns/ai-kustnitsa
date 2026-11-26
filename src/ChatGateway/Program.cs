@@ -2,6 +2,7 @@ using ChatGateway.AgentApi;
 using ChatGateway.Api;
 using ChatGateway.Conversations;
 using ChatGateway.Data;
+using ChatGateway.Manager;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -26,6 +27,13 @@ agentHttp.RemoveAllResilienceHandlers();
 builder.Services.AddHttpClient("agent", c => c.BaseAddress = new Uri("https+http://agent"));
 // Catalog: quote PDFs behind /api/quotes/{id}.pdf.
 builder.Services.AddHttpClient(QuoteProxyEndpoints.CatalogClient, c => c.BaseAddress = new Uri("https+http://catalog"));
+
+// Agent journal and usage for the manager cabinet: idempotent GETs, standard resilience from service defaults.
+builder.Services.AddHttpClient<AgentJournalClient>(c => c.BaseAddress = new Uri("https+http://agent"));
+
+builder.Services.Configure<ManagerOptions>(builder.Configuration.GetSection(ManagerOptions.Section));
+builder.Services.Configure<MetricsOptions>(builder.Configuration.GetSection(MetricsOptions.Section));
+builder.Services.AddScoped<ManagerAuthFilter>();
 
 builder.Services.AddSingleton<ConversationNotifier>();
 builder.Services.AddSingleton<TurnDispatcher>();
@@ -87,6 +95,7 @@ app.MapGet("/api/deps", async (IHttpClientFactory httpClientFactory, Cancellatio
 
 app.MapConversationApi();
 app.MapQuoteProxy();
+app.MapManagerApi();
 
 await app.MigrateDbAsync<GatewayDbContext>();
 

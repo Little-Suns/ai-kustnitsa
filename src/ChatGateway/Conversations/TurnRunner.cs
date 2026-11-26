@@ -1,5 +1,6 @@
 using ChatGateway.AgentApi;
 using ChatGateway.Data;
+using ChatGateway.Manager;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -16,12 +17,18 @@ public sealed class TurnRunner(
     ILogger<TurnRunner> logger)
 {
     public const string AgentUnavailableMessage = "Не получилось ответить. Попробуйте ещё раз чуть позже.";
+    public const string WaitingManagerText = "Сообщение передано менеджеру";
 
     public async Task RunAsync(Guid conversationId, Guid turnId, CancellationToken stopping)
     {
         var finished = false;
         try
         {
+            if (await RouteToManagerAsync(conversationId, turnId, stopping))
+            {
+                return;
+            }
+
             var request = await BuildRequestAsync(conversationId, turnId, stopping);
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stopping);
@@ -86,7 +93,9 @@ public sealed class TurnRunner(
                 return false;
 
             case ChatEventTypes.Handoff:
-                await events.AppendAsync(conversationId, ev.Type, new HandoffEventData(turnId, ev.TicketId, ev.Reason, ev.Text), ct: ct);
+                var ticketId = string.IsNullOrWhiteSpace(ev.TicketId) ? "H-" + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant() : ev.TicketId;
+                await events.AppendAsync(conversationId, ev.Type, new HandoffEventData(turnId, ticketId, ev.Reason, ev.Text), ct: ct,
+                    inTransaction: (tx, c) => OpenTicketAsync(tx, conversationId, turnId, ticketId, ev, c));
                 return false;
 
             case ChatEventTypes.Message:
@@ -113,6 +122,56 @@ public sealed class TurnRunner(
                 logger.LogDebug("Skipping agent event {Type}", ev.Type);
                 return false;
         }
+    }
+
+    // The dialog is with a manager: the message stays in the history for the manager, the agent is not called.
+    private async Task<bool> RouteToManagerAsync(Guid conversationId, Guid turnId, CancellationToken ct)
+    {
+        var ticketId = await db.Tickets.AsNoTracking()
+            .Where(t => t.ConversationId == conversationId && TicketStatuses.Active.Contains(t.Status))
+            .OrderByDescending(t => t.CreatedAt)
+            .Select(t => t.Id)
+            .FirstOrDefaultAsync(ct);
+        if (ticketId is null)
+        {
+            return false;
+        }
+
+        var now = time.GetUtcNow();
+        await events.AppendAsync(conversationId, ChatEventTypes.Status,
+            new StatusEventData(turnId, WaitingManagerText, ChatStatusCodes.WaitingManager),
+            ct: CancellationToken.None,
+            inTransaction: (tx, c) => tx.Tickets.Where(t => t.Id == ticketId).ExecuteUpdateAsync(u => u
+                .SetProperty(t => t.LastClientMessageAt, now)
+                .SetProperty(t => t.UpdatedAt, now)
+                .SetProperty(t => t.Status, t => t.Status == TicketStatuses.Answered ? TicketStatuses.InProgress : t.Status), c));
+        logger.LogInformation("Turn {TurnId} of conversation {ConversationId} goes to the manager (ticket {TicketId})",
+            turnId, conversationId, ticketId);
+        return true;
+    }
+
+    private async Task OpenTicketAsync(GatewayDbContext tx, Guid conversationId, Guid turnId, string ticketId, AgentEvent ev,
+        CancellationToken ct)
+    {
+        if (await tx.Tickets.AnyAsync(t => t.Id == ticketId, ct))
+        {
+            return;
+        }
+
+        var now = time.GetUtcNow();
+        tx.Tickets.Add(new Ticket
+        {
+            Id = ticketId,
+            ConversationId = conversationId,
+            TurnId = turnId,
+            Reason = string.IsNullOrWhiteSpace(ev.Reason) ? "other" : ev.Reason,
+            Summary = ev.Summary ?? ev.Text ?? "",
+            Slots = ev.Slots?.ToJsonString(ChatJson.Options),
+            Status = TicketStatuses.Open,
+            CreatedAt = now,
+            UpdatedAt = now,
+        });
+        await tx.SaveChangesAsync(ct);
     }
 
     private Task AppendErrorAsync(Guid conversationId, Guid turnId, string code, string message) =>

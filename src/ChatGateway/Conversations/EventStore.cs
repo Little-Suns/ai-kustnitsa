@@ -9,8 +9,14 @@ namespace ChatGateway.Conversations;
 // the row lock serializes writers, so ids are gap-free and committed in id order.
 public sealed class EventStore(GatewayDbContext db, ConversationNotifier notifier, TimeProvider time)
 {
+    // inTransaction runs in the same transaction before the commit (ticket updates); throwing from it rolls the event back.
     public async Task<long> AppendAsync<T>(
-        Guid conversationId, string type, T data, ChatMessage? message = null, CancellationToken ct = default)
+        Guid conversationId,
+        string type,
+        T data,
+        ChatMessage? message = null,
+        CancellationToken ct = default,
+        Func<GatewayDbContext, CancellationToken, Task>? inTransaction = null)
     {
         var json = JsonSerializer.Serialize(data, ChatJson.Options);
         var now = time.GetUtcNow();
@@ -47,6 +53,11 @@ public sealed class EventStore(GatewayDbContext db, ConversationNotifier notifie
             }
 
             await db.SaveChangesAsync(ct);
+            if (inTransaction is not null)
+            {
+                await inTransaction(db, ct);
+            }
+
             await tx.CommitAsync(ct);
             return id;
         });
@@ -56,8 +67,9 @@ public sealed class EventStore(GatewayDbContext db, ConversationNotifier notifie
         return eventId;
     }
 
-    public Task<long> AppendMessageAsync(ChatMessage message, CancellationToken ct = default) =>
-        AppendAsync(message.ConversationId, ChatEventTypes.Message, ToDto(message), message, ct);
+    public Task<long> AppendMessageAsync(
+        ChatMessage message, CancellationToken ct = default, Func<GatewayDbContext, CancellationToken, Task>? inTransaction = null) =>
+        AppendAsync(message.ConversationId, ChatEventTypes.Message, ToDto(message), message, ct, inTransaction);
 
     public static MessageDto ToDto(ChatMessage m) => new(
         m.Id,
@@ -66,11 +78,12 @@ public sealed class EventStore(GatewayDbContext db, ConversationNotifier notifie
         m.Text,
         Deserialize<ChatButton>(m.Buttons),
         Deserialize<ChatAttachment>(m.Attachments),
-        m.CreatedAt);
+        m.CreatedAt,
+        m.Role == ChatRoles.Manager ? new MessageAuthor(ChatRoles.Manager, m.AuthorName) : null);
 
     public static string? SerializeList<T>(IReadOnlyList<T>? items) =>
         items is { Count: > 0 } ? JsonSerializer.Serialize(items, ChatJson.Options) : null;
 
-    private static IReadOnlyList<T> Deserialize<T>(string? json) =>
+    public static IReadOnlyList<T> Deserialize<T>(string? json) =>
         json is null ? [] : JsonSerializer.Deserialize<List<T>>(json, ChatJson.Options) ?? [];
 }

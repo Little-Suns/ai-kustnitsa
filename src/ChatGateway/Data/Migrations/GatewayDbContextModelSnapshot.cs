@@ -34,6 +34,11 @@ namespace ChatGateway.Data.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("attachments");
 
+                    b.Property<string>("AuthorName")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("author_name");
+
                     b.Property<string>("Buttons")
                         .HasColumnType("jsonb")
                         .HasColumnName("buttons");
@@ -66,6 +71,8 @@ namespace ChatGateway.Data.Migrations
                         .HasColumnName("turn_id");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
 
                     b.HasIndex("ConversationId", "EventId")
                         .IsUnique();
@@ -128,6 +135,86 @@ namespace ChatGateway.Data.Migrations
                     b.ToTable("events", "gateway");
                 });
 
+            modelBuilder.Entity("ChatGateway.Data.Ticket", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AnsweredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("answered_at");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("LastClientMessageAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_client_message_at");
+
+                    b.Property<DateTimeOffset?>("LastManagerMessageAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_manager_message_at");
+
+                    b.Property<string>("ManagerName")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("manager_name");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Slots")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("slots");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("summary");
+
+                    b.Property<DateTimeOffset?>("TakenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("taken_at");
+
+                    b.Property<Guid>("TurnId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("turn_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConversationId");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.ToTable("tickets", "gateway");
+                });
+
             modelBuilder.Entity("ChatGateway.Data.ChatMessage", b =>
                 {
                     b.HasOne("ChatGateway.Data.Conversation", null)
@@ -138,6 +225,15 @@ namespace ChatGateway.Data.Migrations
                 });
 
             modelBuilder.Entity("ChatGateway.Data.ConversationEvent", b =>
+                {
+                    b.HasOne("ChatGateway.Data.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ChatGateway.Data.Ticket", b =>
                 {
                     b.HasOne("ChatGateway.Data.Conversation", null)
                         .WithMany()

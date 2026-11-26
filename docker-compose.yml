@@ -85,6 +85,10 @@ services:
       # Site allowed to embed the widget (CORS); more sites: Cors__AllowedOrigins__1, __2, ...
       Cors__AllowedOrigins__0: ${CHAT_ALLOWED_ORIGIN:-https://store.softline.ru}
       Cors__AllowedOrigins__1: ${CHAT_WIDGET_ORIGIN:-http://localhost:5104}   # demo page of the widget
+      Cors__AllowedOrigins__2: ${MANAGER_UI_ORIGIN:-http://localhost:5105}    # manager cabinet (T-504)
+      # Manager cabinet: one account (docs/manager-api.md). Change the password outside the demo stand.
+      Manager__Login: ${MANAGER_LOGIN:-manager}
+      Manager__Password: ${MANAGER_PASSWORD:-manager}
     ports:
       - "5100:8080"
 
