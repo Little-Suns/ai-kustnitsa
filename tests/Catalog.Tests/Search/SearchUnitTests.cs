@@ -89,6 +89,22 @@ public sealed class SearchQueryTests
     }
 
     [Fact]
+    public void Origin_words_are_dropped_only_under_the_russian_filter()
+    {
+        const string text = "Российский аналог Outlook, отечественная почта из России";
+
+        var russian = SearchQuery.From(new SearchProductsRequest(text, new SearchFilters(IsRussian: true), null));
+        Assert.Equal(["outlook", "почта", "из"], russian.Words);
+        Assert.Equal(text, russian.Text);
+
+        var plain = SearchQuery.From(new SearchProductsRequest(text, null, null));
+        Assert.Contains("российский", plain.Words);
+
+        var onlyOrigin = SearchQuery.From(new SearchProductsRequest("российский аналог", new SearchFilters(IsRussian: true), null));
+        Assert.Equal(["российский", "аналог"], onlyOrigin.Words);
+    }
+
+    [Fact]
     public void Limit_defaults_to_five_and_is_clamped()
     {
         Assert.Equal(5, SearchQuery.From(new SearchProductsRequest("x", null, null)).Limit);
