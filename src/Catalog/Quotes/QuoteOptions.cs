@@ -11,6 +11,17 @@ public sealed class QuoteOptions
     // Software from the Russian software registry is VAT-exempt (подп. 26 п. 2 ст. 149 НК РФ): "без НДС".
     public bool RuRegistryVatExempt { get; set; } = true;
 
+    // ";"-separated lower-case substrings of the offer name that keep a registry position under VAT (support, services,
+    // "с НДС"); empty = QuoteCalculator.DefaultNotExemptMarkers. A string, not an array: see Address.
+    public string? VatNotExemptMarkers { get; set; }
+
+    public IReadOnlyList<string> NotExemptMarkers() =>
+        string.IsNullOrWhiteSpace(VatNotExemptMarkers)
+            ? QuoteCalculator.DefaultNotExemptMarkers
+            : VatNotExemptMarkers.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(m => m.ToLowerInvariant().Replace('ё', 'е'))
+                .ToList();
+
     public int ValidDays { get; set; } = 10;
 
     public string DeliveryTerm { get; set; } = "1–3 рабочих дня, электронная поставка";

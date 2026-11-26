@@ -19,6 +19,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<QuoteService>();
 
 var app = builder.Build();
+app.UseAdminToken();
 
 app.MapDefaultEndpoints();
 app.MapGet("/", () => new { service = "catalog" });

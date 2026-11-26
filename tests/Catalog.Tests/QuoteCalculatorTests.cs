@@ -52,4 +52,27 @@ public sealed class QuoteCalculatorTests
         Assert.Equal(200m, totals.Lines[1].Vat);
         Assert.Equal(400m, totals.Vat);
     }
+
+    [Theory]
+    [InlineData("Группа Астра DCImanager Infrastructure (обновления и техническая поддержка, с НДС), Сертификат техподдержки и")]
+    [InlineData("Astra Linux, сертификат техподдержки на 1 год")]
+    [InlineData("РЕД ОС, поддержка уровня Стандарт")]
+    [InlineData("Внедрение МойОфис — услуги специалиста")]
+    [InlineData("Kaspersky, С НДС")]
+    public void Registry_position_that_is_a_service_or_says_with_vat_is_not_exempt(string name)
+    {
+        var totals = QuoteCalculator.Calculate([(new QuoteOffer(503172, name, 17080m, InRuRegistry: true), 1)], 22m, true);
+
+        Assert.Equal(3080m, totals.Lines[0].Vat); // 17 080 × 22 / 122
+        Assert.False(totals.AllExempt);
+    }
+
+    [Fact]
+    public void Not_exempt_markers_are_configurable()
+    {
+        var offer = new QuoteOffer(1, "Astra Linux, установка", 1220m, InRuRegistry: true);
+
+        Assert.Null(QuoteCalculator.Calculate([(offer, 1)], 22m, true).Lines[0].Vat);
+        Assert.Equal(220m, QuoteCalculator.Calculate([(offer, 1)], 22m, true, ["установк"]).Lines[0].Vat);
+    }
 }
