@@ -125,11 +125,13 @@ GET  /api/manager/kb/status | /kb/articles | /kb/reviews   → база знан
 (что спросил клиент, какие инструменты вызваны, источники, токены) и отправленными КП. Отдельного журнала запросов нет —
 журнал открывается в карточке диалога.
 
-- В списке — диалоги, где есть хотя бы одно сообщение: `{conversationId, createdAt, lastMessageAt, messageCount,
-  firstUserText, lastText, lastRole, quoteCount, ticket}`; `ticket` — последнее обращение диалога или `null`.
-- `filter`: `agent` — нет активного обращения (отвечает агент), `tickets` — передавался менеджеру, `quotes` — клиенту
-  отправлено КП (PDF-вложение или ссылка `/api/quotes/`), `all` (по умолчанию). `counts` — по всем четырём, без учёта
-  фильтра.
+- В списке — диалоги, где есть хотя бы одно сообщение: `{conversationId, createdAt, endedAt, endReason, lastMessageAt,
+  messageCount, firstUserText, lastText, lastRole, quoteCount, ticket}`; `ticket` — последнее обращение диалога или `null`.
+  `endedAt`, `endReason` (`idle`) — диалог завершён после `Conversations:IdleEndHours` часов тишины
+  ([chat-api.md](chat-api.md#завершение-диалога)); `null` — идёт. В кабинете — состояние «Завершён».
+- `filter`: `agent` — не завершён и нет активного обращения (ведёт ассистент; обращение закрыто или возвращено —
+  диалог снова у ассистента), `tickets` — передавался менеджеру, `quotes` — клиенту отправлено КП (PDF-вложение или
+  ссылка `/api/quotes/`), `ended` — завершён, `all` (по умолчанию). `counts` — по всем пяти, без учёта фильтра.
 - `sort`: `updated` (по последнему сообщению, по умолчанию), `newest`, `oldest`; `limit` до 200, `offset`.
 
 `GET /conversations/{id}` — карточка: `conversation` (как в списке), `messages` и `quotes` — как в карточке обращения,
@@ -201,15 +203,17 @@ data: {"id":"…","turnId":"…","role":"manager","text":"Цена на 500 по
   "conversations": 120,
   "handedOff": 18,
   "tickets": 18,
-  "withoutHumanShare": 0.85,
+  "ended": 95,
+  "closedWithoutHuman": 80,
+  "withoutHumanShare": 0.8421,
   "handoffReasons": { "no_price": 11, "public_procurement": 4, "complaint": 3 },
   "ticketsByStatus": { "open": 5, "answered": 9, "returned_to_agent": 4 },
   "quotesCreated": 23,
   "agentTurns": 410,
   "tokens": { "input": 1200000, "output": 45000, "total": 1245000 },
   "cost": 1.84,
-  "savedHours": 22.8,
-  "formula": { "minutesPerConversation": 10, "minutesPerQuote": 15, "text": "(диалоги без менеджера × MinutesPerConversation + КП × MinutesPerQuote) / 60" },
+  "savedHours": 19.1,
+  "formula": { "minutesPerConversation": 10, "minutesPerQuote": 15, "text": "(завершённые диалоги без менеджера × MinutesPerConversation + КП × MinutesPerQuote) / 60" },
   "days": [ { "date": "2026-11-26", "conversations": 120, "tickets": 18 } ]
 }
 ```
@@ -218,10 +222,11 @@ data: {"id":"…","turnId":"…","role":"manager","text":"Цена на 500 по
 | --- | --- |
 | `conversations` | диалоги, где клиент написал хотя бы раз за период |
 | `handedOff`, `tickets` | диалоги с обращением, созданным за период, и число обращений |
-| `withoutHumanShare` | `1 − handedOff / conversations` (`null`, если диалогов нет) |
+| `ended`, `closedWithoutHuman` | диалоги, завершённые за период (`ended_at`, после `Conversations:IdleEndHours` тишины), и из них те, что ни разу не передавались менеджеру — «закрыто без человека». Идущий диалог ещё может уйти менеджеру, поэтому не считается. Webim-диалоги не завершаются и сюда не попадают |
+| `withoutHumanShare` | `closedWithoutHuman / ended` (`null`, если за период ни один диалог не завершился) |
 | `handoffReasons`, `ticketsByStatus` | обращения периода по причине и текущему статусу |
 | `quotesCreated`, `agentTurns`, `tokens`, `cost` | из журнала агента (`agent.turns`, `agent.tool_calls`: успешные `create_quote`); `cost` — в валюте цен `Llm:*PricePerMillionTokens`; агент недоступен — `null` |
-| `savedHours` | `((conversations − handedOff) × Metrics:MinutesPerConversation + quotesCreated × Metrics:MinutesPerQuote) / 60`, 10 и 15 минут по умолчанию — оценка времени менеджера на подбор в чате и на КП вручную |
+| `savedHours` | `(closedWithoutHuman × Metrics:MinutesPerConversation + quotesCreated × Metrics:MinutesPerQuote) / 60`, 10 и 15 минут по умолчанию — оценка времени менеджера на подбор в чате и на КП вручную |
 | `days` | по дням периода: диалоги и обращения |
 
 ### База знаний: `GET /kb/...`

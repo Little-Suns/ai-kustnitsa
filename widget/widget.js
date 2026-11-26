@@ -182,6 +182,11 @@ svg { display: block; flex: none; }
 .note strong { color: rgb(var(--c-fg)); font-weight: 600; white-space: nowrap; }
 .note.err { color: rgb(var(--c-danger)); background: rgb(var(--c-danger) / .1); display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .note.err .chip { color: rgb(var(--c-fg)); }
+.sep {
+  display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 12px; line-height: 16px; color: rgb(var(--c-fg-3));
+}
+.sep::before, .sep::after { content: ''; flex: 1; border-top: 1px solid rgb(var(--c-ov) / var(--a-line-strong)); }
+.prev { display: contents; }
 
 .status { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 18px; color: rgb(var(--c-fg-2)); padding: 2px 4px; }
 .status[hidden] { display: none; }
@@ -311,6 +316,10 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
   const fmtTime = (iso) => {
     const d = iso ? new Date(iso) : new Date();
     return isNaN(d) ? '' : d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  };
+  const fmtDate = (iso) => {
+    const d = iso ? new Date(iso) : new Date();
+    return isNaN(d) ? '' : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
   };
   const fmtSize = (n) => (typeof n === 'number' && n > 0
     ? (n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + '\u00a0КБ' : (n / 1048576).toFixed(1).replace('.', ',') + '\u00a0МБ')
@@ -681,13 +690,15 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
   // ---------- REST ----------
   async function api(path, opts = {}) {
     const headers = { ...(opts.body ? { 'Content-Type': 'application/json' } : {}) };
-    if (S.conv && opts.auth !== false) headers.Authorization = 'Bearer ' + S.conv.token;
+    const token = opts.token || (S.conv && opts.auth !== false ? S.conv.token : null);
+    if (token) headers.Authorization = 'Bearer ' + token;
     const res = await fetch(cfg.api + path, { method: opts.method || 'GET', headers, body: opts.body, cache: 'no-store' });
     let body = null;
     try { body = await res.json(); } catch { /* empty */ }
     if (!res.ok) {
       const err = new Error((body && (body.detail || body.title)) || 'HTTP ' + res.status);
       err.status = res.status;
+      err.code = body && body.code; // e.g. conversation_ended (409)
       err.retryAfter = Number(res.headers.get('Retry-After')) || 0;
       throw err;
     }
@@ -698,7 +709,7 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
   function clearDialog() {
     stopStream();
     S.epoch++;
-    store.set({ conv: null, handoffs: null });
+    store.set({ conv: null, handoffs: null, prev: null });
     Object.assign(S, { conv: null, creating: null, lastEventId: 0, handoffs: {}, pending: [], histNote: null });
     S.rendered.clear(); S.drafts.clear(); S.texts.clear(); S.active.clear(); S.done.clear();
     list.textContent = '';
@@ -712,20 +723,96 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
     greet();
   }
 
+  // ---------- ended dialogs: the previous one stays above a «Новый диалог» separator ----------
+  function separator(iso) {
+    return h('div', { class: 'sep', role: 'separator', text: 'Новый диалог · ' + fmtDate(iso) });
+  }
+
+  // A message of a dialog that is over: shown as is, without quick replies (they would go to the new dialog).
+  function archivedMessage(m) {
+    const msg = messageNode(m.role);
+    fillMessage(msg, m);
+    msg.querySelectorAll('.actions.replies').forEach((el) => el.remove());
+    return msg;
+  }
+
+  // The previous dialog (only the one right before the current) is loaded into box at the top of the list.
+  async function loadPrevious(prev, box) {
+    try {
+      const hist = await api(`/api/conversations/${encodeURIComponent(prev.id)}/messages`, { token: prev.token });
+      if (!box.isConnected) return; // the screen was cleared meanwhile
+      if (!hist.messages.length) { box.remove(); return; }
+      const handoffs = prev.handoffs || {};
+      for (const m of hist.messages) {
+        if (m.role !== 'user' && m.turnId in handoffs) box.append(handoffNote(handoffs[m.turnId]));
+        box.append(archivedMessage(m));
+      }
+      box.append(separator(prev.at));
+      scrollDown(true);
+    } catch (e) {
+      if (e.status === 401 || e.status === 404) store.set({ prev: null });
+      box.remove();
+    }
+  }
+
+  // The current dialog is over (409 conversation_ended, endedAt in the history, or «Новый диалог»): its messages stay on
+  // screen above a separator and it is remembered as the previous one; the next message creates a new conversation.
+  // manual («Новый диалог»): late answers of the old dialog are dropped (epoch) and the greeting is shown. Otherwise
+  // (the server ended it) messages still being sent move below the separator — send() re-sends them to the new one.
+  function archiveDialog(manual) {
+    const old = S.conv;
+    stopStream();
+    if (manual) S.epoch++;
+    for (const d of S.drafts.values()) d.msg.remove();
+    list.querySelectorAll('.actions.replies').forEach((el) => el.remove());
+    const moving = manual ? [] : S.pending.map((p) => p.msg).filter((m) => m.parentNode === list);
+    const prev = old ? { id: old.id, token: old.token, handoffs: S.handoffs || {}, at: new Date().toISOString() } : undefined;
+    store.set({ conv: null, handoffs: null, ...(prev ? { prev } : {}) });
+    Object.assign(S, { conv: null, creating: null, lastEventId: 0, handoffs: {}, histNote: null, pending: manual ? [] : S.pending });
+    S.rendered.clear(); S.drafts.clear(); S.texts.clear(); S.active.clear(); S.done.clear();
+    setStatus(null); setOnline(true);
+    const sep = separator();
+    if (moving.length) list.insertBefore(sep, moving[0]); else add(sep);
+    if (manual) greet();
+    scrollDown(true);
+  }
+
   async function start() {
     if (S.started) return;
     S.started = true;
     const epoch = S.epoch;
     const saved = store.get();
     S.handoffs = saved.handoffs || {};
+    let prevBox = null;
+    if (saved.prev && saved.prev.id && saved.prev.token) {
+      prevBox = h('div', { class: 'prev' });
+      list.prepend(prevBox);
+      loadPrevious(saved.prev, prevBox);
+    }
     if (!(saved.conv && saved.conv.id && saved.conv.token)) { greet(); return; }
-    S.conv = saved.conv;
+    const conv = S.conv = saved.conv;
     try {
-      const hist = await api(`/api/conversations/${encodeURIComponent(S.conv.id)}/messages`);
-      if (epoch !== S.epoch) return; // a new dialog was started meanwhile
+      const hist = await api(`/api/conversations/${encodeURIComponent(conv.id)}/messages`);
+      if (epoch !== S.epoch || S.conv !== conv) return; // a new dialog was started meanwhile
       // messages sent while the history was loading stay below it
-      const tail = [...list.childNodes].filter((n) => n !== statusRow);
+      const tail = [...list.childNodes].filter((n) => n !== statusRow && n !== prevBox);
       tail.forEach((n) => n.remove());
+      if (hist.endedAt) {
+        // Ended while the visitor was away: it becomes the previous dialog (the older one is no longer shown).
+        if (prevBox) prevBox.remove();
+        const box = h('div', { class: 'prev' });
+        for (const m of hist.messages) {
+          if (m.role !== 'user' && m.turnId in S.handoffs) box.append(handoffNote(S.handoffs[m.turnId]));
+          box.append(archivedMessage(m));
+        }
+        list.prepend(box);
+        const at = new Date().toISOString();
+        store.set({ conv: null, handoffs: null, prev: { id: conv.id, token: conv.token, handoffs: S.handoffs, at } });
+        Object.assign(S, { conv: null, handoffs: {} });
+        if (hist.messages.length) box.append(separator(at));
+        if (tail.length) tail.forEach(add); else greet();
+        return;
+      }
       if (!hist.messages.length) greet();
       for (const m of hist.messages) {
         const msg = showMessage(m);
@@ -736,7 +823,7 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
       S.lastEventId = Math.max(S.lastEventId, Number(hist.lastEventId) || 0);
       connect();
     } catch (e) {
-      if (epoch !== S.epoch) return;
+      if (epoch !== S.epoch || S.conv !== conv) return;
       if (e.status === 401 || e.status === 404) { lostConversation(); return; }
       // The server keeps every event: the stream from the first one restores the dialog, and new answers keep coming.
       S.histNote = errorNote('Не удалось загрузить историю — восстанавливаю…');
@@ -792,11 +879,20 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
     setStatus('Отправляю…');
     const epoch = S.epoch;
     try {
-      const conv = await ensureConversation();
-      if (epoch !== S.epoch) return;
-      const r = await api(`/api/conversations/${encodeURIComponent(conv.id)}/messages`, {
-        method: 'POST', body: JSON.stringify({ text }),
-      });
+      let r = null;
+      for (let attempt = 0; !r; attempt++) {
+        const conv = await ensureConversation();
+        if (epoch !== S.epoch) return;
+        try {
+          r = await api(`/api/conversations/${encodeURIComponent(conv.id)}/messages`, {
+            method: 'POST', body: JSON.stringify({ text }), token: conv.token,
+          });
+        } catch (e) {
+          // The dialog ended (a day of silence): it moves above the separator and the text goes to a new one, once.
+          if (e.code !== 'conversation_ended' || attempt > 0 || epoch !== S.epoch) throw e;
+          if (S.conv && S.conv.id === conv.id) archiveDialog(false);
+        }
+      }
       if (epoch !== S.epoch) return; // «новый диалог» was pressed while sending: the answer belongs to the old one
       S.texts.set(r.messageId, text);
       if (S.rendered.has(r.messageId)) return; // echo already matched this bubble
@@ -821,9 +917,9 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
     }
   }
 
+  // «Новый диалог»: the current dialog stays above the separator, like one the server ended.
   function resetConversation() {
-    clearDialog();
-    greet();
+    if (S.conv || S.creating) archiveDialog(true);
     input.focus();
   }
 
