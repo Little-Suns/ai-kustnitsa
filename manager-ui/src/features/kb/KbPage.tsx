@@ -4,7 +4,7 @@ import { Button, Chip } from '../../ui'
 import { api } from '../../api/client'
 import type { KbArticle, KbReview } from '../../api/types'
 import { useNow, usePolling, useStoredState } from '../../lib/hooks'
-import { formatAgo, formatDateTime, plural, shortId } from '../../lib/format'
+import { formatAgo, formatDateTime, plural, safeHref, shortId } from '../../lib/format'
 import { Badge, Empty, ErrorNote, Freshness, Loading, Section } from '../../components/parts'
 import { useSignature } from '../../app/signature'
 
@@ -142,7 +142,7 @@ function ReviewRow({ r, now, onChanged }: { r: KbReview; now: number; onChanged:
     setBusy(true); setError(null)
     try { await f(); onChanged() } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
-  const conflictLink = /^https?:\/\//.test(r.conflictUrl)
+  const conflictLink = /^https?:\/\//.test(r.conflictUrl) ? safeHref(r.conflictUrl) : undefined // kb:// ids stay text
   return (
     <li className="py-3 flex flex-col gap-3 min-w-0">
       <div className="grid gap-2 md:grid-cols-2 min-w-0">
@@ -154,7 +154,7 @@ function ReviewRow({ r, now, onChanged }: { r: KbReview; now: number; onChanged:
         <div className="rounded-ctl border border-line p-3 min-w-0">
           <p className="text-micro text-fg-3 mb-1 truncate">
             Сейчас в базе · {conflictLink
-              ? <a href={r.conflictUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">{r.conflictTitle}</a>
+              ? <a href={conflictLink} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">{r.conflictTitle}</a>
               : r.conflictTitle}
           </p>
           <p className="text-ui text-fg-2 break-words whitespace-pre-line line-clamp-6">{r.conflictText}</p>
