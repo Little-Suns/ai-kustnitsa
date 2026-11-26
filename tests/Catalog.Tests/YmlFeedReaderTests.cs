@@ -100,4 +100,29 @@ public sealed class YmlFeedReaderTests
         Assert.Equal(["12 мес."], parsed["Срок действия"]);
         Assert.Contains("Русская версия", json); // Cyrillic is not \u-escaped
     }
+
+    [Theory]
+    [InlineData("690,30", "690.30")]
+    [InlineData("690.30", "690.30")]
+    [InlineData("12 345,67", "12345.67")]
+    [InlineData("1,234.50", "1234.50")]
+    [InlineData("17080", "17080")]
+    public void Price_with_a_decimal_comma_is_not_multiplied_by_100(string text, string expected)
+    {
+        var offer = ReadSingle($"""<offer id="1" available="true"><name>X</name><price>{text}</price></offer>""");
+
+        Assert.Equal(decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture), offer.Price);
+    }
+
+    [Fact]
+    public void Offer_without_available_attribute_is_available_as_yml_says()
+    {
+        Assert.True(ReadSingle("""<offer id="1"><name>X</name><price>10</price></offer>""").Available);
+        Assert.False(ReadSingle("""<offer id="1" available="false"><name>X</name><price>10</price></offer>""").Available);
+    }
+
+    private static FeedOffer ReadSingle(string offerXml) =>
+        YmlFeedReader.Read(new MemoryStream(Encoding.UTF8.GetBytes($"<yml_catalog><shop><offers>{offerXml}</offers></shop></yml_catalog>")))
+            .OfType<FeedOffer>()
+            .Single();
 }
