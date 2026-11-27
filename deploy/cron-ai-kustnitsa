@@ -1,0 +1,2 @@
+# /etc/cron.d/ai-kustnitsa (docs/stand.md): daily Postgres dump at 03:30, 7 days kept. Quote PDFs live in the DB.
+30 3 * * * root cd /opt/ai-kustnitsa && docker compose exec -T postgres pg_dump -U postgres -Fc softline > /root/backups/ai-kustnitsa-$(date +\%F).dump && find /root/backups -name 'ai-kustnitsa-*.dump' -mtime +7 -delete

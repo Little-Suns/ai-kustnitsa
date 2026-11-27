@@ -60,6 +60,8 @@ docker compose down              # -v — удалить и данные Postgre
 
 ### Стенд
 
+Развёрнутый стенд https://ai-kustnitsa.littlesuns.ru — runbook в [docs/stand.md](docs/stand.md).
+
 ```bash
 cp .env.example .env && chmod 600 .env   # заполнить секреты: openssl rand -hex 32
 docker compose up -d --build
