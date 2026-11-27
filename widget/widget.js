@@ -30,10 +30,14 @@
     // data-font="google" — Onest from Google Fonts; data-font="https://…/onest.woff2" — Onest from your own host.
     font: (ds.font || '').trim(),
     openOnLoad: ds.open === 'true',
+    // The panel can be moved by its header and resized by its edges (wide screens only); opt out per attribute.
+    draggable: ds.draggable !== 'false',
+    resizable: ds.resizable !== 'false',
   };
   const STORE_KEY = 'slchat:' + cfg.api;
   const OPEN_KEY = STORE_KEY + ':open'; // per tab (sessionStorage): a new tab does not pop the window open
   const MAX_LEN = 4000;
+  const LAYOUT_KEY = 'slchat:layout'; // panel position/size; localStorage is per page origin already
 
   // ---------- storage (localStorage may be blocked: private mode, sandboxed iframes) ----------
   const store = {
@@ -122,6 +126,21 @@ svg { display: block; flex: none; }
   width: 36px; height: 36px; border-radius: var(--r-ctl); display: grid; place-items: center; color: rgb(var(--c-fg-2));
 }
 .icon-btn:hover { background: rgb(var(--c-hover)); color: rgb(var(--c-fg)); }
+
+/* Move / resize (wide screens only; the mobile query below hides the handles). */
+.root.can-drag .head { cursor: move; touch-action: none; }
+.root.can-drag .head .icon-btn { cursor: pointer; }
+.rz { position: absolute; z-index: 2; touch-action: none; }
+.rz-n, .rz-s { left: 16px; right: 16px; height: 6px; cursor: ns-resize; }
+.rz-e, .rz-w { top: 16px; bottom: 16px; width: 6px; cursor: ew-resize; }
+.rz-n { top: 0; } .rz-s { bottom: 0; } .rz-e { right: 0; } .rz-w { left: 0; }
+.rz-nw, .rz-ne, .rz-sw, .rz-se { width: 16px; height: 16px; }
+.rz-nw { top: 0; left: 0; cursor: nwse-resize; } .rz-se { bottom: 0; right: 0; cursor: nwse-resize; }
+.rz-ne { top: 0; right: 0; cursor: nesw-resize; } .rz-sw { bottom: 0; left: 0; cursor: nesw-resize; }
+.root.gesture, .root.gesture * { user-select: none; -webkit-user-select: none; }
+@media (min-width: 481px) {
+  .root .panel.placed { left: var(--slc-x); top: var(--slc-y); right: auto; bottom: auto; width: var(--slc-w); height: var(--slc-h); }
+}
 
 .list {
   flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 16px; display: flex; flex-direction: column; gap: 10px;
@@ -217,6 +236,8 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
 
 @media (max-width: 480px) {
   .panel { inset: 0; left: 0 !important; right: 0 !important; width: 100%; height: 100%; max-height: none; border-radius: 0; border: 0; }
+  .rz { display: none; }
+  .root.can-drag .head { cursor: auto; touch-action: auto; }
   .root.open .launcher { display: none; }
   .launcher { bottom: 16px; } .left .launcher { left: 16px; } .right .launcher { right: 16px; }
   .head { padding-top: max(14px, env(safe-area-inset-top)); }
@@ -362,12 +383,13 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
     },
   });
   const sendBtn = h('button', { class: 'send', type: 'button', 'aria-label': 'Отправить', icon: 'send', disabled: true, onclick: () => submit() });
-  const panel = h('div', { class: 'panel', id: 'slc-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': cfg.title, hidden: true },
-    h('div', { class: 'head' },
+  const head = h('div', { class: 'head' },
       h('div', { class: 'avatar', icon: 'bot', 'aria-hidden': 'true' }),
       h('div', { class: 'head-text' }, h('h2', { class: 'title', text: cfg.title }), subtitle),
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Начать новый диалог', title: 'Новый диалог', icon: 'reset', onclick: () => resetConversation() }),
-      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Закрыть чат', title: 'Закрыть', icon: 'close', onclick: () => close() })),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Закрыть чат', title: 'Закрыть', icon: 'close', onclick: () => close() }));
+  const panel = h('div', { class: 'panel', id: 'slc-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': cfg.title, hidden: true },
+    head,
     list,
     h('div', { class: 'composer' },
       h('div', { class: 'field' }, input, sendBtn),
@@ -378,6 +400,117 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
   function autosize() {
     input.style.height = 'auto';
     input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+  }
+
+  // ---------- move / resize ----------
+  // Geometry is kept as {x, y, w, h} in CSS px of the viewport; null means the default CSS place (bottom corner).
+  const MIN_W = 320; const MIN_H = 400; const EDGE = 8; const SLOP = 3;
+  const narrowMq = window.matchMedia ? matchMedia('(max-width: 480px)') : null;
+  const isNarrow = () => !!(narrowMq && narrowMq.matches); // the panel is full-screen there: no move / resize
+  const layoutStore = {
+    get() {
+      try {
+        const v = JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null');
+        return v && [v.x, v.y, v.w, v.h].every(Number.isFinite) ? v : null;
+      } catch { return null; }
+    },
+    set(v) { try { if (v) localStorage.setItem(LAYOUT_KEY, JSON.stringify(v)); else localStorage.removeItem(LAYOUT_KEY); } catch { /* ignore */ } },
+  };
+  let layout = (cfg.draggable || cfg.resizable) ? layoutStore.get() : null;
+
+  function viewport() {
+    const de = document.documentElement;
+    return { w: Math.min(window.innerWidth, de.clientWidth || window.innerWidth), h: Math.min(window.innerHeight, de.clientHeight || window.innerHeight) };
+  }
+
+  // Fits a rectangle into the viewport: size within [min, viewport - margins], then position so it is fully visible.
+  function clampRect(r) {
+    const v = viewport();
+    const w = Math.round(Math.min(Math.max(r.w, MIN_W), v.w - 2 * EDGE));
+    const h = Math.round(Math.min(Math.max(r.h, MIN_H), v.h - 2 * EDGE));
+    const x = Math.round(Math.max(EDGE, Math.min(r.x, v.w - w - EDGE)));
+    const y = Math.round(Math.max(EDGE, Math.min(r.y, v.h - h - EDGE)));
+    return { x, y, w, h };
+  }
+
+  function placePanel(r) {
+    const s = panel.style;
+    if (!r) { panel.classList.remove('placed'); ['--slc-x', '--slc-y', '--slc-w', '--slc-h'].forEach((k) => s.removeProperty(k)); return; }
+    s.setProperty('--slc-x', r.x + 'px'); s.setProperty('--slc-y', r.y + 'px');
+    s.setProperty('--slc-w', r.w + 'px'); s.setProperty('--slc-h', r.h + 'px');
+    panel.classList.add('placed');
+  }
+
+  // Applies the saved geometry clamped to the current viewport; the saved value itself is kept, so a window that
+  // grows back gets the original place again.
+  function applyLayout() { placePanel(layout && !isNarrow() ? clampRect(layout) : null); }
+
+  function resetLayout() { layout = null; layoutStore.set(null); applyLayout(); }
+
+  // One pointer gesture: listeners live on the captured element and are removed when it ends (no global listeners).
+  function gesture(el, e, onMove) {
+    if (e.button !== 0 || isNarrow()) return;
+    e.preventDefault(); // no text selection, the focus stays in the composer
+    const r = panel.getBoundingClientRect();
+    const start = { px: e.clientX, py: e.clientY, x: r.left, y: r.top, w: r.width, h: r.height };
+    let moved = false;
+    try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    root.classList.add('gesture');
+    const move = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
+      const dx = ev.clientX - start.px; const dy = ev.clientY - start.py;
+      if (!moved && Math.abs(dx) < SLOP && Math.abs(dy) < SLOP) return; // a click / double click is not a move
+      moved = true;
+      layout = clampRect(onMove(start, dx, dy));
+      placePanel(layout);
+    };
+    const end = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', end);
+      el.removeEventListener('pointercancel', end);
+      el.removeEventListener('lostpointercapture', end);
+      try { if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+      root.classList.remove('gesture');
+      if (moved) layoutStore.set(layout);
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('lostpointercapture', end);
+  }
+
+  if (cfg.draggable) {
+    root.classList.add('can-drag');
+    head.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button, a')) return; // header buttons keep working
+      gesture(head, e, (s, dx, dy) => ({ x: s.x + dx, y: s.y + dy, w: s.w, h: s.h }));
+    });
+  }
+
+  if (cfg.resizable) {
+    for (const dir of ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se']) {
+      const grip = h('div', { class: 'rz rz-' + dir, 'aria-hidden': 'true' });
+      grip.addEventListener('pointerdown', (e) => gesture(grip, e, (s, dx, dy) => {
+        const v = viewport();
+        let { x, y, w, h: ht } = s;
+        // The opposite edge stays put; the dragged edge does not leave the viewport.
+        if (dir.includes('e')) w = Math.min(s.w + dx, v.w - EDGE - s.x);
+        if (dir.includes('w')) { w = Math.min(Math.max(s.w - dx, MIN_W), s.x + s.w - EDGE); x = s.x + s.w - w; }
+        if (dir.includes('s')) ht = Math.min(s.h + dy, v.h - EDGE - s.y);
+        if (dir.includes('n')) { ht = Math.min(Math.max(s.h - dy, MIN_H), s.y + s.h - EDGE); y = s.y + s.h - ht; }
+        return { x, y, w, h: ht };
+      }));
+      panel.append(grip);
+    }
+  }
+
+  if (cfg.draggable || cfg.resizable) {
+    // Double click on the header (not on its buttons) puts the panel back to the default corner and size.
+    head.addEventListener('dblclick', (e) => { if (!e.target.closest('button, a')) resetLayout(); });
+    head.querySelector('.head-text').title = 'Двойной щелчок — вернуть окно на место';
+    window.addEventListener('resize', applyLayout);
+    applyLayout();
   }
 
   // ---------- theme ----------
