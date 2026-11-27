@@ -6,6 +6,7 @@ import type { Attachment, Message, Ticket, TicketCard } from '../../api/types'
 import { usePolling, useSessionState } from '../../lib/hooks'
 import { formatDateTime, formatTime, isActive, reasonLabel, safeHref, shortId, slotEntries, slotLabel } from '../../lib/format'
 import { Badge, ErrorNote, Freshness, Loading, Section, StatusBadge, inputClass } from '../../components/parts'
+import { Markdown } from '../../components/Markdown'
 import { useSignature } from '../../app/signature'
 import { JournalBlock } from './JournalBlock'
 
@@ -192,9 +193,10 @@ export function Dialog({ messages }: { messages: Message[] }) {
               <span className={cx(m.role === 'manager' && 'text-accent')}>{who}{m.role === 'manager' && m.author?.name && ' · менеджер'}</span>
               <time dateTime={m.createdAt} title={formatDateTime(m.createdAt)}>{formatTime(m.createdAt)}</time>
             </span>
-            <div className={cx('rounded-pop px-3.5 py-2.5 text-ui whitespace-pre-wrap break-words max-w-full',
-              m.role === 'user' ? 'bg-raised' : m.role === 'manager' ? 'bg-bubble text-fg' : 'bg-control border border-line')}>
-              {m.text}
+            <div className={cx('rounded-pop px-3.5 py-2.5 text-ui break-words max-w-full',
+              m.role === 'user' ? 'bg-raised whitespace-pre-wrap' : m.role === 'manager' ? 'bg-bubble text-fg' : 'bg-control border border-line')}>
+              {/* as in the widget: the client's text as typed, answers of the assistant and the manager as markdown */}
+              {m.role === 'user' ? m.text : <Markdown text={m.text} />}
             </div>
             {(m.attachments?.length ?? 0) > 0 && (
               <div className="flex flex-col gap-1 mt-1.5 items-end">
