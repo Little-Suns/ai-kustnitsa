@@ -118,14 +118,37 @@ public sealed class OfferPickerTests
         Assert.Equal("Нет цены в фиде", unavailable.Reason);
     }
 
+    // Organizers 27.11: a priced offer with available=false is sold — price, quote, invoice; a manager confirms delivery.
     [Fact]
-    public void Not_available_offer_is_unavailable_even_with_price()
+    public void Priced_offer_not_in_stock_matches_and_says_so()
     {
         var offers = new[] { Offer(1, "Single", 100m, available: false) };
 
         var result = OfferPicker.Pick(offers, Slots());
 
-        Assert.Equal("Нет в наличии", Assert.IsType<PickUnavailable>(result).Reason);
+        var match = Assert.IsType<PickMatch>(result);
+        Assert.Equal(100m, match.Total);
+        Assert.False(match.Offer.Available);
+    }
+
+    [Fact]
+    public void In_stock_duplicate_wins_over_cheaper_one_not_in_stock()
+    {
+        var offers = new[] { Offer(1, "Single", 90m, available: false), Offer(2, "Single", 90m) };
+
+        var result = OfferPicker.Pick(offers, Slots());
+
+        Assert.Equal(2, Assert.IsType<PickMatch>(result).Offer.Id);
+    }
+
+    [Fact]
+    public void Offer_without_price_is_still_unavailable()
+    {
+        var offers = new[] { Offer(1, "Single", 0m) };
+
+        var result = OfferPicker.Pick(offers, Slots());
+
+        Assert.Equal("Нет цены в фиде", Assert.IsType<PickUnavailable>(result).Reason);
     }
 
     [Fact]

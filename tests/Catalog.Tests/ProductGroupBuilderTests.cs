@@ -77,13 +77,9 @@ public sealed class ProductGroupBuilderTests
     }
 
     [Fact]
-    public void Card_without_sellable_variants_is_unavailable_without_prices()
+    public void Card_without_priced_variants_is_unavailable_without_prices()
     {
-        var offers = new[]
-        {
-            MDaemon(1, 5, "лицензия", 0),
-            MDaemon(2, 10, "лицензия", 5000, available: false),
-        };
+        var offers = new[] { MDaemon(1, 5, "лицензия", 0), MDaemon(2, 10, "лицензия", 0, available: false) };
 
         var card = ProductGroupBuilder.Build(7, offers, Categories);
 
@@ -92,6 +88,18 @@ public sealed class ProductGroupBuilderTests
         Assert.Null(card.PriceMin);
         Assert.Null(card.PriceMax);
         Assert.Equal("https://store.softline.ru/mdaemon/-1/", card.Url);
+    }
+
+    // Organizers 27.11: priced offers with available=false are sold, so they count for the card and its price range.
+    [Fact]
+    public void Priced_variant_not_in_stock_makes_the_card_sellable()
+    {
+        var offers = new[] { MDaemon(1, 5, "лицензия", 0), MDaemon(2, 10, "лицензия", 5000, available: false) };
+
+        var card = ProductGroupBuilder.Build(7, offers, Categories);
+
+        Assert.True(card.Available);
+        Assert.Equal((5000m, 5000m), (card.PriceMin, card.PriceMax));
     }
 
     [Fact]

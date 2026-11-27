@@ -65,7 +65,6 @@ public sealed class QuoteService(CatalogDbContext db, IOptions<QuoteOptions> opt
             var reason = offers.GetValueOrDefault(item.OfferId) switch
             {
                 null => $"Позиция {item.OfferId} не найдена в каталоге",
-                { Available: false } x => $"Позиция {x.Id} «{x.Name}» сейчас недоступна для заказа — уточнит менеджер",
                 { Price: <= 0 } x => $"У позиции {x.Id} «{x.Name}» нет цены — уточнит менеджер",
                 _ => null,
             };
@@ -109,7 +108,9 @@ public sealed class QuoteService(CatalogDbContext db, IOptions<QuoteOptions> opt
         var number = $"{o.NumberPrefix}-{today:yyyyMMdd}-{seq.ToString("D4", CultureInfo.InvariantCulture)}";
         var validUntil = today.AddDays(o.ValidDays);
 
-        var pdf = Render(new QuoteDocumentModel(number, today, validUntil, input.CustomerName, PaymentText(input.Payment), totals), o);
+        var outOfStock = merged.Any(m => !offers[m.OfferId].Available);
+        var pdf = Render(new QuoteDocumentModel(number, today, validUntil, input.CustomerName, PaymentText(input.Payment), totals,
+            outOfStock), o);
 
         var quote = new Quote
         {

@@ -96,6 +96,9 @@ public static class ToolEndpoints
             qty = m.Qty,
             total = m.Total,
             url = m.Offer.Url,
+            // available=false in the feed: still sold at this price, a manager confirms stock and delivery dates.
+            in_stock = m.Offer.Available ? (bool?)null : false,
+            delivery = m.Offer.Available ? null : OutOfStockNote,
             adjusted = NullIfEmpty(m.Adjusted),
             ignored_slots = NullIfEmpty(m.Ignored),
         },
@@ -206,4 +209,6 @@ public static class ToolEndpoints
     };
 
     private static IReadOnlyList<string>? NullIfEmpty(IReadOnlyList<string> list) => list.Count == 0 ? null : list;
+
+    public const string OutOfStockNote = "Нет на складе: цена действует, КП можно оформить, наличие и срок поставки подтвердит менеджер";
 }

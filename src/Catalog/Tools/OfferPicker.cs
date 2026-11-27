@@ -15,7 +15,7 @@ public sealed record PickMatch(GroupOffer Offer, int Qty, decimal Total, string?
 public sealed record PickNeed(IReadOnlyList<NeedParam> Need, IReadOnlyList<string> More, int Remaining, decimal? PriceMin,
     decimal? PriceMax, IReadOnlyList<string> Adjusted, IReadOnlyList<string> Ignored) : PickResult;
 
-// The fitting variant exists but has no price or is not available: the agent hands off to a manager.
+// The fitting variant exists but has no price: the agent hands off to a manager.
 public sealed record PickUnavailable(GroupOffer Offer, string Reason, IReadOnlyList<string> Adjusted) : PickResult;
 
 // No variant fits: unknown key, or a slot contradicts all variants still left (Slot, with the values that are left).
@@ -287,8 +287,7 @@ public static partial class OfferPicker
     {
         if (!ProductGroupBuilder.IsSellable(offer))
         {
-            var reason = offer.Available ? "Нет цены в фиде" : "Нет в наличии";
-            return new PickUnavailable(offer, reason, adjusted);
+            return new PickUnavailable(offer, "Нет цены в фиде", adjusted);
         }
 
         // A node band ("10–14 узлов") is priced per node: the quantity is the node count, nodes ?? qty ?? band.Min,
@@ -331,7 +330,8 @@ public static partial class OfferPicker
     }
 
     private static GroupOffer Cheapest(IEnumerable<GroupOffer> candidates) =>
-        candidates.OrderByDescending(ProductGroupBuilder.IsSellable).ThenBy(c => c.Price).ThenBy(c => c.Id).First();
+        candidates.OrderByDescending(ProductGroupBuilder.IsSellable).ThenByDescending(c => c.Available).ThenBy(c => c.Price)
+            .ThenBy(c => c.Id).First();
 
     // "50", "50 пользователей", "1 000" -> 50 / 1000.
     public static int? ParseCount(string text) =>
