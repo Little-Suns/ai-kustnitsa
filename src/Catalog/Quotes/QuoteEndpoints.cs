@@ -12,7 +12,9 @@ public sealed record CreateQuoteRequest(
     List<CreateQuoteItem>? Items,
     [property: JsonPropertyName("customer_name")] string? CustomerName,
     string? Payment,
-    [property: JsonPropertyName("idempotency_key")] string? IdempotencyKey = null);
+    [property: JsonPropertyName("idempotency_key")] string? IdempotencyKey = null,
+    [property: JsonPropertyName("inn")] string? Inn = null,
+    [property: JsonPropertyName("kpp")] string? Kpp = null);
 
 public static class QuoteEndpoints
 {
@@ -74,6 +76,24 @@ public static class QuoteEndpoints
             return (null, Error($"customer_name is longer than {MaxCustomerName} characters"));
         }
 
+        // ИНН/КПП are optional (a person may have none), but a given one must be real: it goes into «Заказчик».
+        var inn = string.IsNullOrWhiteSpace(request.Inn) ? null : request.Inn.Replace(" ", "").Trim();
+        if (inn is not null && !Requisites.IsValidInn(inn))
+        {
+            return (null, Error("inn: ИНН — 10 цифр у организации или 12 у ИП и физлица, контрольная сумма не сходится; переспросите клиента"));
+        }
+
+        var kpp = string.IsNullOrWhiteSpace(request.Kpp) ? null : request.Kpp.Replace(" ", "").Trim().ToUpperInvariant();
+        if (kpp is not null && inn is not { Length: 10 })
+        {
+            return (null, Error("kpp: КПП бывает только у организации — с ИНН из 10 цифр"));
+        }
+
+        if (kpp is not null && !Requisites.IsValidKpp(kpp))
+        {
+            return (null, Error("kpp: КПП — 9 символов (цифры, 5–6-й могут быть латинскими буквами); переспросите клиента"));
+        }
+
         var idempotencyKey = string.IsNullOrWhiteSpace(request.IdempotencyKey) ? null : request.IdempotencyKey.Trim();
         if (idempotencyKey is { Length: > MaxIdempotencyKey })
         {
@@ -118,7 +138,7 @@ public static class QuoteEndpoints
 
         return errors.Count > 0
             ? (null, Rejected("Некорректные позиции", errors))
-            : (new QuoteInput(parsed, customer, payment, idempotencyKey), null);
+            : (new QuoteInput(parsed, customer, payment, idempotencyKey, inn, kpp), null);
     }
 
     private static object Created(QuoteCreated c) => new

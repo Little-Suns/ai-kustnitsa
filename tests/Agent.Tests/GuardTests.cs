@@ -150,6 +150,27 @@ public sealed class QuoteGuardTests
         Assert.Equal("ООО Ромашка", (string?)QuoteGuard.Check(args, state).Request!["customer_name"]);
     }
 
+    // T-534: ИНН/КПП of the customer reach create_quote from the arguments or the dialog slots; empty ones are not sent.
+    [Fact]
+    public void Inn_and_kpp_come_from_args_or_slots()
+    {
+        var state = StateWithMatch();
+        state.MergeSlots(new JsonObject { ["customer_name"] = "ООО Ромашка", ["inn"] = "7707083893", ["kpp"] = "773601001" });
+
+        var fromSlots = QuoteGuard.Check(JsonNode.Parse("""{"items":[{"offer_id":555,"qty":1}]}""")!.AsObject(), state).Request!;
+        Assert.Equal(("7707083893", "773601001"), ((string?)fromSlots["inn"], (string?)fromSlots["kpp"]));
+
+        var fromArgs = QuoteGuard.Check(JsonNode.Parse("""{"items":[{"offer_id":555,"qty":1}],"inn":"500100732259","kpp":""}""")!.AsObject(),
+            StateWithMatch()).Error;
+        Assert.Contains("customer_name", fromArgs);
+
+        state = StateWithMatch();
+        state.MergeSlots(new JsonObject { ["customer_name"] = "ИП Иванов" });
+        var request = QuoteGuard.Check(JsonNode.Parse("""{"items":[{"offer_id":555,"qty":1}],"inn":"500100732259","kpp":""}""")!.AsObject(), state).Request!;
+        Assert.Equal("500100732259", (string?)request["inn"]);
+        Assert.False(request.ContainsKey("kpp"));
+    }
+
     [Fact]
     public void Empty_items_are_rejected() =>
         Assert.NotNull(QuoteGuard.Check(new JsonObject(), StateWithMatch()).Error);

@@ -77,6 +77,21 @@ public static class QuoteGuard
             ["customer_name"] = customer,
             ["payment"] = payment,
         };
+
+        // ИНН/КПП for «Заказчик» (T-534): Catalog validates them; empty ones are left out.
+        foreach (var key in (string[])["inn", "kpp"])
+        {
+            var value = DialogState.Str(args[key])?.Trim();
+            if (string.IsNullOrEmpty(value))
+            {
+                value = state.Slots.GetValueOrDefault(key)?.Trim();
+            }
+
+            if (!string.IsNullOrEmpty(value))
+            {
+                request[key] = value;
+            }
+        }
         return new QuoteCheck(request, null, Sign(normalized, customer, payment));
     }
 
