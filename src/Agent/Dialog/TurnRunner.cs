@@ -86,6 +86,10 @@ public sealed class TurnRunner(
         "полученным данным, без новых вызовов инструментов; если данных не хватает — задай уточняющий вопрос или предложи " +
         "передать вопрос менеджеру.";
 
+    private const string EmptyAnswerInstruction =
+        "Служебное сообщение: инструменты сейчас недоступны. Напиши ответ клиенту обычным текстом по уже полученным " +
+        "данным: варианты с ценами из ответов инструментов или уточняющий вопрос.";
+
     public async Task<TurnOutcome> RunAsync(TurnInput input, Func<TurnEvent, Task> emit, CancellationToken requestAborted)
     {
         var o = options.Value;
@@ -238,6 +242,17 @@ public sealed class TurnRunner(
             }
         }
 
+        // An empty answer without a handoff (the model asked for a tool after tools went off, or returned nothing): one
+        // text-only retry, otherwise the client would get only the no-price phrase or the generic fallback below.
+        if (text.Length == 0 && outcome.Handoffs.Count == 0)
+        {
+            logger.LogWarning("Turn {TurnId}: empty answer, asking again for text", input.TurnId);
+            messages.Add(new ChatMessage(ServiceRole, EmptyAnswerInstruction));
+            var retry = await chat.GetResponseAsync(messages, ChatOptions(toolsAllowed: false), ct);
+            outcome.Add(usageCalculator.From(retry));
+            text = retry.Text.Trim();
+        }
+
         text = await CheckPricesAsync(chat, messages, text, state, outcome, ct);
 
         // Hard rule: no price / not available -> the template phrase and a manager.
@@ -329,6 +344,7 @@ public sealed class TurnRunner(
             AllowMultipleToolCalls = toolsAllowed ? true : null,
             Temperature = o.Temperature,
             MaxOutputTokens = o.MaxOutputTokens,
+            Reasoning = o.ReasoningEffort is { } effort ? new ReasoningOptions { Effort = effort } : null,
         };
     }
 

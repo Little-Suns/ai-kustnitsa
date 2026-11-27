@@ -266,6 +266,39 @@ public sealed class HardeningTurnTests(PostgresFixture postgres) : IAsyncLifetim
         Assert.DoesNotContain(events, e => e.GetProperty("type").GetString() == "error");
     }
 
+    // T-511, stand 27.11: tools went off on the limit, the model answered with a tool call instead of text, and the client
+    // got only the no-price phrase. An empty answer gets one more text-only request.
+    [Fact]
+    public async Task Empty_answer_after_the_tool_limit_is_asked_again_as_text()
+    {
+        await _host.DisposeAsync();
+        _host = new AgentHost(postgres, new Dictionary<string, string?> { ["Agent:MaxToolSteps"] = "1" });
+        _host.CatalogTool("search_products", new { mode = "fulltext", results = new[] { new { group_id = "1", url = "https://store.softline.ru/x/" } } });
+        _host.Model(
+            Completions.Tool("search_products", new { query = "антивирус" }),
+            Completions.Tool("search_products", new { query = "ещё антивирус" }),
+            Completions.Text("Нашёл антивирусы. Сколько компьютеров нужно защитить?"));
+
+        var events = await _host.TurnAsync(_conversation, "Нужен антивирус");
+
+        Assert.Equal(3, _host.ModelRequests().Count);
+        Assert.Equal("Нашёл антивирусы. Сколько компьютеров нужно защитить?", Final(events, "message").GetProperty("text").GetString());
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("Low", "low")]
+    public async Task Reasoning_effort_goes_to_the_model_only_when_set(string? setting, string? expected)
+    {
+        await _host.DisposeAsync();
+        _host = new AgentHost(postgres, new Dictionary<string, string?> { ["Agent:ReasoningEffort"] = setting });
+        _host.Model(Completions.Text("Здравствуйте! Что подобрать?"));
+
+        await _host.TurnAsync(_conversation, "Привет");
+
+        Assert.Equal(expected, (string?)_host.ModelRequests().Single()["reasoning_effort"]);
+    }
+
     private static JsonElement Final(List<JsonElement> events, string type) =>
         Assert.Single(events, e => e.GetProperty("type").GetString() == type);
 
