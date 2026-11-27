@@ -46,8 +46,10 @@ app.MapPost("/admin/import-feed", async (FeedImporter importer, CancellationToke
 });
 
 // Download Feed:Url and import it (what the scheduled refresh does). Any failure keeps the current catalog.
-app.MapPost("/admin/refresh-feed", async (FeedRefresher refresher, CancellationToken ct) =>
+// Runs to the end even if the caller disconnects (curl Ctrl-C, proxy timeout): only shutdown cancels the import.
+app.MapPost("/admin/refresh-feed", async (FeedRefresher refresher, IHostApplicationLifetime lifetime) =>
 {
+    var ct = lifetime.ApplicationStopping;
     try
     {
         return Results.Ok(await refresher.RefreshAsync(ct));

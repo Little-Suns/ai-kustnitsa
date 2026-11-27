@@ -13,6 +13,9 @@ public sealed class FeedRefresher(FeedImporter importer, IOptions<FeedOptions> o
 {
     public const double MinOfferShare = 0.9;
 
+    // Download + import, one at a time: the importer's own gate is taken only after the download.
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
     // After the startup snapshot import has taken the importer (it starts at once on an empty database).
     private static readonly TimeSpan StartupDelay = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan BusyRetryDelay = TimeSpan.FromMinutes(5);
@@ -30,6 +33,11 @@ public sealed class FeedRefresher(FeedImporter importer, IOptions<FeedOptions> o
         Timeout = Timeout.InfiniteTimeSpan,
     };
 
+    // A restart or deploy does not re-import a fresh catalog: the first refresh waits for the rest of the period since
+    // the last import, but not less than StartupDelay; unknown last import — StartupDelay.
+    public static TimeSpan FirstDelay(TimeSpan? sinceLastImport, TimeSpan period) =>
+        sinceLastImport is { } age && period - age > StartupDelay ? period - age : StartupDelay;
+
     public async Task<FeedImportResult> RefreshAsync(CancellationToken ct)
     {
         var url = options.Value.Url;
@@ -38,11 +46,23 @@ public sealed class FeedRefresher(FeedImporter importer, IOptions<FeedOptions> o
             throw new FeedNotAvailableException($"{FeedOptions.Section}:Url is not configured");
         }
 
-        if (importer.IsRunning)
+        if (importer.IsRunning || !await _gate.WaitAsync(0, ct))
         {
             throw new FeedImportInProgressException();
         }
 
+        try
+        {
+            return await DownloadAndImportAsync(url, ct);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task<FeedImportResult> DownloadAndImportAsync(string url, CancellationToken ct)
+    {
         var download = Path.Combine(Path.GetTempPath(), $"feed-{Guid.NewGuid():N}");
         var file = download;
         try
@@ -53,8 +73,7 @@ public sealed class FeedRefresher(FeedImporter importer, IOptions<FeedOptions> o
                 timeout.CancelAfter(DownloadTimeout);
                 using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
                 response.EnsureSuccessStatusCode();
-                await using var target = File.Create(download);
-                await response.Content.CopyToAsync(target, timeout.Token);
+                await CopyCappedAsync(response, download, timeout.Token);
             }
 
             // YmlFeedReader picks gzip by the file extension.
@@ -69,6 +88,31 @@ public sealed class FeedRefresher(FeedImporter importer, IOptions<FeedOptions> o
         {
             File.Delete(download);
             File.Delete(file);
+        }
+    }
+
+    private async Task CopyCappedAsync(HttpResponseMessage response, string path, CancellationToken ct)
+    {
+        var max = (long)options.Value.MaxDownloadMegabytes * 1024 * 1024;
+        var tooLarge = $"Feed is larger than {FeedOptions.Section}:MaxDownloadMegabytes = {options.Value.MaxDownloadMegabytes}";
+        if (response.Content.Headers.ContentLength > max)
+        {
+            throw new InvalidDataException(tooLarge);
+        }
+
+        await using var source = await response.Content.ReadAsStreamAsync(ct);
+        await using var target = File.Create(path);
+        var buffer = new byte[1 << 16];
+        long total = 0;
+        int read;
+        while ((read = await source.ReadAsync(buffer, ct)) > 0)
+        {
+            if ((total += read) > max)
+            {
+                throw new InvalidDataException(tooLarge); // no Content-Length or a wrong one
+            }
+
+            await target.WriteAsync(buffer.AsMemory(0, read), ct);
         }
     }
 
@@ -89,8 +133,23 @@ public sealed class FeedRefresher(FeedImporter importer, IOptions<FeedOptions> o
         }
 
         var period = TimeSpan.FromHours(o.RefreshHours);
-        logger.LogInformation("Feed refresh from {Url} every {Hours} h, first in {Delay}", o.Url, o.RefreshHours, StartupDelay);
-        var delay = StartupDelay;
+        TimeSpan? sinceLastImport = null;
+        try
+        {
+            sinceLastImport = await importer.LastImportAgeAsync(stoppingToken);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Last feed import time is not available");
+        }
+
+        var delay = FirstDelay(sinceLastImport, period);
+        logger.LogInformation("Feed refresh from {Url} every {Hours} h, last import {Since} ago, first refresh in {Delay}",
+            o.Url, o.RefreshHours, sinceLastImport?.ToString(@"d\.hh\:mm") ?? "unknown", delay);
         while (true)
         {
             try

@@ -69,8 +69,9 @@ docker compose exec catalog bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "PO
 
 ### Обновление фида
 
-Catalog сам берёт живой фид (`FEED_URL`, по умолчанию `https://store.softline.ru/feeds/Mindbox.yml.gz`) через 2 мин
-после старта и затем раз в сутки; снапшот из `materials/feed` грузится только в пустую базу. Если фид не скачался,
+Catalog сам берёт живой фид (`FEED_URL`, по умолчанию `https://store.softline.ru/feeds/Mindbox.yml.gz`) раз в сутки
+от последнего импорта (деплой не перезаливает свежий каталог; в логе при старте — «last import … ago, first refresh
+in …»); снапшот из `materials/feed` грузится только в пустую базу. Если фид не скачался,
 не разобрался или в нём меньше 90 % текущих позиций — каталог остаётся прежним. Проверить:
 
 ```bash

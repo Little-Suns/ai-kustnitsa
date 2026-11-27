@@ -26,6 +26,9 @@ public sealed class FeedOptions
 
     // Refresh period; the first refresh runs shortly after startup. 0 = only by hand (POST /admin/refresh-feed).
     public double RefreshHours { get; set; } = 24;
+
+    // Cap of the downloaded (compressed) feed; the live one is ~6 MB.
+    public int MaxDownloadMegabytes { get; set; } = 100;
 }
 
 public sealed record FeedImportResult(
@@ -64,6 +67,17 @@ public sealed class FeedImporter(IConfiguration configuration, IOptions<FeedOpti
     public bool IsRunning => _gate.CurrentCount == 0;
 
     public string? FeedPath => options.Value.Path;
+
+    // Time since the last import: it runs a manual ANALYZE of offers after commit, autovacuum sets last_autoanalyze
+    // instead. Null when unknown (no import yet, statistics reset after a crash).
+    public async Task<TimeSpan?> LastImportAgeAsync(CancellationToken ct)
+    {
+        await using var conn = await OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(
+            "SELECT now() - last_analyze FROM pg_stat_user_tables WHERE schemaname = @schema AND relname = 'offers'", conn);
+        cmd.Parameters.AddWithValue("schema", CatalogDbContext.Schema);
+        return await cmd.ExecuteScalarAsync(ct) is TimeSpan age ? age : null;
+    }
 
     public async Task<bool> HasOffersAsync(CancellationToken ct)
     {
@@ -129,10 +143,20 @@ public sealed class FeedImporter(IConfiguration configuration, IOptions<FeedOpti
             // Same transaction: readers never see new offers with stale cards.
             var cards = await ProductGroupsRebuilder.RebuildAsync(conn, tx, LoadRussianVendors(), ct);
 
+            // Counted before commit: nothing after the commit may fail the call, the new catalog is already live.
+            var result = await CountAsync(conn, tx, duplicates, cards, ct);
             await tx.CommitAsync(ct);
-            await ExecuteAsync(conn, null, $"ANALYZE {Categories}; ANALYZE {Offers}; ANALYZE {ProductGroups};", ct);
+            try
+            {
+                // Also the import timestamp: pg_stat_user_tables.last_analyze of offers (LastImportAgeAsync).
+                await ExecuteAsync(conn, null, $"ANALYZE {Categories}; ANALYZE {Offers}; ANALYZE {ProductGroups};", ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "ANALYZE after the feed import failed, the import itself is committed");
+            }
 
-            var result = await CountAsync(conn, duplicates, cards, sw.Elapsed, ct);
+            result = result with { ElapsedSeconds = Math.Round(sw.Elapsed.TotalSeconds, 1) };
             logger.LogInformation(
                 "Feed import done in {Elapsed:F1}s: {Categories} categories, {Offers} offers, {Groups} distinct group_id " +
                 "(+{WithoutGroup} offers without group_id), {AvailableWithPrice} available with price > 0, {Duplicates} duplicate ids skipped, " +
@@ -338,7 +362,8 @@ public sealed class FeedImporter(IConfiguration configuration, IOptions<FeedOpti
         }
     }
 
-    private async Task<FeedImportResult> CountAsync(NpgsqlConnection conn, int duplicates, int cards, TimeSpan elapsed, CancellationToken ct)
+    private static async Task<FeedImportResult> CountAsync(
+        NpgsqlConnection conn, NpgsqlTransaction tx, int duplicates, int cards, CancellationToken ct)
     {
         await using var cmd = new NpgsqlCommand(
             $"""
@@ -348,7 +373,7 @@ public sealed class FeedImporter(IConfiguration configuration, IOptions<FeedOpti
                     count(*) FILTER (WHERE group_id IS NULL),
                     count(*) FILTER (WHERE available AND price > 0)
              FROM {Offers}
-             """, conn);
+             """, conn, tx);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         await r.ReadAsync(ct);
         return new FeedImportResult(
@@ -359,7 +384,7 @@ public sealed class FeedImporter(IConfiguration configuration, IOptions<FeedOpti
             AvailableWithPrice: (int)r.GetInt64(4),
             DuplicatesSkipped: duplicates,
             ProductGroups: cards,
-            ElapsedSeconds: Math.Round(elapsed.TotalSeconds, 1));
+            ElapsedSeconds: 0);
     }
 
     private async Task<NpgsqlConnection> OpenAsync(CancellationToken ct)

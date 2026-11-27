@@ -5,6 +5,7 @@ using System.Text;
 using Catalog.Feed;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Testcontainers.PostgreSql;
 using WireMock.RequestBuilders;
@@ -85,6 +86,64 @@ public sealed class FeedRefreshTests(FeedRefreshFixture fx) : IClassFixture<Feed
         Assert.Equal(9, await fx.ScalarAsync("SELECT count(*) FROM catalog.offers"));
     }
 
+    [Fact]
+    public async Task Second_refresh_while_one_downloads_is_409()
+    {
+        await LoadBaselineAsync();
+        fx.Serve(FeedRefreshFixture.Feed(12, firstId: 1001), delay: TimeSpan.FromSeconds(3));
+        var requestsBefore = fx.Server.LogEntries.Count();
+
+        var first = fx.RefreshAsync();
+        // The first refresh is now waiting for the slow download, before the importer's own gate.
+        // (WireMock logs a request only after responding, so the log cannot tell when it arrived.)
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        var second = await fx.RefreshAsync();
+
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await first).StatusCode);
+        Assert.Equal(requestsBefore + 1, fx.Server.LogEntries.Count()); // the second one did not download
+    }
+
+    [Fact]
+    public async Task Download_over_the_size_cap_keeps_the_catalog_and_removes_the_temp_file()
+    {
+        await LoadBaselineAsync();
+        var body = new byte[FeedRefreshFixture.MaxDownloadMegabytes * 1024 * 1024 + 1];
+        Random.Shared.NextBytes(body);
+        fx.Serve(body);
+
+        var response = await fx.RefreshAsync();
+
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+        Assert.Contains("MaxDownloadMegabytes", await response.Content.ReadAsStringAsync());
+        await AssertBaselineKeptAsync();
+        Assert.Empty(Directory.GetFiles(Path.GetTempPath(), "feed-*"));
+    }
+
+    [Fact]
+    public async Task Last_import_age_comes_from_the_post_import_analyze()
+    {
+        await LoadBaselineAsync();
+
+        var age = await fx.Services.GetRequiredService<FeedImporter>().LastImportAgeAsync(CancellationToken.None);
+
+        Assert.NotNull(age);
+        Assert.InRange(age.Value, TimeSpan.Zero, TimeSpan.FromMinutes(1));
+    }
+
+    [Theory]
+    [InlineData(null, 2)]          // never imported (or stats reset): soon after startup
+    [InlineData(1.0, 23 * 60)]     // imported an hour ago: the rest of the 24 h period
+    [InlineData(23.99, 2)]         // the period is almost over: not earlier than the startup delay
+    [InlineData(30.0, 2)]          // overdue
+    public void First_refresh_waits_for_the_rest_of_the_period(double? hoursSinceImport, int expectedMinutes)
+    {
+        var delay = FeedRefresher.FirstDelay(
+            hoursSinceImport is { } h ? TimeSpan.FromHours(h) : null, TimeSpan.FromHours(24));
+
+        Assert.Equal(TimeSpan.FromMinutes(expectedMinutes), delay);
+    }
+
     private async Task LoadBaselineAsync()
     {
         // Deleted first so the baseline loads whatever the previous test left (the share guard compares with it).
@@ -104,6 +163,7 @@ public sealed class FeedRefreshTests(FeedRefreshFixture fx) : IClassFixture<Feed
 public sealed class FeedRefreshFixture : IAsyncLifetime
 {
     public const string FeedPath = "/feeds/Mindbox.yml.gz";
+    public const int MaxDownloadMegabytes = 1;
 
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("pgvector/pgvector:pg17")
         .WithDatabase("softline")
@@ -123,17 +183,25 @@ public sealed class FeedRefreshFixture : IAsyncLifetime
             b.UseSetting("Feed:ImportOnStartup", "false");
             b.UseSetting("Feed:Url", Server.Url + FeedPath);
             b.UseSetting("Feed:RefreshHours", "0"); // no scheduled refresh: tests trigger it by hand
+            b.UseSetting("Feed:MaxDownloadMegabytes", MaxDownloadMegabytes.ToString());
             b.UseSetting("Search:IndexIntervalSeconds", "3600");
         });
         _client = _factory.CreateClient();
     }
 
-    public void Serve(byte[] body)
+    public IServiceProvider Services => _factory.Services;
+
+    public void Serve(byte[] body, TimeSpan? delay = null)
     {
         Server.ResetMappings();
-        Server.Given(Request.Create().WithPath(FeedPath).UsingGet())
-            // As store.softline.ru: the .gz file itself, labelled Content-Encoding: gzip.
-            .RespondWith(Response.Create().WithStatusCode(HttpStatusCode.OK).WithHeader("Content-Encoding", "gzip").WithBody(body));
+        // As store.softline.ru: the .gz file itself, labelled Content-Encoding: gzip.
+        var response = Response.Create().WithStatusCode(HttpStatusCode.OK).WithHeader("Content-Encoding", "gzip").WithBody(body);
+        if (delay is not null)
+        {
+            response = response.WithDelay(delay.Value);
+        }
+
+        Server.Given(Request.Create().WithPath(FeedPath).UsingGet()).RespondWith(response);
     }
 
     public Task<HttpResponseMessage> RefreshAsync() => _client.PostAsync("/admin/refresh-feed", null);
