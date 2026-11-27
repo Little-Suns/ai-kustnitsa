@@ -51,4 +51,7 @@ public sealed class AgentOptions
     /// false — as user messages, for providers / chat templates that accept a system message only first.
     /// </summary>
     public bool ServiceMessagesAsSystem { get; set; } = true;
+
+    /// <summary>Working hours of the managers: outside them a handoff says when the answer comes (T-545).</summary>
+    public ManagerHours ManagerHours { get; set; } = new();
 }

@@ -121,6 +121,7 @@ public sealed class AgentHost : WebApplicationFactory<Program>
         builder.UseSetting("services:knowledge:http:0", Knowledge.Url);
         builder.UseSetting("Agent:DeltaDelayMs", "0");
         builder.UseSetting("Agent:PublicBaseUrl", PublicBaseUrl);
+        builder.UseSetting("Agent:ManagerHours:Days", ""); // no after-hours note unless a test sets the hours
         foreach (var (key, value) in _settings)
         {
             builder.UseSetting(key, value);

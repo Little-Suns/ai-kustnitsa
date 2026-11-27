@@ -143,7 +143,11 @@ public sealed class TurnRunner(
     {
         var o = options.Value;
         var state = input.State;
-        var messages = new List<ChatMessage> { new(ChatRole.System, SystemPrompt.Build(state, input.History.Count == 0)) };
+        var afterHours = o.ManagerHours.AfterHoursNote(DateTimeOffset.UtcNow);
+        var messages = new List<ChatMessage>
+        {
+            new(ChatRole.System, SystemPrompt.Build(state, input.History.Count == 0, afterHours is null ? null : o.ManagerHours.Label)),
+        };
         messages.AddRange(input.History.Select(ToChatMessage));
         messages.Add(new ChatMessage(ChatRole.User, ClientText.Sanitize(input.Text)));
 
@@ -304,6 +308,12 @@ public sealed class TurnRunner(
                 : "Уточните, пожалуйста, что именно вы ищете — подберу вариант по каталогу.";
         }
 
+        // A handoff outside the managers' hours: the client learns when the answer comes and may leave an e-mail (T-545).
+        if (outcome.Handoffs.Count > 0 && afterHours is not null && !text.Contains("нерабочее время", StringComparison.OrdinalIgnoreCase))
+        {
+            text += "\n\n" + afterHours;
+        }
+
         // A form (T-544) replaces the quick replies: its first field has the same choices.
         var form = ReplyForm(lastPick, requestedForm, quote, outcome);
         var buttons = form is null ? Buttons(lastPick, quote, outcome) : [];
@@ -358,6 +368,11 @@ public sealed class TurnRunner(
         await RegisterHandoffAsync(handoff, state, outcome, emit);
 
         var text = $"Передал ваш вопрос менеджеру, номер обращения {handoff.TicketId}. Менеджер ответит здесь, в этом чате.";
+        if (options.Value.ManagerHours.AfterHoursNote(DateTimeOffset.UtcNow) is { } afterHours)
+        {
+            text += "\n\n" + afterHours;
+        }
+
         await StreamTextAsync(text, emit, requestAborted);
         outcome.Outcome = "handoff";
         outcome.Final = new MessageEvent(text, null, null);
