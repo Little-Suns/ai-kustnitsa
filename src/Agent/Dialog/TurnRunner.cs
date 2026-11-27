@@ -143,6 +143,7 @@ public sealed class TurnRunner(
 
         // What happened in this turn: drives buttons, attachments and the no-price rule.
         JsonNode? lastPick = null;
+        var anyMatched = false;
         string? unavailableName = null;
         JsonObject? quote = null;
         string? quoteOutput = null;
@@ -203,6 +204,7 @@ public sealed class TurnRunner(
                     case ToolNames.PickOffer when parsed is JsonObject pick:
                         lastPick = pick;
                         var pickStatus = DialogState.Str(pick["status"]);
+                        anyMatched |= pickStatus == "match" && DialogState.Dec(pick["price"]) > 0;
                         if (pickStatus == "unavailable" || (pickStatus == "match" && DialogState.Dec(pick["price"]) is <= 0))
                         {
                             unavailableName = DialogState.Str(pick["name"]) ?? "позиция";
@@ -255,16 +257,16 @@ public sealed class TurnRunner(
 
         text = await CheckPricesAsync(chat, messages, text, state, outcome, ct);
 
-        // Hard rule: no price / not available -> the template phrase and a manager.
-        if (unavailableName is not null)
+        // Hard rule: no price / not available -> the template phrase and a manager. Not when another offer of this turn
+        // has a price: the client got priced options (stand 27.11: a handoff there silenced the agent mid-selection).
+        if (unavailableName is not null && !anyMatched)
         {
             if (!text.Contains("уточнит менеджер", StringComparison.OrdinalIgnoreCase))
             {
                 text = (text + "\n\n" + NoPricePhrase).Trim();
             }
 
-            var matched = lastPick is JsonObject lp && DialogState.Str(lp["status"]) == "match" && DialogState.Dec(lp["price"]) > 0;
-            if (outcome.Handoffs.Count == 0 && !matched)
+            if (outcome.Handoffs.Count == 0)
             {
                 var handoff = new HandoffRequest(await tickets.NextAsync(ct), HandoffReasons.NoPrice,
                     $"Нет цены или наличия: {unavailableName}. Запрос клиента: {input.Text}");
@@ -344,7 +346,6 @@ public sealed class TurnRunner(
             AllowMultipleToolCalls = toolsAllowed ? true : null,
             Temperature = o.Temperature,
             MaxOutputTokens = o.MaxOutputTokens,
-            Reasoning = o.ReasoningEffort is { } effort ? new ReasoningOptions { Effort = effort } : null,
         };
     }
 

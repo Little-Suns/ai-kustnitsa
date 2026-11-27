@@ -14,15 +14,10 @@ public sealed class AgentOptions
     /// <summary>Token budget of a turn (all model calls); when exceeded, tools are switched off and the model answers.</summary>
     public long MaxTurnTokens { get; set; } = 80_000;
 
-    public int MaxOutputTokens { get; set; } = 1500;
+    /// <summary>Includes reasoning tokens: minimax-m3.1-flash reasons at «max», 1500 cut answers to empty (T-511).</summary>
+    public int MaxOutputTokens { get; set; } = 4000;
 
     public float? Temperature { get; set; } = 0.2f;
-
-    /// <summary>
-    /// Reasoning effort sent to the model (None, Low, Medium, High, ExtraHigh); null — the provider default. Reasoning
-    /// tokens count towards <see cref="MaxOutputTokens"/>: minimax-m3.1-flash on polza.ai reasons at «max» by default.
-    /// </summary>
-    public Microsoft.Extensions.AI.ReasoningEffort? ReasoningEffort { get; set; }
 
     /// <summary>Messages of the dialog given to the model.</summary>
     public int HistoryLimit { get; set; } = 30;

@@ -89,7 +89,6 @@ services:
       <<: *internal-env
       services__catalog__http__0: http://catalog:8080
       services__knowledge__http__0: http://knowledge:8080
-      Agent__ReasoningEffort: ${AGENT_REASONING_EFFORT:-}   # None/Low/Medium/High/ExtraHigh; empty — provider default
 
   chat-gateway:
     <<: *service
