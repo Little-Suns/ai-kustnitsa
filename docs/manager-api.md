@@ -51,7 +51,7 @@
 
 Одна учётная запись из конфигурации: `Manager:Login` (по умолчанию `manager`), `Manager:Password`
 (пусто — вход выключен, `POST /login` отвечает 503). В compose пароль обязателен и задаётся в `.env`
-(`MANAGER_LOGIN`, `MANAGER_PASSWORD`, `MANAGER_SECRET`, см. README); в `Development` и в `.env.dev` — `manager` / `manager`.
+(`MANAGER_LOGIN`, `MANAGER_PASSWORD`, `MANAGER_SECRET`, см. [internals.md](internals.md#стенд)); в `Development` и в `.env.dev` — `manager` / `manager`.
 
 `POST /api/manager/login` ставит cookie `manager_session` (HttpOnly, SameSite=Strict, Path=/api/manager, `Secure` вне
 `Development` или по https; `Manager:SecureCookie=false` — снять для стенда по http) и отвечает `{expiresAt, name}` —
@@ -250,7 +250,7 @@ POST /api/manager/kb/reviews/{id}/reject {name?} → 200 (status: rejected) | 40
 
 ## curl-сценарий
 
-Стенд: `docker compose up -d --build` (нужна модель, `LLM_*` — см. README) и `curl`, `jq`.
+Стенд: `docker compose up -d --build` (нужна модель, `LLM_*` — см. [internals.md](internals.md#настройка-модели)) и `curl`, `jq`.
 Позиция без цены (MDaemon на 500 пользователей) → передача → ответ менеджера в чат → возврат агенту.
 
 ```bash

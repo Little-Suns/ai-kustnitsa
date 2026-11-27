@@ -5,7 +5,7 @@
 #   - Secrets have no defaults: without .env `docker compose config` fails and names the missing variable
 #     (.env.example lists them).
 # Local development with ports of every service on 127.0.0.1 and test secrets: docker-compose.dev.yml + .env.dev
-# (cp .env.dev .env), see README «Запуск через docker compose».
+# (cp .env.dev .env), see docs/internals.md «Запуск через docker compose».
 name: ai-kustnitsa
 
 x-logging: &logging
@@ -17,7 +17,7 @@ x-logging: &logging
 x-env: &env
   ASPNETCORE_ENVIRONMENT: Production
   ConnectionStrings__db: Host=postgres;Port=5432;Database=softline;Username=postgres;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (see .env.example)}
-  # Model provider: set LLM_* in the shell or in .env (git-ignored), see README «Настройка модели».
+  # Model provider: set LLM_* in the shell or in .env (git-ignored), see docs/internals.md «Настройка модели».
   Llm__BaseUrl: ${LLM_BASE_URL:-}
   Llm__ApiKey: ${LLM_API_KEY:-}
   Llm__ChatModel: ${LLM_CHAT_MODEL:-}

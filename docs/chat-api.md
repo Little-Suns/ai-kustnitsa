@@ -271,7 +271,7 @@ async function send(text) {
 
 ## curl-сценарий
 
-Нужна настроенная модель (`Llm__*`, см. README), иначе агент отвечает `error` `agent_error`.
+Нужна настроенная модель (`Llm__*`, см. [internals.md](internals.md#настройка-модели)), иначе агент отвечает `error` `agent_error`.
 Нужны `curl` и `jq`; стенд — `docker compose up -d --build` или `dotnet run --project src/AppHost`.
 
 ```bash

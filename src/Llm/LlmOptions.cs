@@ -56,5 +56,5 @@ public sealed class LlmOptions
             : EmbeddingModel;
 
     private static InvalidOperationException Missing(string key, string what) =>
-        new($"{SectionName}:{key} is not configured: set {what} (env {SectionName}__{key}). See README, «Настройка модели».");
+        new($"{SectionName}:{key} is not configured: set {what} (env {SectionName}__{key}). See docs/internals.md, «Настройка модели».");
 }

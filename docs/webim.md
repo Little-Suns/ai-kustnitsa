@@ -91,7 +91,7 @@
 ## Демо через мок
 
 ```bash
-# модель: LLM_* в .env (см. README) или локальный OpenAI-совместимый фейк
+# модель: LLM_* в .env (см. [internals.md](internals.md#настройка-модели)) или локальный OpenAI-совместимый фейк
 cp .env.dev .env   # мок + тестовые секреты, порты на 127.0.0.1
 docker compose --profile webim up -d --build
 open http://localhost:5106

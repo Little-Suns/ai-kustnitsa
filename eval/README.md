@@ -19,7 +19,7 @@
 # 1. «Группа в топ-5» без модели: нужен только catalog с импортированным фидом (~3 с на 495 обращений)
 dotnet run --project tools/Eval -- topk --catalog http://localhost:5101
 
-# 2. Полный прогон агента через публичный chat API (нужен стенд с моделью, см. README «Настройка модели»).
+# 2. Полный прогон агента через публичный chat API (нужен стенд с моделью, см. [docs/internals.md](../docs/internals.md#настройка-модели)).
 #    --db — та же база, что у стенда: из журнала agent.turns / agent.tool_calls берутся инструменты, проверка цен, стоимость.
 dotnet run --project tools/Eval -- run --api http://localhost:5100 \
   --db 'Host=localhost;Port=5432;Database=softline;Username=postgres;Password=postgres'
