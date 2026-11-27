@@ -47,6 +47,23 @@ public sealed record ChatButton(string Type, string Label, string? Value = null,
 
 public sealed record ChatAttachment(string Name, string Url, string? ContentType = null, long? Size = null);
 
+// A form under an assistant message (T-544): the client fills it in and the widget sends one ordinary user message
+// "Label: value; …". type: "select" (one of Options) or "text" (checked by Pattern, a JS regex; Error — its message).
+public sealed record ChatForm(string Id, string? Title, IReadOnlyList<ChatFormField> Fields, string SubmitLabel);
+
+public sealed record ChatFormField(
+    string Id,
+    string Label,
+    string Type,
+    bool Required,
+    IReadOnlyList<ChatFormOption>? Options = null,
+    string? Pattern = null,
+    string? Error = null,
+    string? Placeholder = null,
+    string? Value = null);
+
+public sealed record ChatFormOption(string Value, string Label);
+
 // Who wrote the message; set for manager messages: {role: "manager", name}.
 public sealed record MessageAuthor(string Role, string? Name);
 
@@ -58,7 +75,8 @@ public sealed record MessageDto(
     IReadOnlyList<ChatButton> Buttons,
     IReadOnlyList<ChatAttachment> Attachments,
     DateTimeOffset CreatedAt,
-    MessageAuthor? Author = null);
+    MessageAuthor? Author = null,
+    ChatForm? Form = null);
 
 public sealed record StatusEventData(Guid TurnId, string Text, string? Code = null);
 

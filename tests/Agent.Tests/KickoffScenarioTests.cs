@@ -115,6 +115,12 @@ public sealed class KickoffScenarioTests(PostgresFixture postgres, ITestOutputHe
                         _transcript.AppendLine("  [кнопки] " + string.Join(" | ", buttons.EnumerateArray().Select(b => b.GetProperty("label").GetString())));
                     }
 
+                    if (e.TryGetProperty("form", out var form))
+                    {
+                        _transcript.AppendLine("  [форма] " + string.Join(" | ", form.GetProperty("fields").EnumerateArray()
+                            .Select(f => f.GetProperty("label").GetString())));
+                    }
+
                     if (e.TryGetProperty("attachments", out var files))
                     {
                         _transcript.AppendLine("  [вложение] " + string.Join(", ", files.EnumerateArray().Select(f =>

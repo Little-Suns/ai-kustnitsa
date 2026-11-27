@@ -67,7 +67,7 @@ public sealed class TurnFlowTests(PostgresFixture postgres) : IAsyncLifetime
         var toolMessage = requests[2]["messages"]!.AsArray().Last(m => (string?)m!["role"] == "tool")!;
         Assert.Contains("45990", toolMessage["content"]!.ToString());
         Assert.Equal("50", (string?)_host.CatalogRequests("pick_offer").Single()["slots"]!["users"]);
-        Assert.Equal(7, requests[0]["tools"]!.AsArray().Count);
+        Assert.Equal(8, requests[0]["tools"]!.AsArray().Count);
 
         await using var scope = _host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AgentDbContext>();
@@ -246,12 +246,17 @@ public sealed class TurnFlowTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Need_gives_reply_buttons_and_missing_knowledge_endpoint_does_not_break_the_turn()
+    public async Task Need_gives_a_form_and_missing_knowledge_endpoint_does_not_break_the_turn()
     {
         _host.CatalogTool("pick_offer", new
         {
             status = "need", key = GroupId,
-            need = new[] { new { param = "users", label = "Число пользователей", values = new object[] { 5, 10, 25, 50 } } },
+            need = new object[]
+            {
+                new { param = "license_type", label = "Тип лицензии", values = new object[] { "Полная версия", "Продление" } },
+                new { param = "users", label = "Число пользователей", values = new object[] { 5, 10, 25, 50 } },
+                new { param = "term_months", label = "Срок, мес.", values = new object[] { 24, 36 } },
+            },
             remaining = 8, price_min = 21500, price_max = 412000,
         });
         _host.Model(
@@ -260,10 +265,20 @@ public sealed class TurnFlowTests(PostgresFixture postgres) : IAsyncLifetime
 
         var events = await _host.TurnAsync(_conversation, "Нужен MDaemon Standard, какие сроки поставки?");
 
-        var buttons = Final(events, "message").GetProperty("buttons");
-        Assert.Equal(["5 польз.", "10 польз.", "25 польз.", "50 польз."],
-            buttons.EnumerateArray().Select(b => b.GetProperty("label").GetString()));
-        Assert.Equal("На 50 пользователей", buttons[3].GetProperty("value").GetString());
+        // The form replaces the quick replies; its fields and values are exactly those of need (T-544).
+        var message = Final(events, "message");
+        Assert.False(message.TryGetProperty("buttons", out _));
+        var form = message.GetProperty("form");
+        Assert.Equal("offer_params", form.GetProperty("id").GetString());
+        var fields = form.GetProperty("fields").EnumerateArray().ToList();
+        Assert.Equal(["license_type", "users", "term_months"], fields.Select(f => f.GetProperty("id").GetString()));
+        Assert.All(fields, f => Assert.Equal("select", f.GetProperty("type").GetString()));
+        Assert.All(fields, f => Assert.True(f.GetProperty("required").GetBoolean()));
+        Assert.Equal(["Полная версия", "Продление"], Values(fields[0]));
+        Assert.Equal(["5", "10", "25", "50"], Values(fields[1]));
+        Assert.Equal(["24", "36"], Values(fields[2]));
+        Assert.Equal("Пользователей", fields[1].GetProperty("label").GetString());
+        Assert.Equal("24 мес.", fields[2].GetProperty("options")[0].GetProperty("label").GetString());
 
         var kbResult = _host.ModelRequests()[1]["messages"]!.AsArray()
             .First(m => (string?)m!["role"] == "tool")!["content"]!.ToString();
@@ -293,6 +308,57 @@ public sealed class TurnFlowTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal("agent_error", error.GetProperty("code").GetString());
         Assert.DoesNotContain(events, e => e.GetProperty("type").GetString() == "message");
     }
+
+    [Fact]
+    public async Task Create_quote_without_customer_shows_the_requisites_form_prefilled_from_slots()
+    {
+        _host.CatalogTool("pick_offer", MatchAnswer);
+        _host.Model(
+            Completions.Tool("pick_offer", new { group_id = GroupId, slots = new { users = "50" } }),
+            Completions.Text("Подходит MDaemon Standard на 50 пользователей — 45 990 ₽. Подготовить КП?"));
+        await _host.TurnAsync(_conversation, "Нужен MDaemon Standard на 50 пользователей");
+
+        _host.Model(
+            Completions.Tool("update_slots", new { slots = new { inn = "6678147298", payment = "постоплата" } }),
+            Completions.Tool("create_quote", new { items = new[] { new { offer_id = OfferId, qty = 1 } } }),
+            Completions.Text("Заполните, пожалуйста, реквизиты ниже — или напишите их текстом."));
+
+        var events = await _host.TurnAsync(_conversation, "Да, сделайте КП, ИНН 6678147298, постоплата");
+
+        Assert.Empty(_host.CatalogRequests("create_quote"));
+        var message = Final(events, "message");
+        Assert.False(message.TryGetProperty("buttons", out _)); // no «Сделать КП» next to the form
+        var form = message.GetProperty("form");
+        Assert.Equal("quote_requisites", form.GetProperty("id").GetString());
+        var fields = form.GetProperty("fields").EnumerateArray().ToDictionary(f => f.GetProperty("id").GetString()!);
+        Assert.Equal(["customer_name", "inn", "kpp", "payment"], fields.Keys);
+        Assert.False(fields["customer_name"].TryGetProperty("value", out _));
+        Assert.Equal("6678147298", fields["inn"].GetProperty("value").GetString());
+        Assert.Equal(ReplyForms.InnPattern, fields["inn"].GetProperty("pattern").GetString());
+        Assert.False(fields["kpp"].GetProperty("required").GetBoolean());
+        Assert.Equal("postpay", fields["payment"].GetProperty("value").GetString());
+        Assert.Equal(["prepay", "postpay"], Values(fields["payment"]));
+    }
+
+    [Fact]
+    public async Task Request_details_asks_only_whitelisted_fields()
+    {
+        _host.Model(
+            Completions.Tool("request_details", new { fields = new[] { "inn", "kpp", "price", "customer_name" } }),
+            Completions.Text("Заполните, пожалуйста, реквизиты ниже — или напишите их текстом."));
+
+        var events = await _host.TurnAsync(_conversation, "Хочу КП");
+
+        var form = Final(events, "message").GetProperty("form");
+        // Whitelist order, the unknown «price» dropped.
+        Assert.Equal(["customer_name", "inn", "kpp"],
+            form.GetProperty("fields").EnumerateArray().Select(f => f.GetProperty("id").GetString()));
+        var toolAnswer = _host.ModelRequests()[1]["messages"]!.AsArray().Last(m => (string?)m!["role"] == "tool")!["content"]!.ToString();
+        Assert.Contains("поля не перечисляй", toolAnswer);
+    }
+
+    private static List<string?> Values(JsonElement field) =>
+        field.GetProperty("options").EnumerateArray().Select(o => o.GetProperty("value").GetString()).ToList();
 
     private static List<string?> Statuses(List<JsonElement> events) =>
         events.Where(e => e.GetProperty("type").GetString() == "status").Select(e => e.GetProperty("code").GetString()).ToList();

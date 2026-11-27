@@ -84,7 +84,11 @@ public sealed class EventStore(GatewayDbContext db, ConversationNotifier notifie
         Deserialize<ChatButton>(m.Buttons),
         Deserialize<ChatAttachment>(m.Attachments),
         m.CreatedAt,
-        m.Role == ChatRoles.Manager ? new MessageAuthor(ChatRoles.Manager, m.AuthorName) : null);
+        m.Role == ChatRoles.Manager ? new MessageAuthor(ChatRoles.Manager, m.AuthorName) : null,
+        m.Form is null ? null : JsonSerializer.Deserialize<ChatForm>(m.Form, ChatJson.Options));
+
+    public static string? SerializeForm(ChatForm? form) =>
+        form is { Fields.Count: > 0 } ? JsonSerializer.Serialize(form, ChatJson.Options) : null;
 
     public static string? SerializeList<T>(IReadOnlyList<T>? items) =>
         items is { Count: > 0 } ? JsonSerializer.Serialize(items, ChatJson.Options) : null;

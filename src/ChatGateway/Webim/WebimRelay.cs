@@ -20,6 +20,7 @@ public sealed class WebimRelay(
 {
     private const int BatchSize = 100;
     private const int MaxStoredButtons = 50;
+    private const int MaxFormButtons = 8;
 
     private readonly Lock _gate = new();
     private readonly Dictionary<long, Task> _loops = new();
@@ -256,6 +257,12 @@ public sealed class WebimRelay(
             text += $"\n{link.Label}: {link.Url}";
         }
 
+        // Webim has no forms (T-544): the fields go into the text, the first choice into the keyboard.
+        if (message.Form is { } form)
+        {
+            text += "\n\n" + FormText(form);
+        }
+
         if (!string.IsNullOrWhiteSpace(text))
         {
             await client.SendTextAsync(chat.ChatId, text.Trim(), ct);
@@ -281,6 +288,10 @@ public sealed class WebimRelay(
         }
 
         var replies = message.Buttons.Where(b => b.Type == "reply").ToList();
+        if (replies.Count == 0 && message.Form is { } choices)
+        {
+            replies = FormReplies(choices);
+        }
         if (replies.Count > 0)
         {
             // Button ids: up to 24 of [A-Za-z0-9_-]; the pressed id comes back in keyboard_response.
@@ -297,6 +308,16 @@ public sealed class WebimRelay(
             chat.Buttons = JsonSerializer.Serialize(map.TakeLast(MaxStoredButtons).ToDictionary());
         }
     }
+
+    private static string FormText(ChatForm form) => string.Join("\n", form.Fields.Select(f =>
+        f.Options is { Count: > 0 } options
+            ? $"— {f.Label}: {string.Join(" / ", options.Select(o => o.Label))}"
+            : $"— {f.Label}" + (string.IsNullOrWhiteSpace(f.Placeholder) ? "" : $" ({f.Placeholder})")));
+
+    private static List<ChatButton> FormReplies(ChatForm form) =>
+        form.Fields.FirstOrDefault(f => f.Options is { Count: > 0 }) is { Options.Count: <= MaxFormButtons } field
+            ? field.Options!.Select(o => new ChatButton("reply", o.Label, $"{field.Label}: {o.Label}")).ToList()
+            : [];
 
     private async Task RedirectIfPendingAsync(WebimChat chat, WebimClient client, CancellationToken ct)
     {

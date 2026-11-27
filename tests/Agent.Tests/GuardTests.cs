@@ -223,4 +223,83 @@ public sealed class DialogStateTests
 
         Assert.Equal(["Продление", "Продление просроченной"], ReplyButtons.FromNeed(need).Select(b => b.Label));
     }
+
+}
+
+// T-544: forms under the assistant message.
+public sealed class ReplyFormsTests
+{
+    // The form under the message is built from need only — the model cannot add a field or a value.
+    [Fact]
+    public void Need_form_has_exactly_the_params_and_values_of_need()
+    {
+        var need = JsonNode.Parse("""
+            [{"param":"license_type","label":"Тип лицензии","values":["Полная версия","Продление","Продление"]},
+             {"param":"users","label":"Число пользователей","values":[5,10,15,20,25,30,40,50,100]},
+             {"param":"term_months","label":"Срок, мес.","values":[24,36]},
+             {"param":"platform","label":"Платформа","values":[]}]
+            """);
+
+        var form = ReplyForms.FromNeed(need)!;
+
+        Assert.Equal("offer_params", form.Id);
+        Assert.Equal(["license_type", "users", "term_months"], form.Fields.Select(f => f.Id)); // no values — no field
+        Assert.Equal(["Полная версия", "Продление"], form.Fields[0].Options!.Select(o => o.Value));
+        Assert.Equal(["5", "10", "15", "20", "25", "30", "40", "50", "100"], form.Fields[1].Options!.Select(o => o.Value));
+        Assert.Equal(["24 мес.", "36 мес."], form.Fields[2].Options!.Select(o => o.Label));
+        Assert.Equal(["Тип лицензии", "Пользователей", "Срок"], form.Fields.Select(f => f.Label));
+        Assert.All(form.Fields, f => Assert.Equal((FormField.Select, true), (f.Type, f.Required)));
+    }
+
+    [Fact]
+    public void Offer_id_need_becomes_a_select_of_variant_names()
+    {
+        var need = JsonNode.Parse(
+            """[{"param":"offer_id","label":"Вариант","values":[1,2],"options":[{"offer_id":1,"name":"Продление"},{"offer_id":2,"name":"Продление просроченной"}]}]""");
+
+        var field = Assert.Single(ReplyForms.FromNeed(need)!.Fields);
+
+        Assert.Equal("Вариант", field.Label);
+        Assert.Equal([("1", "Продление"), ("2", "Продление просроченной")], field.Options!.Select(o => (o.Value, o.Label)));
+        Assert.Null(ReplyForms.FromNeed(JsonNode.Parse("[]")));
+        Assert.Null(ReplyForms.FromNeed(null));
+    }
+
+    [Fact]
+    public void Requisites_form_is_a_whitelist_prefilled_from_slots()
+    {
+        var slots = new Dictionary<string, string> { ["customer_name"] = "ООО «Интеллект-Платформа»", ["kpp"] = "667801001", ["payment"] = "Постоплата" };
+
+        var form = ReplyForms.Requisites(["kpp", "drop table", "payment", "customer_name", "inn"], slots);
+
+        Assert.Equal("quote_requisites", form.Id);
+        Assert.Equal(["customer_name", "inn", "kpp", "payment"], form.Fields.Select(f => f.Id));
+        Assert.Equal(["ООО «Интеллект-Платформа»", null, "667801001", "postpay"], form.Fields.Select(f => f.Value));
+        Assert.Equal(["Организация", "ИНН", "КПП", "Оплата"], form.Fields.Select(f => f.Label));
+        Assert.Equal([true, true, false, true], form.Fields.Select(f => f.Required));
+        Assert.Equal(["Предоплата", "Постоплата"], form.Fields[3].Options!.Select(o => o.Label));
+
+        // Nothing valid asked — all fields; payment defaults to prepay.
+        var all = ReplyForms.Requisites(["price"], new Dictionary<string, string>());
+        Assert.Equal(ReplyForms.RequisiteFields, all.Fields.Select(f => f.Id));
+        Assert.Equal("prepay", all.Fields[3].Value);
+    }
+
+    [Theory]
+    [InlineData("7707083893", true)]
+    [InlineData("500100732259", true)]
+    [InlineData("77070838931", false)]
+    [InlineData("770708389", false)]
+    public void Inn_pattern_is_ten_or_twelve_digits(string inn, bool valid) =>
+        Assert.Equal(valid, System.Text.RegularExpressions.Regex.IsMatch(inn, ReplyForms.InnPattern));
+
+    [Fact]
+    public void Only_a_missing_customer_asks_for_the_requisites_form()
+    {
+        var state = new DialogState();
+        state.Observe(ToolNames.PickOffer, new JsonObject { ["group_id"] = "16940" },
+            """{"status":"match","key":"16940","offer_id":555,"name":"MDaemon","price":45990,"qty":2,"total":91980}""");
+        Assert.True(QuoteGuard.Check(JsonNode.Parse("""{"items":[{"offer_id":555,"qty":1}]}""")!.AsObject(), state).NeedsRequisites);
+        Assert.False(QuoteGuard.Check(JsonNode.Parse("""{"items":[{"offer_id":999,"qty":1}]}""")!.AsObject(), state).NeedsRequisites);
+    }
 }

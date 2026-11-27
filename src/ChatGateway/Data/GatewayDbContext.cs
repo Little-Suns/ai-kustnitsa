@@ -55,6 +55,7 @@ public sealed class GatewayDbContext(DbContextOptions<GatewayDbContext> options)
             e.Property(x => x.Text).HasColumnName("text").IsRequired();
             e.Property(x => x.Buttons).HasColumnName("buttons").HasColumnType("jsonb");
             e.Property(x => x.Attachments).HasColumnName("attachments").HasColumnType("jsonb");
+            e.Property(x => x.Form).HasColumnName("form").HasColumnType("jsonb");
             e.Property(x => x.AuthorName).HasColumnName("author_name").HasMaxLength(128);
             e.Property(x => x.CreatedAt).HasColumnName("created_at");
             e.HasIndex(x => new { x.ConversationId, x.EventId }).IsUnique();
@@ -167,6 +168,9 @@ public sealed class ChatMessage
     public string? Buttons { get; set; }
 
     public string? Attachments { get; set; }
+
+    // Form under an assistant message (ChatForm as jsonb), shown again when the history is reloaded.
+    public string? Form { get; set; }
 
     // Manager messages: who answered (shown to the client as the signature).
     public string? AuthorName { get; set; }
