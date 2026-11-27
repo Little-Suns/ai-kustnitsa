@@ -4,80 +4,186 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Защита рабочих станций Business — купить лицензию | Магазин ПО (демо)</title>
+  <!-- Onest, the widget's font; data-slc-font stops widget.js (data-font="google") from adding a second link. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link data-slc-font rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
+  <script>
+    // demo.html?hostile — deliberately aggressive host styles (serif, uppercase red buttons, Comic Sans inputs):
+    // the widget must look the same, it lives in Shadow DOM with all: initial.
+    if (/[?&]hostile\b/.test(location.search)) document.documentElement.classList.add('hostile');
+  </script>
   <style>
-    /* Deliberately aggressive host styles: the widget must not be affected by them (Shadow DOM + all: initial). */
-    * { box-sizing: border-box; }
-    body { margin: 0; font: 15px/1.5 Georgia, 'Times New Roman', serif; color: #1d2433; background: #f3f5f8; letter-spacing: .01em; }
-    button { font: inherit; border: 2px solid #c0392b; background: #ffe0dc; color: #c0392b; text-transform: uppercase; }
-    a { color: #0a58ca; }
-    textarea, input { font-family: 'Comic Sans MS', cursive; }
-    .bar { background: #1d2433; color: #fff; }
-    .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
-    .bar .wrap { display: flex; align-items: center; gap: 24px; height: 64px; }
-    .logo { font: 700 20px/1 system-ui, sans-serif; letter-spacing: .02em; }
-    .logo span { color: #7fd1a0; }
-    .search { flex: 1; height: 40px; border-radius: 8px; border: 0; padding: 0 14px; font: 15px system-ui, sans-serif; }
-    .nav { display: flex; gap: 18px; font: 14px system-ui, sans-serif; opacity: .85; }
-    .crumbs { font: 13px system-ui, sans-serif; color: #67708a; padding: 18px 0; }
-    .crumbs a { color: inherit; }
-    .product { display: grid; grid-template-columns: 1.1fr 1fr; gap: 32px; background: #fff; border-radius: 16px; padding: 28px; }
-    .gallery { aspect-ratio: 4/3; border-radius: 12px; background: linear-gradient(135deg, #20344f, #3a7a6b); display: grid; place-items: center; color: #fff; font: 600 28px/1.2 system-ui, sans-serif; text-align: center; padding: 20px; }
-    h1 { font: 700 28px/1.25 system-ui, sans-serif; margin: 0 0 8px; }
-    .sku { color: #67708a; font: 13px system-ui, sans-serif; }
-    .price { font: 700 32px/1 system-ui, sans-serif; margin: 20px 0 6px; }
-    .price small { font-size: 15px; font-weight: 400; color: #67708a; }
-    .opts { display: grid; gap: 10px; margin: 18px 0; font-family: system-ui, sans-serif; }
-    .opts label { display: flex; justify-content: space-between; gap: 12px; border: 1px solid #d5dae3; border-radius: 10px; padding: 10px 14px; }
-    .buy { display: flex; gap: 12px; flex-wrap: wrap; }
-    .buy button { height: 48px; padding: 0 24px; border-radius: 10px; }
-    .tabs { margin: 24px 0 60px; background: #fff; border-radius: 16px; padding: 24px 28px; }
-    .tabs h2 { font: 600 20px system-ui, sans-serif; margin: 0 0 12px; }
-    table { border-collapse: collapse; width: 100%; font-family: system-ui, sans-serif; font-size: 14px; }
-    td { border-bottom: 1px solid #e6e9ef; padding: 8px 0; vertical-align: top; }
-    td:first-child { color: #67708a; width: 40%; }
-    .demo-tip { font: 13px system-ui, sans-serif; background: #fff8db; border: 1px solid #f0dc8c; border-radius: 10px; padding: 10px 14px; margin-top: 20px; }
-    @media (max-width: 800px) {
-      .product { grid-template-columns: 1fr; padding: 18px; }
-      .nav, .search { display: none; }
+    /* Palette of the widget's light theme («бумага»): warm neutrals, one green accent. */
+    :root {
+      --bg: #f4f1ea; --surface: #fbf9f5; --raised: #efebe3;
+      --fg: #24221f; --fg-2: #6a655d; --fg-3: #857f76;
+      --line: rgb(36 30 20 / .08); --line-strong: rgb(36 30 20 / .14);
+      --accent: #2a7f47; --accent-hover: #236d3c; --accent-soft: rgb(42 127 71 / .06);
+      --ink: #24221f; --ink-accent: #9bdeac;
+      --font: Onest, system-ui, -apple-system, 'Segoe UI', sans-serif;
+      --ease: cubic-bezier(.2, 0, 0, 1);
     }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 400 15px/24px var(--font); color: var(--fg); background: var(--bg); -webkit-font-smoothing: antialiased; }
+    button, input { font: inherit; color: inherit; }
+    a { color: inherit; text-decoration: none; }
+    a:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+
+    .bar { background: var(--ink); color: #f4f1ea; }
+    .bar .wrap { display: flex; align-items: center; gap: 32px; height: 64px; }
+    .logo { font-size: 20px; font-weight: 600; line-height: 24px; white-space: nowrap; }
+    .logo span { color: var(--ink-accent); }
+    .search { flex: 1; max-width: 520px; height: 40px; border-radius: 8px; border: 1px solid rgb(255 255 255 / .12); background: rgb(255 255 255 / .08); color: #f4f1ea; padding: 0 16px; font-size: 14px; }
+    .search::placeholder { color: rgb(244 241 234 / .55); }
+    .search:focus { outline: none; border-color: rgb(155 222 172 / .6); background: rgb(255 255 255 / .12); }
+    .nav { display: flex; gap: 24px; margin-left: auto; font-size: 14px; color: rgb(244 241 234 / .75); }
+    .nav a:hover { color: #fff; }
+
+    .crumbs { font-size: 13px; line-height: 20px; color: var(--fg-3); padding: 20px 0; }
+    .crumbs a:hover { color: var(--fg-2); }
+    .crumbs i { font-style: normal; margin: 0 8px; color: var(--line-strong); }
+
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+    .product { display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; padding: 32px; }
+    .cover { aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: var(--raised); }
+    .cover svg { display: block; width: 100%; height: 100%; }
+
+    h1 { font-size: 28px; line-height: 36px; font-weight: 600; margin: 0 0 8px; letter-spacing: -.01em; text-wrap: balance; }
+    .meta { font-size: 14px; line-height: 20px; color: var(--fg-3); }
+    .price { display: flex; align-items: baseline; gap: 8px; margin: 24px 0 4px; font-size: 32px; line-height: 40px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .price small { font-size: 15px; font-weight: 400; color: var(--fg-2); }
+
+    .tiers { display: grid; gap: 8px; margin: 20px 0 24px; padding: 0; border: 0; }
+    .tiers legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .tier { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 10px; cursor: pointer; transition: border-color .15s var(--ease), background-color .15s var(--ease); }
+    .tier:hover { background: var(--raised); }
+    .tier:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+    .tier input { margin: 0; width: 16px; height: 16px; accent-color: var(--accent); }
+    .tier b { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+    .buy { display: flex; gap: 12px; flex-wrap: wrap; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 24px; border-radius: 10px; border: 1px solid transparent; font-size: 15px; font-weight: 500; cursor: pointer; transition: background-color .15s var(--ease), border-color .15s var(--ease), transform .1s var(--ease); }
+    .btn:active { transform: scale(.98); }
+    .btn svg { width: 18px; height: 18px; flex: none; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: var(--surface); border-color: var(--line-strong); color: var(--fg); }
+    .btn-secondary:hover { background: var(--raised); }
+
+    .hint { display: flex; gap: 8px; margin: 16px 0 0; font-size: 14px; line-height: 20px; color: var(--fg-2); }
+    .hint svg { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--fg-3); }
+
+    .details { margin: 24px 0 96px; padding: 32px; }
+    .details h2 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 12px; }
+    .details h2 + p { margin: 0 0 32px; max-width: 72ch; color: var(--fg-2); }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; }
+    td { border-top: 1px solid var(--line); padding: 12px 0; vertical-align: top; }
+    td:first-child { color: var(--fg-3); width: 40%; padding-right: 24px; }
+
+    @media (max-width: 960px) {
+      .product { grid-template-columns: 1fr; gap: 24px; padding: 20px; }
+      .nav { display: none; }
+      .details { padding: 20px; }
+    }
+    @media (max-width: 560px) {
+      .wrap { padding: 0 16px; }
+      .search { display: none; }
+      h1 { font-size: 24px; line-height: 32px; }
+      .btn { flex: 1 1 100%; }
+      td:first-child { width: 45%; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+    /* ?hostile: the old aggressive host styles, to check widget isolation. */
+    .hostile body { font: 15px/1.5 Georgia, 'Times New Roman', serif; letter-spacing: .01em; }
+    .hostile button { font: inherit; border: 2px solid #c0392b; background: #ffe0dc; color: #c0392b; text-transform: uppercase; }
+    .hostile textarea, .hostile input { font-family: 'Comic Sans MS', cursive; }
+    .hostile a { color: #0a58ca; }
   </style>
 </head>
 <body>
   <header class="bar">
     <div class="wrap">
-      <div class="logo">Магазин<span>ПО</span></div>
+      <a class="logo" href="#">Магазин<span>ПО</span></a>
       <input class="search" type="search" placeholder="Поиск по 50 000 программ" aria-label="Поиск">
-      <nav class="nav"><span>Каталог</span><span>Для бизнеса</span><span>Доставка и оплата</span><span>Контакты</span></nav>
+      <nav class="nav" aria-label="Разделы"><a href="#">Каталог</a><a href="#">Для бизнеса</a><a href="#">Доставка и оплата</a><a href="#">Контакты</a></nav>
     </div>
   </header>
 
   <main class="wrap">
-    <div class="crumbs"><a href="#">Главная</a> / <a href="#">Безопасность</a> / <a href="#">Антивирусы для бизнеса</a></div>
+    <nav class="crumbs" aria-label="Навигационная цепочка"><a href="#">Главная</a><i>/</i><a href="#">Безопасность</a><i>/</i><a href="#">Антивирусы для бизнеса</a></nav>
 
-    <section class="product">
-      <div class="gallery">Защита рабочих станций<br>Business</div>
+    <section class="product card">
+      <div class="cover">
+        <!-- Cover: the license itself — what the client buys is a key for N devices for a year. -->
+        <svg viewBox="60 60 520 390" role="img" aria-label="Лицензия «Защита рабочих станций Business» на 1 год, от 10 устройств">
+          <defs>
+            <filter id="lift" x="-20%" y="-20%" width="140%" height="150%">
+              <feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#241e14" flood-opacity=".10"/>
+              <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#241e14" flood-opacity=".06"/>
+            </filter>
+          </defs>
+          <rect width="640" height="480" fill="#efebe3"/>
+          <g transform="rotate(-6 320 240)">
+            <rect x="140" y="124" width="360" height="232" rx="16" fill="#f7f4ee" stroke="rgb(36 30 20 / .08)"/>
+          </g>
+          <g filter="url(#lift)">
+            <rect x="140" y="124" width="360" height="232" rx="16" fill="#fbf9f5"/>
+          </g>
+          <rect x="140.5" y="124.5" width="359" height="231" rx="15.5" fill="none" stroke="rgb(36 30 20 / .08)"/>
+          <rect x="164" y="148" width="40" height="40" rx="10" fill="#2a7f47"/>
+          <path d="M184 157l10 4v7c0 6.2-4.2 11.1-10 13-5.8-1.9-10-6.8-10-13v-7z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M179.5 169.5l3.2 3.2 6-6.2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <g font-family="Onest, system-ui, sans-serif">
+            <text x="220" y="164" font-size="17" font-weight="600" fill="#24221f">Защита рабочих станций</text>
+            <text x="220" y="185" font-size="14" fill="#6a655d">Business · лицензия на 1 год</text>
+          </g>
+          <line x1="164" y1="212" x2="476" y2="212" stroke="rgb(36 30 20 / .08)"/>
+          <g fill="none" stroke="#857f76" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="164" y="230" width="28" height="19" rx="3"/><path d="M174 255h8M178 249v6"/>
+            <rect x="210" y="232" width="24" height="16" rx="2"/><path d="M206 254h32"/>
+            <rect x="254" y="229" width="24" height="10" rx="2"/><rect x="254" y="243" width="24" height="10" rx="2"/>
+            <path d="M259 234h1M259 248h1"/>
+          </g>
+          <text x="296" y="248" font-family="Onest, system-ui, sans-serif" font-size="13" fill="#6a655d">Windows, macOS, Linux</text>
+          <text x="164" y="292" font-family="Onest, system-ui, sans-serif" font-size="12" fill="#857f76">Ключ активации</text>
+          <rect x="164" y="302" width="232" height="32" rx="8" fill="#efebe3"/>
+          <text x="178" y="323" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="14" letter-spacing="1" fill="#24221f">7F3K-Q9LM-2XWD-8NPA</text>
+          <circle cx="462" cy="318" r="4" fill="#2a7f47"/>
+          <text x="452" y="322" text-anchor="end" font-family="Onest, system-ui, sans-serif" font-size="12" fill="#6a655d">на e-mail</text>
+        </svg>
+      </div>
+
       <div>
         <h1>Защита рабочих станций Business, лицензия на 1 год</h1>
-        <div class="sku">Артикул: DEMO-EPB-1Y · Электронная поставка</div>
-        <div class="price">2 190 ₽ <small>за 1 устройство</small></div>
-        <div class="sku">Цена при покупке от 10 устройств, НДС не облагается</div>
-        <div class="opts" role="radiogroup" aria-label="Количество устройств">
-          <label><span><input type="radio" name="n" checked> 10–14 устройств</span><b>2 190 ₽</b></label>
-          <label><span><input type="radio" name="n"> 15–24 устройства</span><b>2 050 ₽</b></label>
-          <label><span><input type="radio" name="n"> 25–49 устройств</span><b>1 920 ₽</b></label>
-        </div>
+        <div class="meta">Артикул DEMO-EPB-1Y · Электронная поставка</div>
+        <div class="price">2 190 ₽ <small>за устройство</small></div>
+        <div class="meta">При покупке от 10 устройств, НДС не облагается</div>
+        <fieldset class="tiers">
+          <legend>Количество устройств</legend>
+          <label class="tier"><input type="radio" name="n" checked> 10–14 устройств <b>2 190 ₽</b></label>
+          <label class="tier"><input type="radio" name="n"> 15–24 устройства <b>2 050 ₽</b></label>
+          <label class="tier"><input type="radio" name="n"> 25–49 устройств <b>1 920 ₽</b></label>
+        </fieldset>
         <div class="buy">
-          <button type="button">В корзину</button>
-          <button type="button" onclick="SoftlineChat.open()">Спросить консультанта</button>
+          <button class="btn btn-primary" type="button">В корзину</button>
+          <button class="btn btn-secondary" type="button" onclick="SoftlineChat.open()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01" stroke-width="2"/></svg>
+            Спросить консультанта
+          </button>
         </div>
-        <div class="demo-tip">
-          Демо-страница виджета чата. Кнопка справа внизу открывает чат; попросите, например, «Нужен MDaemon Standard». Адрес gateway: параметр <code>?api=</code>, по умолчанию
-          <code>http://localhost:5100</code> на localhost и тот же домен на стенде.
-        </div>
+        <p class="hint">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+          Консультант подберёт лицензию и пришлёт КП — например, спросите «Нужен MDaemon»
+        </p>
       </div>
     </section>
 
-    <section class="tabs">
+    <section class="details card">
       <h2>Описание</h2>
       <p>Комплексная защита компьютеров и файловых серверов: антивирус, сетевой экран, контроль программ и устройств,
         централизованное управление из облачной консоли. Подходит для малого и среднего бизнеса.</p>
@@ -93,9 +199,10 @@
   </main>
 
   <!--
-    Embedding on a real site is one tag:
+    Demo page of the chat widget (widget/README.md). Embedding on a real site is one tag:
     <script src="https://widget-host/widget.js" data-api="https://chat-gateway" data-title="Консультант" async></script>
-    Here the gateway address can be overridden with ?api=… so the same page works on any stand.
+    Here the gateway address can be overridden with ?api=…: by default http://localhost:5100 on port 5104 (local compose)
+    and the same origin on the stand (deploy/nginx-ai-kustnitsa.conf). ?hostile turns on aggressive host styles.
   -->
   <script>
     (function () {
