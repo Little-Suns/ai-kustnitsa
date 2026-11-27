@@ -100,6 +100,12 @@ public sealed class TurnRunner(
 
         try
         {
+            if (IsHumanRequest(input))
+            {
+                await HandOffToHumanAsync(input, outcome, emit, ct, requestAborted);
+                return outcome;
+            }
+
             var chat = services.GetRequiredService<IChatClient>();
             await emit(new StatusEvent("thinking", "Думаю…"));
             await RunLoopAsync(chat, input, outcome, emit, ct, requestAborted);
@@ -303,6 +309,89 @@ public sealed class TurnRunner(
         outcome.Outcome = outcome.Handoffs.Count > 0 ? "handoff" : "answered";
         outcome.Final = new MessageEvent(text, buttons.Count > 0 ? buttons : null, attachments);
         await emit(outcome.Final);
+    }
+
+    // A client answering a question whose option is the same word (e.g. a license type «Оператор») is not asking for a human.
+    private static bool IsHumanRequest(TurnInput input) =>
+        HumanRequest.IsMatch(input.Text) &&
+        !(input.State.CurrentPick is { Status: "need", Need: { } need } &&
+          need.ToJsonString().Contains(input.Text.Trim().TrimEnd('.', '!', '?'), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// «нужен оператор», «позовите менеджера»: the handoff tool with reason human_requested, without the model — no catalog
+    /// search, no chance to take the word for a product. The summary is built from the dialog state and history.
+    /// </summary>
+    private async Task HandOffToHumanAsync(TurnInput input, TurnOutcome outcome, Func<TurnEvent, Task> emit, CancellationToken ct,
+        CancellationToken requestAborted)
+    {
+        var state = input.State;
+        logger.LogInformation("Turn {TurnId}: the client asks for a human, handing off without the model", input.TurnId);
+        await emit(Status(ToolNames.Handoff)!);
+
+        var args = new JsonObject
+        {
+            ["reason"] = HandoffReasons.HumanRequested,
+            ["summary"] = HumanSummary(input),
+        };
+        var started = Stopwatch.GetTimestamp();
+        var result = await tools.ExecuteAsync(ToolNames.Handoff, args, state, input.TurnId, ct);
+        outcome.ToolCalls.Add(new ToolCallRow
+        {
+            ConversationId = input.ConversationId,
+            TurnId = input.TurnId,
+            Step = 0,
+            CallId = "human_request",
+            Tool = ToolNames.Handoff,
+            Input = args.ToJsonString(DialogState.Json),
+            Output = result.Output,
+            Status = result.Status,
+            DurationMs = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+            CreatedAt = DateTimeOffset.UtcNow,
+        });
+
+        var handoff = result.Handoff!;
+        await RegisterHandoffAsync(handoff, state, outcome, emit);
+
+        var text = $"Передал ваш вопрос менеджеру, номер обращения {handoff.TicketId}. Менеджер ответит здесь, в этом чате.";
+        await StreamTextAsync(text, emit, requestAborted);
+        outcome.Outcome = "handoff";
+        outcome.Final = new MessageEvent(text, null, null);
+        await emit(outcome.Final);
+    }
+
+    /// <summary>What the manager needs to pick the dialog up: the request, the last question, what was picked and quoted.</summary>
+    internal static string HumanSummary(TurnInput input)
+    {
+        var state = input.State;
+        var lines = new List<string> { $"Клиент просит живого человека: «{Cut(input.Text, 200)}»." };
+
+        if (input.History.LastOrDefault(h => h.Role == "user") is { } question)
+        {
+            lines.Add($"Последний вопрос клиента до этого: «{Cut(question.Text, 300)}».");
+        }
+
+        if (state.Offers.Count > 0)
+        {
+            lines.Add("Подобрано: " + string.Join("; ", state.Offers.TakeLast(3).Select(o =>
+                $"{o.Name ?? o.Key ?? o.OfferId.ToString()} — {o.Qty} шт., {o.Total:0.##} ₽")) + ".");
+        }
+        else if (state.Products.Count > 0)
+        {
+            lines.Add("Смотрел: " + string.Join("; ", state.Products.Take(3).Select(p => p.Name)) + ".");
+        }
+
+        if (state.Quotes.LastOrDefault() is { } quote)
+        {
+            lines.Add($"КП № {quote.Number ?? quote.QuoteId}" + (quote.Total is { } t ? $" на {t:0.##} ₽." : "."));
+        }
+
+        return string.Join(" ", lines);
+
+        static string Cut(string text, int max)
+        {
+            var t = text.Trim();
+            return t.Length <= max ? t : t[..max] + "…";
+        }
     }
 
     /// <summary>
