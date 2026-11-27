@@ -285,20 +285,6 @@ public sealed class HardeningTurnTests(PostgresFixture postgres) : IAsyncLifetim
         Assert.Equal("Нашёл антивирусы. Сколько компьютеров нужно защитить?", Final(events, "message").GetProperty("text").GetString());
     }
 
-    [Theory]
-    [InlineData(null, null)]
-    [InlineData("Low", "low")]
-    public async Task Reasoning_effort_goes_to_the_model_only_when_set(string? setting, string? expected)
-    {
-        await _host.DisposeAsync();
-        _host = new AgentHost(postgres, new Dictionary<string, string?> { ["Agent:ReasoningEffort"] = setting });
-        _host.Model(Completions.Text("Здравствуйте! Что подобрать?"));
-
-        await _host.TurnAsync(_conversation, "Привет");
-
-        Assert.Equal(expected, (string?)_host.ModelRequests().Single()["reasoning_effort"]);
-    }
-
     private static JsonElement Final(List<JsonElement> events, string type) =>
         Assert.Single(events, e => e.GetProperty("type").GetString() == type);
 

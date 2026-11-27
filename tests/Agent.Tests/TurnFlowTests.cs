@@ -202,6 +202,28 @@ public sealed class TurnFlowTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal("handoff", (await db.Turns.SingleAsync(t => t.ConversationId == _conversation)).Outcome);
     }
 
+    // T-511, stand 27.11: the last pick of the turn had no price while the others did; the forced handoff silenced the agent
+    // in the middle of the selection. Priced options in the turn → the model's answer, no handoff.
+    [Fact]
+    public async Task Unavailable_offer_next_to_a_priced_one_does_not_hand_off()
+    {
+        _host.CatalogTool("pick_offer", MatchAnswer);
+        _host.Catalog.Given(WireMock.RequestBuilders.Request.Create().WithPath("/tools/pick_offer").UsingPost()
+                .WithBody(new WireMock.Matchers.WildcardMatcher("*\"3707\"*")))
+            .AtPriority(-10)
+            .RespondWith(WireMock.ResponseBuilders.Response.Create().WithHeader("Content-Type", "application/json").WithBody(
+                JsonSerializer.Serialize(new { status = "unavailable", key = "3707", offer_id = 3853, name = "Kaspersky Security для почтовых серверов", reason = "Нет цены в фиде" })));
+        _host.Model(
+            Completions.Tools([("pick_offer", new { group_id = GroupId, slots = new { users = "50" } }), ("pick_offer", new { group_id = "3707" })]),
+            Completions.Text("MDaemon Standard на 50 пользователей — 45 990 ₽. Защиту почты Kaspersky без цены не предлагаю."));
+
+        var events = await _host.TurnAsync(_conversation, "Защитить почту на 50 пользователей");
+
+        Assert.DoesNotContain(events, e => e.GetProperty("type").GetString() == "handoff");
+        Assert.Equal("MDaemon Standard на 50 пользователей — 45 990 ₽. Защиту почты Kaspersky без цены не предлагаю.",
+            Final(events, "message").GetProperty("text").GetString());
+    }
+
     [Fact]
     public async Task Need_gives_reply_buttons_and_missing_knowledge_endpoint_does_not_break_the_turn()
     {
