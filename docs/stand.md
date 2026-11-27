@@ -26,7 +26,9 @@ umask 077 && sed \
   -e "s|^MANAGER_SECRET=.*|MANAGER_SECRET=$(openssl rand -hex 32)|" \
   -e "s|^WEBIM_WEBHOOK_SECRET=.*|WEBIM_WEBHOOK_SECRET=$(openssl rand -hex 16)|" \
   -e "s|^ADMIN_TOKEN=.*|ADMIN_TOKEN=$(openssl rand -hex 32)|" \
-  -e "s|^\(CHAT_WIDGET_ORIGIN\|MANAGER_UI_ORIGIN\|WEBIM_PUBLIC_BASE_URL\)=.*|\1=https://ai-kustnitsa.littlesuns.ru|" \
+  -e "s|^CHAT_WIDGET_ORIGIN=.*|CHAT_WIDGET_ORIGIN=https://ai-kustnitsa.littlesuns.ru|" \
+  -e "s|^MANAGER_UI_ORIGIN=.*|MANAGER_UI_ORIGIN=https://ai-kustnitsa.littlesuns.ru|" \
+  -e "s|^WEBIM_PUBLIC_BASE_URL=.*|WEBIM_PUBLIC_BASE_URL=https://ai-kustnitsa.littlesuns.ru|" \
   .env.example > .env
 # вписать LLM_API_KEY=... (ключ polza.ai) в .env
 
