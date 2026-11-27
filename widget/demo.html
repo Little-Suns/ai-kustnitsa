@@ -72,7 +72,7 @@
         </div>
         <div class="demo-tip">
           Демо-страница виджета чата. Кнопка справа внизу открывает чат; попросите, например, «Нужен MDaemon Standard». Адрес gateway: параметр <code>?api=</code>, по умолчанию
-          <code>http://localhost:5100</code>.
+          <code>http://localhost:5100</code> на localhost и тот же домен на стенде.
         </div>
       </div>
     </section>
@@ -99,7 +99,9 @@
   -->
   <script>
     (function () {
-      var api = new URLSearchParams(location.search).get('api') || 'http://localhost:5100';
+      var api = new URLSearchParams(location.search).get('api') ||
+        // ponytail: stand serves the gateway on the same domain (deploy/nginx-ai-kustnitsa.conf), local runs use :5100
+        (location.port === '5104' ? 'http://localhost:5100' : location.origin);
       var s = document.createElement('script');
       s.src = 'widget.js';
       s.async = true;
