@@ -220,7 +220,7 @@ export function Dialog({ messages }: { messages: Message[] }) {
 function Composer({ ticket, text, setText, clearSent, onSent }: {
   ticket: Ticket; text: string; setText: (v: SetStateAction<string>) => void; clearSent: (sent: string) => void; onSent: () => Promise<void>
 }) {
-  const [signature, setSignature] = useSignature()
+  const [signature] = useSignature()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const active = isActive(ticket.status)
@@ -252,12 +252,7 @@ function Composer({ ticket, text, setText, clearSent, onSent }: {
         placeholder="Например: цена на 500 пользователей — 380 000 ₽, пришлю КП сегодня."
         className={cx(inputClass, 'py-2.5 resize-y min-h-24 w-full')}
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-2 text-meta text-fg-2 flex-1 min-w-0">
-          <span className="shrink-0">Подпись</span>
-          <input value={signature} onChange={(e) => setSignature(e.target.value)} placeholder="Менеджер" maxLength={60}
-            className={cx(inputClass, 'h-9 min-w-0 w-full sm:w-48 flex-1 sm:flex-none')} />
-        </label>
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button disabled={busy || !text.trim()} onClick={() => void send()} className="disabled:opacity-50 w-full sm:w-auto">
           <Send size={16} />{busy ? 'Отправляем…' : 'Отправить'}
         </Button>
