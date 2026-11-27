@@ -49,13 +49,28 @@ mkdir -p /root/backups && cp deploy/cron-ai-kustnitsa /etc/cron.d/ai-kustnitsa
 Проверка: `curl -fsS https://ai-kustnitsa.littlesuns.ru/health`, открыть `/demo.html` и `/` (вход `manager` /
 `MANAGER_PASSWORD` из `.env`).
 
-## Обновить
+## Обновить (CD)
 
-```bash
-cd /opt/ai-kustnitsa && git pull
-for s in catalog knowledge agent chat-gateway manager-ui; do docker compose build $s; done
-docker compose up -d
-```
+Push в `main` → GitHub Actions [`.github/workflows/cd.yml`](../.github/workflows/cd.yml): `dotnet test` → образы
+`catalog`, `knowledge`, `agent`, `chat-gateway`, `manager-ui` собираются на раннере и публикуются в
+`ghcr.io/little-suns/ai-kustnitsa-<сервис>:<sha>` (и `:latest`) → деплой по ssh. Сервер ничего не собирает.
+
+Деплой — [`deploy/server-deploy.sh`](../deploy/server-deploy.sh), установлен как `/usr/local/bin/ai-kustnitsa-deploy`:
+`git checkout -B main <sha>` (compose-файл и `widget/` того же коммита), `docker login ghcr.io` токеном прогона
+(`GITHUB_TOKEN`, живёт только пока идёт job, на сервере не хранится), `IMAGE_TAG=<sha>` в `.env`, `docker compose pull` +
+`up -d --no-build`, ожидание `/health` до 3 мин, удаление старых тегов наших образов (текущий и предыдущий остаются).
+
+- **Ключ CD** (`ai-kustnitsa-cd`, ed25519) в `/root/.ssh/authorized_keys` привязан к скрипту:
+  `command="/usr/local/bin/ai-kustnitsa-deploy",restrict` — им нельзя открыть шелл, только «выкатить коммит».
+  Приватная часть — только в секрете `DEPLOY_SSH_KEY` репозитория. Секреты: `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`
+  (`ssh-keyscan -t ed25519 <host>`), `DEPLOY_HOST`, `DEPLOY_USER`.
+- **Откат:** Actions → CD → Run workflow, `sha` — коммит, который был на стенде (его образы уже в GHCR): без сборки и
+  тестов, только деплой. Текущий тег — `grep IMAGE_TAG /opt/ai-kustnitsa/.env`.
+- **Скрипт обновился** (`deploy/server-deploy.sh` в репо) — поставить заново руками:
+  `install -m 755 /opt/ai-kustnitsa/deploy/server-deploy.sh /usr/local/bin/ai-kustnitsa-deploy`.
+- **Новый сервер:** раздел «Поднять с нуля», затем `IMAGE_PREFIX=ghcr.io/little-suns/ai-kustnitsa` в `.env`, скрипт и
+  ключ CD как выше, новые `DEPLOY_*` в секретах; первый деплой — Run workflow без `sha`.
+- **Без GitHub** (локальная сборка на сервере, как раньше): `IMAGE_TAG=local docker compose build <сервис> && IMAGE_TAG=local docker compose up -d`.
 
 Если менялись миграции каталога или сборка карточек — пересобрать группы (catalog наружу не опубликован, curl в образе
 нет):

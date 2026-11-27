@@ -1,0 +1,102 @@
+# CD of the stand (docs/stand.md): push to main → tests → images to GHCR → deploy over ssh.
+# Rollback: Actions → CD → Run workflow with the sha of an earlier commit: no build, its images are deployed.
+name: CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Deploy the images of this commit (40-hex sha) without building — rollback"
+        required: false
+
+# One deploy at a time, in order; a newer push waits instead of cancelling a running deploy.
+concurrency:
+  group: deploy-stand
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_PREFIX: ghcr.io/little-suns/ai-kustnitsa
+
+jobs:
+  test:
+    if: ${{ !inputs.sha }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.404 # global.json: 10.0.301, rollForward latestFeature; same SDK as the Dockerfile
+      # Integration tests start Postgres through Testcontainers on the runner's Docker.
+      - run: dotnet test --configuration Release
+
+  build:
+    if: ${{ !inputs.sha }}
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { name: catalog, context: ., service: Catalog }
+          - { name: knowledge, context: ., service: Knowledge }
+          - { name: agent, context: ., service: Agent }
+          - { name: chat-gateway, context: ., service: ChatGateway }
+          - { name: manager-ui, context: manager-ui, service: "" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          build-args: ${{ matrix.service && format('SERVICE={0}', matrix.service) || '' }}
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE_PREFIX }}-${{ matrix.name }}:${{ github.sha }}
+            ${{ env.IMAGE_PREFIX }}-${{ matrix.name }}:latest
+          # Links the package to this repository: the run's GITHUB_TOKEN can then pull it on the server.
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  deploy:
+    needs: build
+    # After a successful build, or alone for a rollback (workflow_dispatch with sha).
+    if: ${{ always() && (inputs.sha || needs.build.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Deploy over ssh
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          SHA: ${{ inputs.sha || github.sha }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # The key is bound to the deploy script on the server (forced command): this is the only thing it can do.
+          printf '%s %s\n' "$ACTOR" "$TOKEN" \
+            | ssh -i ~/.ssh/deploy -o BatchMode=yes -o IdentitiesOnly=yes "$USER@$HOST" "deploy $SHA"

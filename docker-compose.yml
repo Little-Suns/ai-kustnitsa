@@ -53,6 +53,7 @@ services:
 
   catalog:
     <<: *service
+    image: ${IMAGE_PREFIX:-ai-kustnitsa}-catalog:${IMAGE_TAG:-local}   # stand: ghcr.io/little-suns/ai-kustnitsa-catalog:<sha> (docs/stand.md)
     build: { context: ., args: { SERVICE: Catalog } }
     depends_on:
       postgres: { condition: service_healthy }
@@ -67,6 +68,7 @@ services:
 
   knowledge:
     <<: *service
+    image: ${IMAGE_PREFIX:-ai-kustnitsa}-knowledge:${IMAGE_TAG:-local}   # stand: ghcr.io/little-suns/ai-kustnitsa-knowledge:<sha> (docs/stand.md)
     build: { context: ., args: { SERVICE: Knowledge } }
     depends_on:
       postgres: { condition: service_healthy }
@@ -79,6 +81,7 @@ services:
 
   agent:
     <<: *service
+    image: ${IMAGE_PREFIX:-ai-kustnitsa}-agent:${IMAGE_TAG:-local}   # stand: ghcr.io/little-suns/ai-kustnitsa-agent:<sha> (docs/stand.md)
     build: { context: ., args: { SERVICE: Agent } }
     depends_on:
       postgres: { condition: service_healthy }
@@ -95,6 +98,7 @@ services:
 
   chat-gateway:
     <<: *service
+    image: ${IMAGE_PREFIX:-ai-kustnitsa}-chat-gateway:${IMAGE_TAG:-local}   # stand: ghcr.io/little-suns/ai-kustnitsa-chat-gateway:<sha> (docs/stand.md)
     build: { context: ., args: { SERVICE: ChatGateway } }
     depends_on:
       postgres: { condition: service_healthy }
@@ -147,6 +151,7 @@ services:
   # Manager cabinet (manager-ui/README.md): static build behind nginx, /api proxied to chat-gateway — one origin,
   # the session cookie works and CORS is not involved. healthcheck: HEALTHCHECK of manager-ui/Dockerfile.
   manager-ui:
+    image: ${IMAGE_PREFIX:-ai-kustnitsa}-manager-ui:${IMAGE_TAG:-local}   # stand: ghcr.io/little-suns/ai-kustnitsa-manager-ui:<sha> (docs/stand.md)
     build: ./manager-ui
     restart: unless-stopped
     logging: *logging
