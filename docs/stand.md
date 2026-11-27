@@ -67,6 +67,22 @@ docker compose exec catalog bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "PO
 Сменился `deploy/nginx-ai-kustnitsa.conf` — certbot дописал в установленный файл TLS-блок, поэтому изменения переносить
 руками, затем `nginx -t && systemctl reload nginx`.
 
+### Обновление фида
+
+Catalog сам берёт живой фид (`FEED_URL`, по умолчанию `https://store.softline.ru/feeds/Mindbox.yml.gz`) через 2 мин
+после старта и затем раз в сутки; снапшот из `materials/feed` грузится только в пустую базу. Если фид не скачался,
+не разобрался или в нём меньше 90 % текущих позиций — каталог остаётся прежним. Проверить:
+
+```bash
+docker compose logs catalog | grep -iE "feed (downloaded|import|refresh)"
+```
+
+Обновить сейчас (ответ — счётчики импорта или причина отказа; 422 — фид слишком маленький, 502 — не скачался):
+
+```bash
+docker compose exec catalog bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "POST /admin/refresh-feed HTTP/1.0\r\nX-Admin-Token: %s\r\nContent-Length: 0\r\n\r\n" "$Admin__Token" >&3; cat <&3'
+```
+
 ## Где что
 
 - Логи: `docker compose logs -f --tail=200 chat-gateway` (agent, catalog, knowledge, …); nginx — `/var/log/nginx/`.

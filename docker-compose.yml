@@ -58,7 +58,9 @@ services:
       postgres: { condition: service_healthy }
     environment:
       <<: *internal-env
-      Feed__Path: /feed/store-softline-feed.xml.gz
+      Feed__Path: /feed/store-softline-feed.xml.gz   # snapshot: imported at startup when the catalog is empty
+      # Live feed, refreshed every Feed__RefreshHours (24) and 2 min after startup; FEED_URL= (empty) switches it off.
+      Feed__Url: ${FEED_URL-https://store.softline.ru/feeds/Mindbox.yml.gz}
       Admin__Token: ${ADMIN_TOKEN:?set ADMIN_TOKEN in .env, e.g. openssl rand -hex 32}   # /admin/*: header X-Admin-Token
     volumes:
       - ./materials/feed:/feed:ro   # materials/ is in .dockerignore, the feed is mounted, not baked in
