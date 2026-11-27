@@ -119,6 +119,7 @@ services:
       Cors__AllowedOrigins__2: ${MANAGER_UI_ORIGIN:-http://localhost:5105}    # manager cabinet on another domain (the manager-ui container proxies /api itself, same origin)
       # Manager cabinet: one account (docs/manager-api.md). Password and session key are required, no defaults.
       Manager__Login: ${MANAGER_LOGIN:-manager}
+      Manager__Name: ${MANAGER_NAME:-Менеджер}   # signature under the manager's replies in the client's chat
       Manager__Password: ${MANAGER_PASSWORD:?set MANAGER_PASSWORD in .env (see .env.example)}
       Manager__Secret: ${MANAGER_SECRET:?set MANAGER_SECRET in .env, e.g. openssl rand -hex 32}
       # Secure session cookie (default outside Development). false only for a stand on plain http without TLS.
