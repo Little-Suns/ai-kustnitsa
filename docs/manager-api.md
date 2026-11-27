@@ -142,7 +142,7 @@ GET  /api/manager/kb/status | /kb/articles | /kb/reviews   → база знан
 
 - `ticket` — как в списке;
 - `messages` — весь диалог по порядку ходов (ответ агента сразу после вопроса, на который он отвечает, — как в
-  `GET /messages`, см. [chat-api.md](chat-api.md)): `{id, turnId, role, text, buttons, attachments, createdAt, author?}`,
+  `GET /messages`, см. [chat-api.md](chat-api.md)): `{id, turnId, role, text, buttons, attachments, createdAt, author?, form?}`,
   `role` — `user`, `assistant` или `manager`;
 - `quotes` — вложения-КП из сообщений агента (`{name, url, contentType}`; `url` вида `/api/quotes/{id}.pdf` — от адреса gateway);
 - `otherTickets` — другие обращения этого диалога;

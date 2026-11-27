@@ -156,7 +156,7 @@ data: {"id":"…","turnId":"…","role":"assistant","text":"…","buttons":[…]
 | --- | --- | --- |
 | `status` | `{turnId, text, code?}` | показать строку состояния: «Ищу в каталоге», «Готовлю КП». `code` — машинный вид (`thinking`, `searching_catalog`, `preparing_quote`, …), список не закрыт. `queued` — все слоты агента заняты (`Turns:MaxConcurrent`), ход ждёт своей очереди |
 | `text-delta` | `{turnId, text}` | дописать кусок в «печатающийся» пузырь ответа на `turnId` |
-| `message` | `{id, turnId, role, text, buttons, attachments, createdAt, author?}` | финальное сообщение: заменить печатающийся пузырь (`text` — полный текст, не продолжение дельт); `role: "user"` — эхо сообщения пользователя, сверить по `id` с `messageId` из POST; `role: "manager"` — ответ менеджера (не ход агента, `turnId` = `id`), подпись — `author.name` |
+| `message` | `{id, turnId, role, text, buttons, attachments, createdAt, author?, form?}` | финальное сообщение: заменить печатающийся пузырь (`text` — полный текст, не продолжение дельт); `role: "user"` — эхо сообщения пользователя, сверить по `id` с `messageId` из POST; `role: "manager"` — ответ менеджера (не ход агента, `turnId` = `id`), подпись — `author.name` |
 | `handoff` | `{turnId, ticketId?, reason?, text?}` | диалог передан менеджеру: показать номер обращения |
 | `error` | `{turnId, code, message}` | ход не удался; `message` — текст для пользователя. Коды gateway: `agent_unavailable`, `agent_timeout`, `agent_incomplete`, `turn_interrupted`; остальные приходят от агента |
 
@@ -177,6 +177,34 @@ data: {"id":"…","turnId":"…","role":"assistant","text":"…","buttons":[…]
 
 - `reply` — по нажатию отправить `value` как сообщение пользователя (`POST …/messages`).
 - `link` — открыть `url` в новой вкладке.
+
+Форма (`form`, T-544) — у сообщения ассистента, когда он уточняет параметры позиции (из `pick_offer` → `need`) или
+реквизиты для КП; без формы поля нет (в истории — `null`). Сохраняется с сообщением и приходит в истории:
+
+```json
+{
+  "id": "offer_params",
+  "title": "Параметры",
+  "submitLabel": "Подобрать",
+  "fields": [
+    { "id": "license_type", "label": "Тип лицензии", "type": "select", "required": true,
+      "options": [ { "value": "Полная версия", "label": "Полная версия" }, { "value": "Продление", "label": "Продление" } ] },
+    { "id": "term_months", "label": "Срок", "type": "select", "required": true,
+      "options": [ { "value": "24", "label": "24 мес." }, { "value": "36", "label": "36 мес." } ] },
+    { "id": "inn", "label": "ИНН", "type": "text", "required": true, "pattern": "^(\\d{10}|\\d{12})$",
+      "error": "ИНН — 10 цифр у организации или 12 у ИП и физлица", "placeholder": "10 или 12 цифр", "value": "6678147298" }
+  ]
+}
+```
+
+- `type`: `select` — один из `options` (`label` показать, `value` — для подстановки), `text` — свободный ввод,
+  `pattern` — регулярное выражение JS для проверки (значение без пробелов), `error` — текст ошибки по-русски.
+- `required` — без значения не отправлять; `value` — уже известное значение (подставить); `placeholder` — подсказка.
+- Отправка формы — обычное сообщение пользователя (`POST …/messages`) из заполненных полей по порядку:
+  `{label}: {значение}` через `; ` (для `select` — `label` варианта): «Тип лицензии: Полная версия; Срок: 24 мес.».
+  Отдельного API у формы нет, ответ текстом обрабатывается так же.
+- Форма активна, пока сообщение последнее в диалоге; после любого нового сообщения — только для чтения.
+- Ответ с формой обычно без `reply`-кнопок: форма их заменяет.
 
 Вложения (`attachments`): `{ "name": "КП-123.pdf", "url": "https://…", "contentType": "application/pdf", "size": 48213 }`
 (`contentType` и `size` необязательны).
