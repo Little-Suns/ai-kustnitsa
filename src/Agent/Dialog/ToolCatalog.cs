@@ -12,6 +12,7 @@ public static class ToolNames
     public const string CreateQuote = "create_quote";
     public const string Handoff = "handoff";
     public const string UpdateSlots = "update_slots";
+    public const string RequestDetails = "request_details";
 }
 
 /// <summary>
@@ -110,6 +111,16 @@ public static class ToolCatalog
               "inn":{"type":"string","description":"ИНН для КП"},
               "kpp":{"type":"string","description":"КПП для КП (у организации)"}
             },"additionalProperties":{"type":"string"}}},"required":["slots"]}
+            """),
+        Declare(ToolNames.RequestDetails,
+            "Показать клиенту под твоим сообщением форму реквизитов для КП: поля организации, ИНН, КПП и формы оплаты " +
+            "(уже известное из slots подставится само). Вызывай, когда клиент согласился на КП, а в slots нет customer_name, " +
+            "inn или kpp. Клиент заполнит форму или ответит текстом — потом запиши реквизиты в update_slots и вызови create_quote.",
+            """
+            {"type":"object","properties":{
+              "fields":{"type":"array","description":"Какие поля спросить; по умолчанию все",
+                "items":{"type":"string","enum":["customer_name","inn","kpp","payment"]}}
+            }}
             """),
     ];
 

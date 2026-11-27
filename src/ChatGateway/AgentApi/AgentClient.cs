@@ -22,7 +22,8 @@ public sealed record AgentEvent(
     IReadOnlyList<ChatButton>? Buttons = null,
     IReadOnlyList<ChatAttachment>? Attachments = null,
     string? Summary = null,
-    JsonObject? Slots = null);
+    JsonObject? Slots = null,
+    ChatForm? Form = null);
 
 public sealed class AgentProtocolException(string message, Exception? inner = null) : Exception(message, inner);
 

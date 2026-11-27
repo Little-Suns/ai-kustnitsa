@@ -55,6 +55,10 @@ namespace ChatGateway.Data.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("event_id");
 
+                    b.Property<string>("Form")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("form");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(16)

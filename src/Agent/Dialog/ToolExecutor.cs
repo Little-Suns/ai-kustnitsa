@@ -9,8 +9,9 @@ namespace Agent.Dialog;
 /// <summary>A handoff requested in the turn (by the model or by the no-price rule).</summary>
 public sealed record HandoffRequest(string TicketId, string Reason, string Summary);
 
-/// <summary>What a tool call produced: the answer for the model as-is, a status for the journal, side effects.</summary>
-public sealed record ToolResult(string Output, string Status, HandoffRequest? Handoff = null);
+/// <summary>What a tool call produced: the answer for the model as-is, a status for the journal, side effects
+/// (a handoff, a form to show under the answer).</summary>
+public sealed record ToolResult(string Output, string Status, HandoffRequest? Handoff = null, Form? Form = null);
 
 /// <summary>
 /// Runs one tool call: HTTP to Catalog / Knowledge (service discovery), or local tools (update_slots, handoff).
@@ -43,7 +44,9 @@ public sealed class ToolExecutor(
                 var check = QuoteGuard.Check(args, state);
                 if (check.Error is not null)
                 {
-                    return new ToolResult(Error("rejected", check.Error), "rejected");
+                    // No customer: the client gets the requisites form with what is already known (T-544).
+                    return new ToolResult(Error("rejected", check.Error), "rejected",
+                        Form: check.NeedsRequisites ? ReplyForms.Requisites(null, state.Slots) : null);
                 }
 
                 // The same items and customer as a quote of this dialog: that quote, not a new one.
@@ -65,6 +68,18 @@ public sealed class ToolExecutor(
                         ["slots"] = JsonSerializer.SerializeToNode(state.Slots, DialogState.Json),
                     }.ToJsonString(DialogState.Json),
                     "ok");
+            case ToolNames.RequestDetails:
+                var fields = (args?["fields"] as JsonArray)?.Select(DialogState.Str).OfType<string>();
+                var form = ReplyForms.Requisites(fields, state.Slots);
+                return new ToolResult(
+                    new JsonObject
+                    {
+                        ["status"] = "ok",
+                        ["fields"] = new JsonArray(form.Fields.Select(f => (JsonNode?)f.Id).ToArray()),
+                        ["note"] = "Форма показана клиенту под твоим сообщением. Напиши одну короткую фразу, например " +
+                                   "«Заполните, пожалуйста, реквизиты ниже — или напишите их текстом»; поля не перечисляй.",
+                    }.ToJsonString(DialogState.Json),
+                    "ok", Form: form);
             case ToolNames.Handoff:
                 state.MergeSlots(args?["slots"] as JsonObject);
                 var handoff = new HandoffRequest(

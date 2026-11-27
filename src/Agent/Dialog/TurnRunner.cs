@@ -153,6 +153,7 @@ public sealed class TurnRunner(
         string? unavailableName = null;
         JsonObject? quote = null;
         string? quoteOutput = null;
+        Form? requestedForm = null;
 
         string text;
         while (true)
@@ -234,6 +235,8 @@ public sealed class TurnRunner(
                     await RegisterHandoffAsync(handoff, state, outcome, emit);
                 }
 
+                requestedForm = result.Form ?? requestedForm;
+
                 // Usage of the model round goes to its first call; the turn row has the totals.
                 outcome.ToolCalls.Add(new ToolCallRow
                 {
@@ -301,13 +304,15 @@ public sealed class TurnRunner(
                 : "Уточните, пожалуйста, что именно вы ищете — подберу вариант по каталогу.";
         }
 
-        var buttons = Buttons(lastPick, quote, outcome);
+        // A form (T-544) replaces the quick replies: its first field has the same choices.
+        var form = ReplyForm(lastPick, requestedForm, quote, outcome);
+        var buttons = form is null ? Buttons(lastPick, quote, outcome) : [];
         var attachments = quote is null ? null : new[] { QuoteAttachment(quote) };
 
         // The answer is checked: the turn timeout no longer applies, only a client that went away stops the stream.
         await StreamTextAsync(text, emit, requestAborted);
         outcome.Outcome = outcome.Handoffs.Count > 0 ? "handoff" : "answered";
-        outcome.Final = new MessageEvent(text, buttons.Count > 0 ? buttons : null, attachments);
+        outcome.Final = new MessageEvent(text, buttons.Count > 0 ? buttons : null, attachments, form);
         await emit(outcome.Final);
     }
 
@@ -492,6 +497,17 @@ public sealed class TurnRunner(
             "match" when DialogState.Dec(pick["price"]) > 0 => MatchButtons(pick),
             _ => [],
         };
+    }
+
+    // Requisites asked in this turn (request_details / create_quote without a customer), else the params of a need.
+    private static Form? ReplyForm(JsonNode? lastPick, Form? requested, JsonObject? quote, TurnOutcome outcome)
+    {
+        if (outcome.Handoffs.Count > 0 || quote is not null)
+        {
+            return null;
+        }
+
+        return requested ?? (lastPick is JsonObject pick && DialogState.Str(pick["status"]) == "need" ? ReplyForms.FromNeed(pick["need"]) : null);
     }
 
     private static IReadOnlyList<Button> MatchButtons(JsonObject pick)

@@ -41,7 +41,41 @@ public sealed class WebimAdapterTests(PostgresFixture postgres) : IAsyncLifetime
             return;
         }
 
+        if (request.Text.Contains("Dr.Web", StringComparison.Ordinal))
+        {
+            await send(new AgentEvent("message", Text: "Уточните, пожалуйста, параметры ниже.",
+                Form: new ChatForm("offer_params", "Параметры",
+                [
+                    new ChatFormField("license_type", "Тип лицензии", "select", true,
+                        [new ChatFormOption("Полная версия", "Полная версия"), new ChatFormOption("Продление", "Продление")]),
+                    new ChatFormField("term_months", "Срок", "select", true, [new ChatFormOption("24", "24 мес.")]),
+                ], "Подобрать")));
+            return;
+        }
+
         await FakeAgent.Echo(request, send, ct);
+    }
+
+    // T-544: Webim has no forms — the fields go into the text, the first choice becomes the keyboard.
+    [Fact]
+    public async Task Form_becomes_text_and_a_keyboard_of_its_first_choice()
+    {
+        var client = _factory.CreateClient();
+        var chatId = WebimFake.NewChatId();
+        await WebimFake.PostHookAsync(client, WebimFake.NewChat(chatId));
+        await WebimFake.PostHookAsync(client, WebimFake.NewMessage(chatId, WebimFake.VisitorText("Нужен Dr.Web")));
+
+        var calls = await _webim.WaitAsync(chatId, c => c.Any(x => x.Kind == "keyboard"));
+        Assert.Equal("Уточните, пожалуйста, параметры ниже.\n\n— Тип лицензии: Полная версия / Продление\n— Срок: 24 мес.",
+            calls.Single(c => c.Kind == "operator" && c.Text!.StartsWith("Уточните", StringComparison.Ordinal)).Text);
+        var keyboard = calls.Single(c => c.Kind == "keyboard").Body["message"]!["buttons"]!.AsArray();
+        Assert.Equal(["Полная версия", "Продление"], keyboard.Select(row => (string?)row![0]!["text"]));
+
+        var turns = _factory.Agent.Requests.Count;
+        await WebimFake.PostHookAsync(client, WebimFake.NewMessage(chatId,
+            WebimFake.ButtonPress((string)keyboard[1]![0]!["id"]!, "Продление")));
+        await _webim.WaitAsync(chatId, c => c.Count(x => x.Kind == "keyboard") == 2); // the echo answer has its own keyboard
+        Assert.Equal("Тип лицензии: Продление", _factory.Agent.Requests.Skip(turns).Single().Text);
     }
 
     [Fact]

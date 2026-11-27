@@ -131,6 +131,7 @@ public sealed class TurnRunner(
                     Text = ev.Text ?? "",
                     Buttons = EventStore.SerializeList(ev.Buttons),
                     Attachments = EventStore.SerializeList(ev.Attachments),
+                    Form = EventStore.SerializeForm(ev.Form),
                     CreatedAt = time.GetUtcNow(),
                 }, ct);
                 return true;

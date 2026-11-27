@@ -8,7 +8,8 @@ namespace Agent.Dialog;
 /// A create_quote request after the hard-rule check: items to send, or why it is rejected.
 /// <see cref="Signature"/>: hash of the items (any order), customer and payment — the same signature is the same quote.
 /// </summary>
-public sealed record QuoteCheck(JsonObject? Request, string? Error, string? Signature = null);
+/// <see cref="NeedsRequisites"/>: rejected only for lack of the customer — the client gets the requisites form.
+public sealed record QuoteCheck(JsonObject? Request, string? Error, string? Signature = null, bool NeedsRequisites = false);
 
 /// <summary>
 /// Hard rule «КП только из позиций pick_offer»: every offer_id of create_quote must come from a pick_offer match of
@@ -67,8 +68,10 @@ public static class QuoteGuard
 
         if (string.IsNullOrEmpty(customer))
         {
-            return Reject("customer_name пуст: спросите у клиента название организации (или ФИО) для поля «Куда» в КП, " +
-                          "запишите его в update_slots и повторите create_quote.");
+            return new QuoteCheck(null,
+                "customer_name пуст: клиенту показана форма реквизитов. Попросите одной короткой фразой заполнить её " +
+                "(или написать название организации, ИНН и КПП текстом), поля не перечисляйте; после ответа запишите " +
+                "реквизиты в update_slots и повторите create_quote.", NeedsRequisites: true);
         }
 
         var request = new JsonObject

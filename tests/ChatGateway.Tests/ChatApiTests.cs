@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using ChatGateway.AgentApi;
 using ChatGateway.Conversations;
 using ChatGateway.Tests.Infrastructure;
@@ -65,6 +66,44 @@ public sealed class ChatApiTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal("Повторить", history.Messages[1].Buttons.Single().Label);
         Assert.Equal("application/pdf", history.Messages[1].Attachments.Single().ContentType);
         Assert.Equal(second[^1].Id, history.LastEventId);
+    }
+
+    // T-544: the agent's form goes through the stream, is saved with the message and comes back in the history.
+    [Fact]
+    public async Task Form_of_the_agent_message_reaches_the_stream_and_the_history()
+    {
+        // A message line exactly as the agent writes it (docs/agent-contract.md).
+        const string agentLine = """
+            {"type":"message","text":"Уточните, пожалуйста, параметры ниже — или напишите их текстом.",
+             "form":{"id":"offer_params","title":"Параметры","submitLabel":"Подобрать","fields":[
+               {"id":"license_type","label":"Тип лицензии","type":"select","required":true,
+                "options":[{"value":"Полная версия","label":"Полная версия"},{"value":"Продление","label":"Продление"}]},
+               {"id":"inn","label":"ИНН","type":"text","required":true,"pattern":"^(\\d{10}|\\d{12})$",
+                "error":"ИНН — 10 или 12 цифр","placeholder":"10 или 12 цифр","value":"6678147298"}]}}
+            """;
+        _factory.Agent.Script = async (_, send, _) =>
+            await send(JsonSerializer.Deserialize<AgentEvent>(agentLine, ChatJson.Options)!);
+
+        var (client, conversation) = await _factory.StartConversationAsync();
+        var url = $"/api/conversations/{conversation.Id}";
+        await using var sse = await SseStream.OpenAsync(client, $"{url}/events");
+        await client.PostAsJsonAsync($"{url}/messages", new { text = "Нужен Dr.Web" });
+
+        var final = (await sse.ReadTurnsAsync(1))[^1];
+        var form = final.Data.GetProperty("form");
+        Assert.Equal("offer_params", form.GetProperty("id").GetString());
+        Assert.Equal("Подобрать", form.GetProperty("submitLabel").GetString());
+        Assert.Equal("Продление", form.GetProperty("fields")[0].GetProperty("options")[1].GetProperty("label").GetString());
+
+        var history = (await client.GetFromJsonAsync<HistoryResponse>($"{url}/messages"))!;
+        Assert.Null(history.Messages[0].Form);
+        var saved = history.Messages[1].Form!;
+        Assert.Equal(("offer_params", "Параметры"), (saved.Id, saved.Title));
+        Assert.Equal(["license_type", "inn"], saved.Fields.Select(f => f.Id));
+        Assert.Equal(["Полная версия", "Продление"], saved.Fields[0].Options!.Select(o => o.Value));
+        var inn = saved.Fields[1];
+        Assert.Equal(("text", true, @"^(\d{10}|\d{12})$", "6678147298"), (inn.Type, inn.Required, inn.Pattern, inn.Value));
+        Assert.Equal("ИНН — 10 или 12 цифр", inn.Error);
     }
 
     [Fact]
