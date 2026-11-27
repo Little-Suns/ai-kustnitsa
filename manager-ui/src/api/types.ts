@@ -30,6 +30,20 @@ export interface TicketList {
 
 export interface Attachment { name: string; url: string; contentType?: string | null; size?: number | null }
 export interface ChatButton { type: string; label: string; value?: string | null; url?: string | null }
+/** Form under an assistant message (T-544): the client fills it in the widget and sends it as an ordinary message. */
+export interface ChatFormOption { value: string; label: string }
+export interface ChatFormField {
+  id: string
+  label: string
+  type: 'select' | 'text' | string
+  required: boolean
+  options?: ChatFormOption[] | null
+  pattern?: string | null
+  error?: string | null
+  placeholder?: string | null
+  value?: string | null
+}
+export interface ChatForm { id: string; title?: string | null; fields: ChatFormField[]; submitLabel: string }
 
 export type MessageRole = 'user' | 'assistant' | 'manager'
 
@@ -40,6 +54,7 @@ export interface Message {
   text: string
   buttons: ChatButton[] | null
   attachments: Attachment[] | null
+  form?: ChatForm | null
   createdAt: string
   author?: { role: string; name: string | null } | null
 }

@@ -53,13 +53,28 @@ Accept: application/x-ndjson
 | --- | --- | --- |
 | `status` | `text`, `code?` | что агент делает сейчас: «Думаю…», «Ищу в каталоге», «Готовлю КП». `text` видит пользователь |
 | `text-delta` | `text` | кусок ответа для «печатающегося» вывода; пустые пропускаются |
-| `message` | `text`, `buttons?`, `attachments?` | **финальный** ответ. `text` — полный текст (не продолжение дельт), он попадает в историю |
+| `message` | `text`, `buttons?`, `attachments?`, `form?` | **финальный** ответ. `text` — полный текст (не продолжение дельт), он попадает в историю |
 | `handoff` | `ticketId?`, `reason?`, `text?`, `summary?`, `slots?` | диалог передан менеджеру: gateway открывает обращение `ticketId` (H-0001) в очереди менеджера. `reason`: `no_price`, `public_procurement`, `special_terms`, `complaint`, `human_requested`, `not_found`, `other`; `summary` — сводка для менеджера, `slots` — объект слотов диалога. Клиенту уходят только `ticketId`, `reason`, `text` |
 | `error` | `code`, `message?` | ход не удался; `message` — текст для пользователя (иначе gateway подставит свой) |
 
 `buttons`: `{ "type": "reply", "label", "value" }` — по нажатию клиент отправит `value` как сообщение;
 `{ "type": "link", "label", "url" }` — ссылка. `attachments`: `{ "name", "url", "contentType?", "size?" }`,
 `url` должен открываться у клиента в браузере (публичный адрес, не `http://catalog`).
+
+`form` (T-544): `{ "id", "title?", "fields": [ { "id", "label", "type": "select" | "text", "required", "options?": [ { "value",
+"label" } ], "pattern?", "error?", "placeholder?", "value?" } ], "submitLabel" }` — форма под ответом; gateway хранит её
+с сообщением (`gateway.messages.form`, jsonb) и отдаёт клиенту как есть ([chat-api.md](chat-api.md#события)), Webim —
+текстом (поля и варианты) и клавиатурой из первого выбора. Клиент отправляет её обычным сообщением
+«Поле: значение; …». Поля и значения строит код агента, не модель:
+
+- `offer_params` — `pick_offer` вернул `need`: по `select` на каждый параметр `need` (до 4), варианты — ровно `values`
+  (`offer_id` — `options` по названию), подписи `users` → «Пользователей», `term_months` → «Срок» (варианты «24 мес.»).
+- `quote_requisites` — модель вызвала `request_details {fields?}` (только `customer_name`, `inn`, `kpp`, `payment`; прочее
+  отбрасывается, пусто — все) или `create_quote` отклонён без `customer_name`: «Организация», «ИНН» (`^(\d{10}|\d{12})$`),
+  «КПП» (необязательное, `^[0-9]{4}[0-9A-Z]{2}[0-9]{3}$`), «Оплата» (`prepay` «Предоплата» / `postpay` «Постоплата»,
+  по умолчанию предоплата); значения подставлены из слотов диалога.
+
+Форма заменяет `reply`-кнопки хода; при `handoff` или созданном КП её нет. Реквизиты из формы приоритетнее `need`.
 
 ### Правила
 
@@ -82,7 +97,7 @@ Accept: application/x-ndjson
 
 - **Инструменты** — объявления без реализации (`AIFunctionDeclaration`): вызовы модель возвращает агенту, он исполняет
   их сам (`ToolExecutor`): `search_products`, `get_product`, `pick_offer`, `create_quote` → Catalog, `search_kb` → Knowledge
-  (HTTP через service discovery, ответ отдаётся модели как есть), `update_slots` и `handoff` — локально. `handoff
+  (HTTP через service discovery, ответ отдаётся модели как есть), `update_slots`, `request_details` и `handoff` — локально. `handoff
   {reason, summary, slots?}`: номер из последовательности `agent.ticket_number_seq` (`H-0001`), неизвестные и старые
   причины сводятся к списку выше (`gov_procurement` → `public_procurement`, `user_request` → `human_requested`, …). Нет эндпоинта /
   сервис лежит → модели уходит `{"status":"unavailable","error":"…недоступен…"}`, ход не падает.
@@ -116,8 +131,9 @@ Accept: application/x-ndjson
   модели: вызовы инструментов (и выдуманных, и при выключенных инструментах) возвращаются в цикл агента, а не
   крутятся внутри клиента. Ретраи модели (`Llm:MaxRetries`) у агента — 1; `429 insufficient_quota` не ретраится.
 - **События:** `status` на каждый инструмент (`searching_catalog` «Ищу в каталоге…», `picking_offer` «Подбираю вариант…»,
-  `searching_kb`, `preparing_quote` «Готовлю КП…», `handoff`), `text-delta`, `message` с кнопками (варианты из `need`
-  → `reply`; после match — «Сделать КП» и ссылка на товар) и вложением КП (`url` = `Agent:PublicBaseUrl` +
+  `searching_kb`, `preparing_quote` «Готовлю КП…», `handoff`), `text-delta`, `message` с формой (`need` → `offer_params`,
+  `request_details` / `create_quote` без заказчика → `quote_requisites`) или кнопками (после match — «Сделать КП» и ссылка
+  на товар) и вложением КП (`url` = `Agent:PublicBaseUrl` +
   `/api/quotes/{id}.pdf`; пусто — относительный, его проксирует gateway), `handoff`, `error` (`agent_error`, `agent_timeout`).
 - **Журнал:** `agent.turns` (итог хода: токены, стоимость, шаги, результат проверки цен, источники — url карточек и
   фрагментов, клиенту не показываются, финальное событие), `agent.tool_calls` (вход, выход, мс, статус, токены и

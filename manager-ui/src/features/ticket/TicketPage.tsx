@@ -9,6 +9,7 @@ import { Badge, ErrorNote, Freshness, Loading, Section, StatusBadge, inputClass 
 import { Markdown } from '../../components/Markdown'
 import { useSignature } from '../../app/signature'
 import { JournalBlock } from './JournalBlock'
+import { MessageForm } from '../../components/MessageForm'
 
 export const CARD_REFRESH_MS = 5_000
 
@@ -207,6 +208,7 @@ export function Dialog({ messages }: { messages: Message[] }) {
                 ))}
               </div>
             )}
+            {m.form && <MessageForm form={m.form} />}
             {(m.buttons?.length ?? 0) > 0 && (
               <div className="flex flex-wrap gap-1 mt-1.5 justify-end" aria-label="Кнопки, показанные клиенту">
                 {m.buttons!.map((b, i) => <span key={i} className="h-7 px-2.5 rounded-full border border-line text-micro text-fg-2 inline-flex items-center">{b.label}</span>)}
