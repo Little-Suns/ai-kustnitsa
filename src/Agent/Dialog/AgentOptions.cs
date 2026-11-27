@@ -18,6 +18,12 @@ public sealed class AgentOptions
 
     public float? Temperature { get; set; } = 0.2f;
 
+    /// <summary>
+    /// Reasoning effort sent to the model (None, Low, Medium, High, ExtraHigh); null — the provider default. Reasoning
+    /// tokens count towards <see cref="MaxOutputTokens"/>: minimax-m3.1-flash on polza.ai reasons at «max» by default.
+    /// </summary>
+    public Microsoft.Extensions.AI.ReasoningEffort? ReasoningEffort { get; set; }
+
     /// <summary>Messages of the dialog given to the model.</summary>
     public int HistoryLimit { get; set; } = 30;
 
