@@ -6,7 +6,9 @@ using System.Text.Json.Serialization;
 namespace Agent.Dialog;
 
 /// <summary>A variant chosen by pick_offer (status match): the only source of offer_id for create_quote.</summary>
-public sealed record MatchedOffer(long OfferId, string? Key, string? Name, decimal Price, int Qty, decimal Total, string? Url);
+// InStock = false: sold at this price, not on stock — a manager confirms delivery (pick_offer in_stock=false).
+public sealed record MatchedOffer(long OfferId, string? Key, string? Name, decimal Price, int Qty, decimal Total, string? Url,
+    bool? InStock = null);
 
 /// <summary>A card the client has seen in search results: lets the model resolve «первый вариант» on later turns.</summary>
 public sealed record SeenProduct(string GroupId, string Name, string? Vendor);
@@ -179,11 +181,11 @@ public sealed class DialogState
         switch (tool)
         {
             case ToolNames.PickOffer when root is JsonObject o && Str(o["status"]) == "match":
-                if (Long(o["offer_id"]) is { } offerId && Dec(o["price"]) is { } price)
+                if (Long(o["offer_id"]) is { } offerId && Dec(o["price"]) is { } price && price > 0)
                 {
                     var qty = (int)Math.Clamp(Long(o["qty"]) ?? 1, 1, QuoteGuard.MaxQty);
                     var match = new MatchedOffer(offerId, Str(o["key"]), Str(o["name"]), price, qty, Dec(o["total"]) ?? price * qty,
-                        Str(o["url"]));
+                        Str(o["url"]), o["in_stock"] is JsonValue v && v.TryGetValue<bool>(out var inStock) && !inStock ? false : null);
                     Offers.RemoveAll(x => x.OfferId == offerId);
                     Offers.Add(match);
                 }

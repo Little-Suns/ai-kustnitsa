@@ -56,6 +56,12 @@ public sealed class QuoteDocumentTests
             Assert.Contains(Squash(expected), text);
         }
 
+        Assert.DoesNotContain(Squash("нет на складе"), text);
+
+        // T-533: a position not in stock is sold; the delivery term says a manager confirms it.
+        var outOfStock = Squash(PdfText(QuoteService.Render(model with { OutOfStock = true }, options)));
+        Assert.Contains(Squash("по позициям, которых нет на складе, — подтвердит менеджер."), outOfStock);
+
         // The quote is final: no "draft" plate or watermark.
         Assert.DoesNotContain(Squash("Черновик"), text, StringComparison.OrdinalIgnoreCase);
     }

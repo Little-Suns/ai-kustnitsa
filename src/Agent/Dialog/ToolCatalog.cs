@@ -35,14 +35,14 @@ public static class ToolCatalog
                 "in_ru_registry":{"type":"boolean","description":"Только из реестра отечественного ПО (нужно госзаказчикам)"},
                 "org_type":{"type":"string","description":"Тип организации: коммерческая, государственная, академическая, некоммерческая"},
                 "product_type":{"type":"string","enum":["софт","электроника"]},
-                "only_available":{"type":"boolean","description":"Только с ценой и в наличии"}
+                "only_available":{"type":"boolean","description":"Только с ценой (наличие на складе показывает pick_offer: in_stock)"}
               }},
               "limit":{"type":"integer","minimum":1,"maximum":5}
             },"required":["query"]}
             """),
         Declare(ToolNames.GetProduct,
             "Карточка товара по group_id из search_products: описание, параметры, какие варианты есть (матрица), реестр, " +
-            "доступность, диапазон цен. Для ответов на вопросы о продукте и чтобы понять, что уточнять.",
+            "есть ли цена (available — можно купить по цене, не «есть на складе»), диапазон цен. Для ответов на вопросы о продукте и чтобы понять, что уточнять.",
             """
             {"type":"object","properties":{"group_id":{"type":"string"}},"required":["group_id"]}
             """),
@@ -78,9 +78,9 @@ public static class ToolCatalog
             },"required":["items"]}
             """),
         Declare(ToolNames.Handoff,
-            "Передать диалог менеджеру. Причины: no_price — нет цены или товар недоступен; public_procurement — госзакупка, " +
+            "Передать диалог менеджеру. Причины: no_price — нет цены (позиция с ценой, но не в наличии, продаётся без передачи); public_procurement — госзакупка, " +
             "тендер, 44-ФЗ/223-ФЗ; special_terms — особые условия (отсрочка, скидка, нестандартный договор, большой объём); " +
-            "complaint — жалоба; human_requested — клиент просит человека; not_found — нет в каталоге и базе знаний; " +
+            "complaint — жалоба (проблема после покупки — сначала инструкция из search_kb); human_requested — клиент просит человека; not_found — нет в каталоге и базе знаний; " +
             "other — прочее (документы по старым заказам и т. п.). После передачи диалог ведёт менеджер.",
             """
             {"type":"object","properties":{

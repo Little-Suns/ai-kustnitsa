@@ -23,7 +23,7 @@ public sealed record QuoteCreated(Quote Quote, QuoteTotals Totals) : QuoteResult
 
 public sealed record QuoteRejected(string Error, IReadOnlyList<QuoteItemError> Items) : QuoteResult;
 
-// create_quote: positions from catalog.offers only (available, price > 0, qty within the node band of a per-node
+// create_quote: positions from catalog.offers only (price > 0, available=false too — a manager confirms delivery; qty within the node band of a per-node
 // position), prices as in the feed, PDF rendered once and stored with the quote. Idempotent by IdempotencyKey.
 public sealed class QuoteService(CatalogDbContext db, IOptions<QuoteOptions> options, TimeProvider time)
 {
@@ -89,7 +89,7 @@ public sealed class QuoteService(CatalogDbContext db, IOptions<QuoteOptions> opt
 
         if (errors.Count > 0)
         {
-            return new QuoteRejected("В КП можно включить только доступные позиции с ценой", errors.OrderBy(e => e.Index).ToList());
+            return new QuoteRejected("В КП можно включить только позиции с ценой", errors.OrderBy(e => e.Index).ToList());
         }
 
         var totals = QuoteCalculator.Calculate(
