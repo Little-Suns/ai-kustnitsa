@@ -202,9 +202,15 @@ public sealed class TurnRunner(
                 switch (call.Name)
                 {
                     case ToolNames.PickOffer when parsed is JsonObject pick:
-                        lastPick = pick;
                         var pickStatus = DialogState.Str(pick["status"]);
-                        anyMatched |= pickStatus == "match" && DialogState.Dec(pick["price"]) > 0;
+                        var priced = pickStatus == "match" && DialogState.Dec(pick["price"]) > 0;
+                        // A priced match keeps its buttons («Сделать КП», link) when a later pick of the turn has no price.
+                        if (priced || !anyMatched)
+                        {
+                            lastPick = pick;
+                        }
+
+                        anyMatched |= priced;
                         if (pickStatus == "unavailable" || (pickStatus == "match" && DialogState.Dec(pick["price"]) is <= 0))
                         {
                             unavailableName = DialogState.Str(pick["name"]) ?? "позиция";
@@ -245,8 +251,10 @@ public sealed class TurnRunner(
         }
 
         // An empty answer without a handoff (the model asked for a tool after tools went off, or returned nothing): one
-        // text-only retry, otherwise the client would get only the no-price phrase or the generic fallback below.
-        if (text.Length == 0 && outcome.Handoffs.Count == 0)
+        // text-only retry, otherwise the client would get only the no-price phrase or the generic fallback below. Not when
+        // the no-price handoff below is certain: its phrase is the answer.
+        var noPriceHandoff = unavailableName is not null && !anyMatched;
+        if (text.Length == 0 && outcome.Handoffs.Count == 0 && !noPriceHandoff)
         {
             logger.LogWarning("Turn {TurnId}: empty answer, asking again for text", input.TurnId);
             messages.Add(new ChatMessage(ServiceRole, EmptyAnswerInstruction));
@@ -259,7 +267,7 @@ public sealed class TurnRunner(
 
         // Hard rule: no price / not available -> the template phrase and a manager. Not when another offer of this turn
         // has a price: the client got priced options (stand 27.11: a handoff there silenced the agent mid-selection).
-        if (unavailableName is not null && !anyMatched)
+        if (noPriceHandoff)
         {
             if (!text.Contains("уточнит менеджер", StringComparison.OrdinalIgnoreCase))
             {
@@ -273,6 +281,11 @@ public sealed class TurnRunner(
                 await RegisterHandoffAsync(handoff, state, outcome, emit);
                 text += $"\n\nПередал запрос менеджеру, номер обращения {handoff.TicketId}.";
             }
+        }
+        else if (unavailableName is not null && !text.Contains("менеджер", StringComparison.OrdinalIgnoreCase))
+        {
+            // Priced options plus one without a price: the client learns about it and how to get a manager.
+            text += $"\n\nПо позиции «{unavailableName}» цены сейчас нет. Если нужна именно она, напишите «Позовите менеджера» — передам вопрос.";
         }
 
         if (string.IsNullOrWhiteSpace(text))

@@ -202,6 +202,23 @@ public sealed class TurnFlowTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal("handoff", (await db.Turns.SingleAsync(t => t.ConversationId == _conversation)).Outcome);
     }
 
+    // T-511 review: an empty answer before a certain no-price handoff is not asked again — the template phrase is the answer.
+    [Fact]
+    public async Task Empty_answer_before_a_no_price_handoff_costs_no_extra_model_call()
+    {
+        _host.CatalogTool("pick_offer", new
+        {
+            status = "unavailable", key = GroupId, offer_id = OfferId, name = "MDaemon Standard 500 users", reason = "Нет цены в фиде",
+        });
+        _host.Model(Completions.Tool("pick_offer", new { group_id = GroupId, slots = new { users = "500" } }), Completions.Text(""));
+
+        var events = await _host.TurnAsync(_conversation, "MDaemon Standard на 500 пользователей");
+
+        Assert.Equal(2, _host.ModelRequests().Count);
+        Assert.Equal("no_price", Final(events, "handoff").GetProperty("reason").GetString());
+        Assert.StartsWith(TurnRunner.NoPricePhrase, Final(events, "message").GetProperty("text").GetString());
+    }
+
     // T-511, stand 27.11: the last pick of the turn had no price while the others did; the forced handoff silenced the agent
     // in the middle of the selection. Priced options in the turn → the model's answer, no handoff.
     [Fact]
@@ -220,8 +237,12 @@ public sealed class TurnFlowTests(PostgresFixture postgres) : IAsyncLifetime
         var events = await _host.TurnAsync(_conversation, "Защитить почту на 50 пользователей");
 
         Assert.DoesNotContain(events, e => e.GetProperty("type").GetString() == "handoff");
-        Assert.Equal("MDaemon Standard на 50 пользователей — 45 990 ₽. Защиту почты Kaspersky без цены не предлагаю.",
-            Final(events, "message").GetProperty("text").GetString());
+        var message = Final(events, "message");
+        var text = message.GetProperty("text").GetString()!;
+        Assert.StartsWith("MDaemon Standard на 50 пользователей — 45 990 ₽.", text);
+        Assert.Contains("По позиции «Kaspersky Security для почтовых серверов» цены сейчас нет", text);
+        // The priced MDaemon keeps its buttons although the last pick had no price.
+        Assert.Contains(message.GetProperty("buttons").EnumerateArray(), b => b.GetProperty("label").GetString() == "Сделать КП");
     }
 
     [Fact]
