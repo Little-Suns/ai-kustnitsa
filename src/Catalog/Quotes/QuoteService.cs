@@ -12,7 +12,8 @@ namespace Catalog.Quotes;
 public sealed record QuoteItemInput(long OfferId, int Qty);
 
 // IdempotencyKey: a repeated request with the same key returns the quote created by the first one.
-public sealed record QuoteInput(IReadOnlyList<QuoteItemInput> Items, string CustomerName, string Payment, string? IdempotencyKey = null);
+public sealed record QuoteInput(IReadOnlyList<QuoteItemInput> Items, string CustomerName, string Payment, string? IdempotencyKey = null,
+    string? Inn = null, string? Kpp = null);
 
 // Why one requested position cannot go into the quote; Index is the position in the request.
 public sealed record QuoteItemError(int Index, long? OfferId, string Reason);
@@ -110,7 +111,7 @@ public sealed class QuoteService(CatalogDbContext db, IOptions<QuoteOptions> opt
 
         var outOfStock = merged.Any(m => !offers[m.OfferId].Available);
         var pdf = Render(new QuoteDocumentModel(number, today, validUntil, input.CustomerName, PaymentText(input.Payment), totals,
-            outOfStock), o);
+            outOfStock, Requisites.Line(input.Inn, input.Kpp)), o);
 
         var quote = new Quote
         {

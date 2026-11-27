@@ -33,7 +33,8 @@ public sealed class DialogState
 
     /// <summary>Slot names the prompt describes; other names are accepted too (the model may need e.g. «platform»).</summary>
     public static readonly IReadOnlyList<string> KnownSlots =
-        ["product", "task", "users", "term", "deployment", "org_type", "budget", "need_ru", "license_type", "customer_name", "payment"];
+        ["product", "task", "users", "term", "deployment", "org_type", "budget", "need_ru", "license_type", "customer_name", "inn", "kpp",
+            "payment"];
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {

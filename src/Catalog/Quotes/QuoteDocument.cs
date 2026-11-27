@@ -12,7 +12,8 @@ public sealed record QuoteDocumentModel(
     string CustomerName,
     string PaymentText,
     QuoteTotals Totals,
-    bool OutOfStock = false);
+    bool OutOfStock = false,
+    string? CustomerRequisites = null);
 
 // The quote PDF, laid out after materials/kp-template.pdf. No logo image, stamp or signature: the company name and
 // the signer are plain text. The quote is final: it goes to the client without a manager check.
@@ -82,6 +83,10 @@ public sealed class QuoteDocument(QuoteDocumentModel model, QuoteOptions options
                 row.RelativeItem(1f).PaddingTop(16).Column(right =>
                 {
                     right.Item().AlignRight().Text($"Куда: {model.CustomerName}");
+                    if (model.CustomerRequisites is { } requisites)
+                    {
+                        right.Item().AlignRight().Text(requisites);
+                    }
                     right.Item().PaddingTop(10).AlignRight().Text($"Исх. № {model.Number} от {FormatDate(model.Date)}.");
                 });
             });

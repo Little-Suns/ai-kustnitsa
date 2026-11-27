@@ -101,6 +101,37 @@ public sealed class QuoteEndpointsTests(QuotesFixture quotes) : IClassFixture<Qu
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(text, "119021")); // address from appsettings, once
     }
 
+    // T-534: «Заказчик» as in an order — name, ИНН, КПП (organizers 26.11).
+    [Fact]
+    public async Task Inn_and_kpp_go_under_the_customer_name_in_the_pdf()
+    {
+        var response = await quotes.Client.PostAsJsonAsync("/tools/create_quote", new
+        {
+            items = new[] { new { offer_id = 500, qty = 1 } },
+            customer_name = "ООО «Ромашка»", inn = " 7707083893 ", kpp = "773601001", payment = "prepay",
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var id = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("quote_id").GetGuid();
+        var text = QuoteDocumentTests.PdfText(await (await quotes.Client.GetAsync($"/quotes/{id}.pdf")).Content.ReadAsByteArrayAsync());
+        Assert.Contains("ИНН 7707083893, КПП 773601001", text);
+    }
+
+    [Theory]
+    [InlineData("7707083894", null, "inn")]           // bad checksum
+    [InlineData("500100732259", "773601001", "kpp")]  // КПП only for an organization (10-digit ИНН)
+    [InlineData("7707083893", "7736", "kpp")]
+    public async Task Bad_inn_or_kpp_is_rejected_with_the_field(string inn, string? kpp, string field)
+    {
+        var response = await quotes.Client.PostAsJsonAsync("/tools/create_quote", new
+        {
+            items = new[] { new { offer_id = 500, qty = 1 } }, customer_name = "ООО «Ромашка»", inn, kpp, payment = "prepay",
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(field, await response.Content.ReadAsStringAsync());
+    }
+
     [Fact]
     public async Task Numbers_go_up()
     {

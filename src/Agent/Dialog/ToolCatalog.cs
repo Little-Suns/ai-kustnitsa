@@ -74,6 +74,8 @@ public static class ToolCatalog
               "items":{"type":"array","items":{"type":"object","properties":{
                 "offer_id":{"type":"integer"},"qty":{"type":"integer","minimum":1}},"required":["offer_id","qty"]}},
               "customer_name":{"type":"string","description":"Организация клиента, если назвал"},
+              "inn":{"type":"string","description":"ИНН заказчика: 10 цифр у организации, 12 у ИП и физлица"},
+              "kpp":{"type":"string","description":"КПП заказчика (только у организации), 9 символов"},
               "payment":{"type":"string","enum":["prepay","postpay"]}
             },"required":["items"]}
             """),
@@ -104,7 +106,9 @@ public static class ToolCatalog
               "budget":{"type":"string"},
               "need_ru":{"type":"string","description":"да / нет / не важно"},
               "license_type":{"type":"string","description":"новая / продление"},
-              "customer_name":{"type":"string","description":"Организация для КП"}
+              "customer_name":{"type":"string","description":"Организация для КП"},
+              "inn":{"type":"string","description":"ИНН для КП"},
+              "kpp":{"type":"string","description":"КПП для КП (у организации)"}
             },"additionalProperties":{"type":"string"}}},"required":["slots"]}
             """),
     ];

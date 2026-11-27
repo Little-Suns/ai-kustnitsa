@@ -43,6 +43,8 @@ export const SLOT_LABELS: Record<string, string> = {
   need_ru: 'Российский продукт',
   license_type: 'Тип лицензии',
   customer_name: 'Организация',
+  inn: 'ИНН',
+  kpp: 'КПП',
 }
 export const slotLabel = (k: string) => SLOT_LABELS[k] ?? k
 
