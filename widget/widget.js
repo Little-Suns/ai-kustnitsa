@@ -77,7 +77,7 @@
   color-scheme: dark;
 }
 *, *::before, *::after { box-sizing: border-box; }
-button, textarea, a { font: inherit; color: inherit; }
+button, textarea, a, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; margin: 0; }
 :focus-visible { outline: 2px solid rgb(var(--c-accent)); outline-offset: 2px; }
 [hidden] { display: none !important; }
@@ -179,6 +179,39 @@ svg { display: block; flex: none; }
 .chip.reply:hover { background: rgb(var(--c-accent)); color: rgb(var(--c-on-accent)); }
 .chip[disabled] { opacity: .5; cursor: default; }
 
+/* Clarification form under an assistant message (T-544): sent as one ordinary message «Поле: значение; …». */
+.msg.has-form { width: 88%; }
+.cform {
+  display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; width: 100%;
+  background: rgb(var(--c-control)); border: 1px solid rgb(var(--c-control-border)); border-radius: var(--r-island);
+}
+.cform-title { font-size: 14px; line-height: 18px; font-weight: 600; margin: 0; }
+.cf { display: flex; flex-direction: column; gap: 6px; min-width: 0; border: 0; padding: 0; margin: 0; }
+.cf-label { font-size: 13px; line-height: 16px; color: rgb(var(--c-fg-2)); font-weight: 500; padding: 0; }
+.cf-label .opt { font-weight: 400; color: rgb(var(--c-fg-3)); }
+.cf .actions { gap: 6px; }
+.chip.opt[aria-checked="true"] { background: rgb(var(--c-accent)); border-color: rgb(var(--c-accent)); color: rgb(var(--c-on-accent)); }
+.cf-input, .cf-select {
+  width: 100%; height: 38px; padding: 0 12px; border-radius: var(--r-ctl); margin: 0;
+  background: rgb(var(--c-island)); border: 1px solid rgb(var(--c-control-border)); color: rgb(var(--c-fg));
+  font: inherit; font-size: 15px; line-height: 20px; outline: none;
+}
+.cf-input::placeholder { color: rgb(var(--c-fg-3)); }
+.cf-input:focus, .cf-select:focus { border-color: rgb(var(--c-accent)); }
+.cf-input[aria-invalid="true"], .cf-select[aria-invalid="true"] { border-color: rgb(var(--c-danger)); }
+.cf-err { font-size: 12px; line-height: 16px; color: rgb(var(--c-danger)); }
+.cf-err:empty { display: none; }
+.cform-go {
+  align-self: flex-start; height: 36px; padding: 0 16px; border-radius: var(--r-pill);
+  background: rgb(var(--c-accent)); color: rgb(var(--c-on-accent)); font-size: 14px; font-weight: 600;
+}
+.cform-go:hover { background: rgb(var(--c-accent-hover)); }
+.cform-done { gap: 4px; padding: 10px 14px; background: transparent; border-style: dashed; }
+.cform-done .cform-title { font-size: 13px; color: rgb(var(--c-fg-2)); }
+.cform-done dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 13px; line-height: 18px; }
+.cform-done dt { color: rgb(var(--c-fg-3)); } .cform-done dd { margin: 0; color: rgb(var(--c-fg)); overflow-wrap: anywhere; }
+.cform-done .cf-note { font-size: 13px; line-height: 18px; color: rgb(var(--c-fg-3)); }
+
 .file {
   display: flex; align-items: center; gap: 12px; padding: 10px 12px; min-width: 240px; max-width: 100%;
   background: rgb(var(--c-control)); border: 1px solid rgb(var(--c-control-border)); border-radius: var(--r-island);
@@ -242,7 +275,8 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
   .launcher { bottom: 16px; } .left .launcher { left: 16px; } .right .launcher { right: 16px; }
   .head { padding-top: max(14px, env(safe-area-inset-top)); }
   .composer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
-  textarea { font-size: 16px; } /* no zoom-on-focus in iOS Safari */
+  textarea, .cf-input, .cf-select { font-size: 16px; } /* no zoom-on-focus in iOS Safari */
+  .msg.has-form { width: 100%; max-width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .panel, .dots i, .typing .bubble > :last-child::after, .sub.offline .dot { animation: none; } }
 `;
@@ -623,6 +657,166 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
     return card;
   }
 
+  // ---------- clarification forms (T-544) ----------
+  // Fields and options come from the agent's code (pick_offer need, the requisites whitelist), never from the model.
+  // The filled form is sent as one ordinary message «Поле: значение; …» — the same as typing the answer. Only the latest
+  // form is active: any newer message (the submit itself, a typed answer, a manager's message) turns it into a summary.
+  const FORM_CHIPS_MAX = 6;
+  const FORM_SEP = '; ';
+  let formSeq = 0;
+
+  const isField = (f) => !!(f && f.id && f.label
+    && (f.type === 'text' || (f.type === 'select' && Array.isArray(f.options) && f.options.some((o) => o && o.value != null))));
+  const isForm = (form) => !!(form && typeof form === 'object' && Array.isArray(form.fields) && form.fields.some(isField));
+  const optText = (o) => String(o.label != null && o.label !== '' ? o.label : o.value);
+
+  // One field: { field, value() -> { value, label } | null, validate() -> bool (shows the error), focus() }.
+  function renderField(f, uid, onPick) {
+    const labelId = uid + '-l';
+    const errId = uid + '-e';
+    const err = h('div', { class: 'cf-err', id: errId, role: 'alert' });
+    const label = (tag, attrs) => h(tag, { class: 'cf-label', id: labelId, ...attrs },
+      String(f.label), f.required ? null : h('span', { class: 'opt', text: ' (необязательно)' }));
+    const showError = (ctl, text) => {
+      err.textContent = text || '';
+      if (text) ctl.setAttribute('aria-invalid', 'true'); else ctl.removeAttribute('aria-invalid');
+      return !text;
+    };
+
+    if (f.type === 'select') {
+      const options = f.options.filter((o) => o && o.value != null).slice(0, 50);
+      const preset = options.find((o) => String(o.value) === String(f.value ?? ''));
+      if (options.length <= FORM_CHIPS_MAX) {
+        let picked = preset || null;
+        const group = h('div', { class: 'actions', role: 'radiogroup', 'aria-labelledby': labelId, 'aria-describedby': errId });
+        const chips = options.map((o) => h('button', {
+          class: 'chip opt', type: 'button', role: 'radio', text: optText(o), 'aria-checked': String(o === picked),
+          onclick: () => {
+            picked = o;
+            chips.forEach((c, i) => c.setAttribute('aria-checked', String(options[i] === o)));
+            showError(group, '');
+            if (onPick) onPick();
+          },
+        }));
+        group.append(...chips);
+        return {
+          node: h('div', { class: 'cf' }, label('span'), group, err),
+          api: {
+            field: f,
+            value: () => (picked ? { value: String(picked.value), label: optText(picked) } : null),
+            validate: () => showError(group, !picked && f.required ? 'Выберите вариант' : ''),
+            focus: () => (chips.find((c) => c.getAttribute('aria-checked') === 'true') || chips[0]).focus(),
+          },
+        };
+      }
+      const select = h('select', { class: 'cf-select', id: uid, 'aria-describedby': errId, required: !!f.required },
+        h('option', { value: '', text: 'Выберите…' }),
+        ...options.map((o, i) => h('option', { value: String(i), text: optText(o), selected: o === preset })));
+      select.addEventListener('change', () => { if (select.value) showError(select, ''); });
+      return {
+        node: h('div', { class: 'cf' }, label('label', { for: uid }), select, err),
+        api: {
+          field: f,
+          value: () => { const o = options[Number(select.value)]; return select.value && o ? { value: String(o.value), label: optText(o) } : null; },
+          validate: () => showError(select, !select.value && f.required ? 'Выберите вариант' : ''),
+          focus: () => select.focus(),
+        },
+      };
+    }
+
+    let re = null;
+    try { if (f.pattern) re = new RegExp(String(f.pattern)); } catch { re = null; }
+    const digits = !!f.pattern && /^[\^$()|\\d{}0-9,]+$/.test(String(f.pattern)); // ИНН-like: numeric keyboard
+    const input = h('input', {
+      class: 'cf-input', id: uid, type: 'text', maxlength: '300', autocomplete: 'off', 'aria-describedby': errId,
+      placeholder: f.placeholder ? String(f.placeholder) : null, inputmode: digits ? 'numeric' : null, required: !!f.required,
+    });
+    if (f.value != null) input.value = String(f.value);
+    // A pattern checks the value without spaces: «6678 147298» is a fine ИНН.
+    const clean = () => { const v = input.value.trim(); return re ? v.replace(/\s+/g, '') : v.replace(/\s+/g, ' '); };
+    const check = () => {
+      const v = clean();
+      if (!v) return f.required ? 'Заполните поле' : '';
+      return re && !re.test(v) ? String(f.error || 'Проверьте значение') : '';
+    };
+    input.addEventListener('blur', () => { if (input.value.trim()) showError(input, check()); });
+    input.addEventListener('input', () => { if (input.getAttribute('aria-invalid')) showError(input, check()); });
+    return {
+      node: h('div', { class: 'cf' }, label('label', { for: uid }), input, err),
+      api: {
+        field: f,
+        value: () => { const v = clean(); return v ? { value: v, label: v } : null; },
+        validate: () => showError(input, check()),
+        focus: () => input.focus(),
+      },
+    };
+  }
+
+  function renderForm(form) {
+    const n = ++formSeq;
+    const fields = form.fields.filter(isField).slice(0, 12);
+    const title = form.title ? String(form.title) : '';
+    const el = h('form', {
+      class: 'cform', novalidate: true, 'aria-labelledby': title ? `cf${n}-t` : null, 'aria-label': title ? null : 'Форма',
+    });
+    if (title) el.append(h('p', { class: 'cform-title', id: `cf${n}-t`, text: title }));
+    // A single choice is sent as soon as it is picked, like a quick reply.
+    const auto = fields.length === 1 && fields[0].type === 'select';
+    el._fields = fields.map((f, i) => {
+      const { node, api } = renderField(f, `cf${n}-${i}`, auto ? () => submitForm(el) : null);
+      el.append(node);
+      return api;
+    });
+    if (!auto) el.append(h('button', { class: 'cform-go', type: 'submit', text: String(form.submitLabel || 'Отправить') }));
+    el._title = title;
+    el.addEventListener('submit', (e) => { e.preventDefault(); submitForm(el); });
+    return el;
+  }
+
+  function submitForm(el) {
+    if (el._done) return;
+    const bad = el._fields.filter((f) => !f.validate());
+    if (bad.length) { bad[0].focus(); announce('Проверьте поля формы'); return; }
+    const chosen = el._fields.map((f) => [f.field.label, f.value()]).filter(([, v]) => v).map(([l, v]) => [String(l), v.label]);
+    if (!chosen.length) return;
+    lockForm(el, chosen);
+    send(chosen.map(([l, v]) => `${l}: ${v}`).join(FORM_SEP));
+  }
+
+  // Read-only summary: the values sent, or a note when the answer was typed / the form was left.
+  function lockForm(el, chosen, note) {
+    el._done = true;
+    el.className = 'cform cform-done';
+    el.textContent = '';
+    if (el._title) el.append(h('p', { class: 'cform-title', text: el._title }));
+    if (chosen.length) el.append(h('dl', null, ...chosen.flatMap(([l, v]) => [h('dt', { text: l }), h('dd', { text: v })])));
+    else el.append(h('p', { class: 'cf-note', text: note || 'Ответ — в сообщении ниже' }));
+  }
+
+  // The values of a form sent from it earlier (history reload): «Поле: значение; …» of the next visitor message.
+  function answerOf(el, msg) {
+    let next = msg.nextElementSibling;
+    while (next && !(next.classList.contains('msg') && next.classList.contains('user'))) next = next.nextElementSibling;
+    if (!next) return [];
+    const sent = new Map();
+    for (const part of (next.querySelector('.bubble')?.textContent || '').split(FORM_SEP)) {
+      const i = part.indexOf(': ');
+      if (i > 0) sent.set(part.slice(0, i).trim(), part.slice(i + 2).trim());
+    }
+    return el._fields.map((f) => [String(f.field.label), sent.get(String(f.field.label))]).filter(([, v]) => v);
+  }
+
+  // Only the form of the last message stays active; all (a dialog that is over): every form in scope.
+  function settleForms(scope, all) {
+    const last = lastMessage();
+    for (const el of (scope || list).querySelectorAll('.cform:not(.cform-done)')) {
+      const msg = el.closest('.msg');
+      if (!all && msg === last) continue;
+      const chosen = answerOf(el, msg);
+      lockForm(el, chosen, all && !chosen.length ? 'Форма закрыта' : null);
+    }
+  }
+
   function messageNode(role, extraClass) {
     const r = role === 'user' ? 'user' : role === 'assistant' ? 'assistant' : 'manager';
     return h('div', { class: 'msg ' + r + (extraClass ? ' ' + extraClass : '') });
@@ -639,6 +833,7 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
     if (m.role === 'user') bubble.textContent = m.text || ''; else bubble.append(markdown(m.text));
     msg.append(bubble);
     for (const a of m.attachments || []) { const c = renderAttachment(a); if (c) msg.append(c); }
+    if (m.role === 'assistant' && isForm(m.form)) { msg.classList.add('has-form'); msg.append(renderForm(m.form)); }
     if (m.role !== 'user') for (const el of renderButtons(m.buttons)) if (el) msg.append(el);
     msg.append(h('div', { class: 'meta', text: fmtTime(m.createdAt) }));
     return bubble;
@@ -661,6 +856,7 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
     msg.className = messageNode(m.role).className;
     fillMessage(msg, m);
     pruneReplies();
+    settleForms();
     scrollDown(true);
     return msg;
   }
@@ -880,6 +1076,7 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
         if (m.role !== 'user' && m.turnId in handoffs) box.append(handoffNote(handoffs[m.turnId]));
         box.append(archivedMessage(m));
       }
+      settleForms(box, true);
       box.append(separator(prev.at));
       scrollDown(true);
     } catch (e) {
@@ -898,6 +1095,7 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
     if (manual) S.epoch++;
     for (const d of S.drafts.values()) d.msg.remove();
     list.querySelectorAll('.actions.replies').forEach((el) => el.remove());
+    settleForms(list, true);
     const moving = manual ? [] : S.pending.map((p) => p.msg).filter((m) => m.parentNode === list);
     const prev = old ? { id: old.id, token: old.token, handoffs: S.handoffs || {}, at: new Date().toISOString() } : undefined;
     store.set({ conv: null, handoffs: null, ...(prev ? { prev } : {}) });
@@ -938,6 +1136,7 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
           if (m.role !== 'user' && m.turnId in S.handoffs) box.append(handoffNote(S.handoffs[m.turnId]));
           box.append(archivedMessage(m));
         }
+        settleForms(box, true);
         list.prepend(box);
         const at = new Date().toISOString();
         store.set({ conv: null, handoffs: null, prev: { id: conv.id, token: conv.token, handoffs: S.handoffs, at } });
@@ -953,6 +1152,7 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
         if (msg && m.turnId in S.handoffs) list.insertBefore(handoffNote(S.handoffs[m.turnId]), msg);
       }
       tail.forEach(add);
+      if (tail.length) settleForms();
       S.lastEventId = Math.max(S.lastEventId, Number(hist.lastEventId) || 0);
       connect();
     } catch (e) {
@@ -1007,6 +1207,7 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
     list.querySelectorAll('.actions.replies').forEach((el) => { el.hidden = true; });
     const msg = add(messageNode('user'));
     fillMessage(msg, { role: 'user', text });
+    settleForms(); // a typed answer closes the form above it too
     const p = { text, msg, id: null };
     S.pending.push(p);
     setStatus('Отправляю…');
@@ -1099,7 +1300,7 @@ textarea::placeholder { color: rgb(var(--c-fg-3)); }
   panel.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
     if (e.key !== 'Tab') return;
-    const items = [...panel.querySelectorAll('button:not([disabled]), a[href], textarea, [tabindex="0"]')]
+    const items = [...panel.querySelectorAll('button:not([disabled]), a[href], textarea, input, select, [tabindex="0"]')]
       .filter((el) => el.offsetParent !== null || el === input);
     if (!items.length) return;
     const first = items[0]; const lastEl = items[items.length - 1];
