@@ -111,6 +111,21 @@ public sealed class QuoteGuardTests
         Assert.Contains("777", check.Error);
     }
 
+    // T-533 review: a match without a price is never quotable; a priced match not in stock is, and keeps the flag.
+    [Fact]
+    public void Match_without_price_is_not_quotable_and_out_of_stock_match_keeps_its_flag()
+    {
+        var state = new DialogState();
+        state.Observe(ToolNames.PickOffer, new JsonObject { ["group_id"] = "1" },
+            """{"status":"match","key":"1","offer_id":555,"name":"X","price":0,"qty":1,"total":0}""");
+        Assert.NotNull(QuoteGuard.Check(JsonNode.Parse("""{"items":[{"offer_id":555,"qty":1}],"customer_name":"ООО Ромашка"}""")!.AsObject(), state).Error);
+
+        state.Observe(ToolNames.PickOffer, new JsonObject { ["group_id"] = "2" },
+            """{"status":"match","key":"2","offer_id":556,"name":"Y","price":490,"qty":1,"total":490,"in_stock":false}""");
+        Assert.Null(QuoteGuard.Check(JsonNode.Parse("""{"items":[{"offer_id":556,"qty":1}],"customer_name":"ООО Ромашка"}""")!.AsObject(), state).Error);
+        Assert.False(Assert.Single(state.Offers).InStock);
+    }
+
     [Fact]
     public void Need_or_unavailable_never_makes_an_offer_quotable()
     {

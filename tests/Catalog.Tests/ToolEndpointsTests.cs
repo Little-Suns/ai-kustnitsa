@@ -54,6 +54,11 @@ public sealed class ToolsFixture : IAsyncLifetime
                 Id = 900, Name = "Кабель HDMI 2 м", Price = 350, Available = true, Params = "{}", CategoryId = 1,
                 Url = "https://store.softline.ru/cable/-900/",
             });
+            db.Offers.Add(new Offer
+            {
+                Id = 901, Name = "Кабель USB-C 1 м", Price = 490, Available = false, Params = "{}", CategoryId = 1,
+                Url = "https://store.softline.ru/cable/-901/",
+            });
             await db.SaveChangesAsync();
         }
 
@@ -108,6 +113,21 @@ public sealed class ToolEndpointsTests(ToolsFixture tools) : IClassFixture<Tools
         Assert.Equal("https://store.softline.ru/mdaemon/-106/", match.GetProperty("url").GetString());
         Assert.Contains("users: 55 → ближайшая ступень сверху 60",
             match.GetProperty("adjusted").EnumerateArray().Select(a => a.GetString()));
+    }
+
+    // Organizers 27.11: priced but available=false is sold; the agent learns it from in_stock and the delivery note.
+    [Fact]
+    public async Task Pick_offer_marks_a_priced_offer_not_in_stock()
+    {
+        var match = await PostAsync("pick_offer", new { key = "o:901" });
+        Assert.Equal("match", match.GetProperty("status").GetString());
+        Assert.Equal(490m, match.GetProperty("price").GetDecimal());
+        Assert.False(match.GetProperty("in_stock").GetBoolean());
+        Assert.Equal(Catalog.Tools.ToolEndpoints.OutOfStockNote, match.GetProperty("delivery").GetString());
+
+        var inStock = await PostAsync("pick_offer", new { key = "o:900" });
+        Assert.False(inStock.TryGetProperty("in_stock", out _));
+        Assert.False(inStock.TryGetProperty("delivery", out _));
     }
 
     [Fact]

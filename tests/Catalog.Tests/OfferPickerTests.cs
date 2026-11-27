@@ -134,7 +134,7 @@ public sealed class OfferPickerTests
     [Fact]
     public void In_stock_duplicate_wins_over_cheaper_one_not_in_stock()
     {
-        var offers = new[] { Offer(1, "Single", 90m, available: false), Offer(2, "Single", 90m) };
+        var offers = new[] { Offer(1, "Single", 80m, available: false), Offer(2, "Single", 90m) };
 
         var result = OfferPicker.Pick(offers, Slots());
 

@@ -24,7 +24,8 @@ public sealed record PickNotFound(string Reason, string? Slot = null, IReadOnlyL
 // Options are set for "offer_id" only: variants identical by params but different by name.
 public sealed record NeedParam(string Param, string Label, IReadOnlyList<object> Values, IReadOnlyList<NeedOption>? Options = null);
 
-public sealed record NeedOption(long OfferId, string Name, decimal? Price);
+// InStock = false: priced, sold, but not on stock (a manager confirms delivery); null otherwise.
+public sealed record NeedOption(long OfferId, string Name, decimal? Price, bool? InStock = null);
 
 // Pure "сверка версий": the variants of one card + the customer's slots -> one offer, or what to ask next.
 // The model never picks the offer or the price: they come from here, the price from the offer row.
@@ -159,7 +160,10 @@ public static partial class OfferPicker
             // the code cannot tell which price applies, so a manager does.
             if (candidates.Select(c => SlotSynonyms.Norm(c.Name)).Distinct().Count() == 1)
             {
-                var prices = candidates.Where(ProductGroupBuilder.IsSellable).Select(c => c.Price).Distinct().Count();
+                // An in-stock duplicate decides the price; out-of-stock copies (often stale prices) only if none is in stock.
+                var priced = candidates.Where(ProductGroupBuilder.IsSellable).ToList();
+                var inStock = priced.Where(c => c.Available).ToList();
+                var prices = (inStock.Count > 0 ? inStock : priced).Select(c => c.Price).Distinct().Count();
                 return prices <= 1
                     ? Final(Cheapest(candidates), nodesRequested, qty, adjusted, ignored, variants)
                     : new PickUnavailable(Cheapest(candidates),
@@ -169,10 +173,13 @@ public static partial class OfferPicker
 
             var options = candidates
                 .OrderByDescending(ProductGroupBuilder.IsSellable)
+                .ThenByDescending(c => c.Available)
                 .ThenBy(c => c.Price)
                 .ThenBy(c => c.Id)
                 .Take(MaxOptions)
-                .Select(c => new NeedOption(c.Id, c.Name, ProductGroupBuilder.IsSellable(c) ? c.Price : null))
+                .Select(c => ProductGroupBuilder.IsSellable(c)
+                    ? new NeedOption(c.Id, c.Name, c.Price, c.Available ? null : false)
+                    : new NeedOption(c.Id, c.Name, null))
                 .ToList();
             need.Add(new NeedParam(OfferIdSlot, "Вариант", options.Select(o => (object)o.OfferId).ToList(), options));
         }
