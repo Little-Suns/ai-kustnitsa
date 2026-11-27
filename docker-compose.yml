@@ -23,9 +23,6 @@ x-env: &env
   Llm__ChatModel: ${LLM_CHAT_MODEL:-}
   Llm__EmbeddingModel: ${LLM_EMBEDDING_MODEL:-}
   Llm__EmbeddingDimensions: ${LLM_EMBEDDING_DIMENSIONS:-1536}
-  # Prices per million tokens in the provider's currency: turn cost in the journal and Agent:DailyCostBudget.
-  Llm__InputPricePerMillionTokens: ${LLM_INPUT_PRICE_PER_MILLION:-}
-  Llm__OutputPricePerMillionTokens: ${LLM_OUTPUT_PRICE_PER_MILLION:-}
 
 # Internal services: only the compose network calls them; the request body limit is generous but not Kestrel's 30 MB.
 x-internal-env: &internal-env
@@ -89,6 +86,10 @@ services:
       <<: *internal-env
       services__catalog__http__0: http://catalog:8080
       services__knowledge__http__0: http://knowledge:8080
+      # Chat model prices per million tokens: turn cost in the journal and Agent:DailyCostBudget. Agent only — catalog and
+      # knowledge call the embedding model, which has its own price.
+      Llm__InputPricePerMillionTokens: ${LLM_INPUT_PRICE_PER_MILLION:-}
+      Llm__OutputPricePerMillionTokens: ${LLM_OUTPUT_PRICE_PER_MILLION:-}
 
   chat-gateway:
     <<: *service
