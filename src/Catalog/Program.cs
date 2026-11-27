@@ -13,6 +13,8 @@ builder.AddProductSearch();
 builder.Services.Configure<FeedOptions>(builder.Configuration.GetSection(FeedOptions.Section));
 builder.Services.AddSingleton<FeedImporter>();
 builder.Services.AddHostedService<FeedImportOnStartup>();
+builder.Services.AddSingleton<FeedRefresher>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<FeedRefresher>());
 
 builder.Services.Configure<QuoteOptions>(builder.Configuration.GetSection(QuoteOptions.Section));
 builder.Services.AddSingleton(TimeProvider.System);
@@ -40,6 +42,32 @@ app.MapPost("/admin/import-feed", async (FeedImporter importer, CancellationToke
     catch (FeedNotAvailableException ex)
     {
         return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+    }
+});
+
+// Download Feed:Url and import it (what the scheduled refresh does). Any failure keeps the current catalog.
+app.MapPost("/admin/refresh-feed", async (FeedRefresher refresher, CancellationToken ct) =>
+{
+    try
+    {
+        return Results.Ok(await refresher.RefreshAsync(ct));
+    }
+    catch (FeedImportInProgressException ex)
+    {
+        return Results.Problem(ex.Message, statusCode: StatusCodes.Status409Conflict);
+    }
+    catch (FeedNotAvailableException ex)
+    {
+        return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+    }
+    catch (FeedRejectedException ex)
+    {
+        return Results.Problem(ex.Message, statusCode: StatusCodes.Status422UnprocessableEntity);
+    }
+    catch (Exception ex) when (!ct.IsCancellationRequested)
+    {
+        // Download, gzip or XML error: the import transaction was rolled back.
+        return Results.Problem($"Feed refresh failed, current catalog kept: {ex.Message}", statusCode: StatusCodes.Status502BadGateway);
     }
 });
 

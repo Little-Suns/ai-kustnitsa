@@ -20,6 +20,12 @@ public sealed class FeedOptions
 
     // Curated Russian vendors for product_groups.is_russian; relative to the application directory.
     public string RussianVendorsPath { get; set; } = RussianVendors.DefaultPath;
+
+    // Live feed (.yml.gz) for the periodic refresh; empty = off, the catalog stays on Path.
+    public string? Url { get; set; }
+
+    // Refresh period; the first refresh runs shortly after startup. 0 = only by hand (POST /admin/refresh-feed).
+    public double RefreshHours { get; set; } = 24;
 }
 
 public sealed record FeedImportResult(
@@ -35,6 +41,9 @@ public sealed record FeedImportResult(
 public sealed class FeedImportInProgressException() : Exception("Feed import is already running");
 
 public sealed class FeedNotAvailableException(string message) : Exception(message);
+
+// The new feed is much smaller than the current catalog (a truncated or broken upload): the import is rolled back.
+public sealed class FeedRejectedException(string message) : Exception(message);
 
 // Full reload of catalog.categories + catalog.offers from the feed in one transaction:
 // streaming XmlReader over GZipStream -> Npgsql binary COPY. Idempotent: re-running replaces the data,
@@ -63,7 +72,7 @@ public sealed class FeedImporter(IConfiguration configuration, IOptions<FeedOpti
         return (bool)(await cmd.ExecuteScalarAsync(ct))!;
     }
 
-    public async Task<FeedImportResult> ImportAsync(CancellationToken ct)
+    public Task<FeedImportResult> ImportAsync(CancellationToken ct)
     {
         var path = options.Value.Path;
         if (string.IsNullOrWhiteSpace(path))
@@ -71,6 +80,12 @@ public sealed class FeedImporter(IConfiguration configuration, IOptions<FeedOpti
             throw new FeedNotAvailableException($"{FeedOptions.Section}:Path is not configured");
         }
 
+        return ImportAsync(path, minOfferShare: 0, ct);
+    }
+
+    // minOfferShare > 0: roll back unless the new feed has at least this share of the current offers (and at least one).
+    public async Task<FeedImportResult> ImportAsync(string path, double minOfferShare, CancellationToken ct)
+    {
         if (!File.Exists(path))
         {
             throw new FeedNotAvailableException($"Feed file not found: {path}");
@@ -90,6 +105,7 @@ public sealed class FeedImporter(IConfiguration configuration, IOptions<FeedOpti
             await using var tx = await conn.BeginTransactionAsync(ct);
 
             await ExecuteAsync(conn, tx, $"SELECT pg_advisory_xact_lock({AdvisoryLockKey})", ct);
+            var before = minOfferShare > 0 ? await CountOffersAsync(conn, tx, ct) : 0;
             // DELETE, not TRUNCATE: TRUNCATE takes ACCESS EXCLUSIVE and would block catalog readers for the whole import.
             await ExecuteAsync(conn, tx, $"DELETE FROM {Offers}; DELETE FROM {Categories};", ct);
 
@@ -97,6 +113,17 @@ public sealed class FeedImporter(IConfiguration configuration, IOptions<FeedOpti
             await using (var stream = YmlFeedReader.OpenFile(path))
             {
                 duplicates = await CopyAsync(conn, YmlFeedReader.Read(stream), ct);
+            }
+
+            if (minOfferShare > 0)
+            {
+                var after = await CountOffersAsync(conn, tx, ct);
+                if (after == 0 || after < before * minOfferShare)
+                {
+                    // Thrown inside the transaction: disposing it rolls back, readers keep the current catalog.
+                    throw new FeedRejectedException(
+                        $"Feed has {after} offers, the catalog has {before}: below {minOfferShare * 100:0}%, catalog kept");
+                }
             }
 
             // Same transaction: readers never see new offers with stale cards.
@@ -342,6 +369,12 @@ public sealed class FeedImporter(IConfiguration configuration, IOptions<FeedOpti
         var conn = new NpgsqlConnection(connectionString);
         await conn.OpenAsync(ct);
         return conn;
+    }
+
+    private static async Task<long> CountOffersAsync(NpgsqlConnection conn, NpgsqlTransaction tx, CancellationToken ct)
+    {
+        await using var cmd = new NpgsqlCommand($"SELECT count(*) FROM {Offers}", conn, tx) { CommandTimeout = 0 };
+        return (long)(await cmd.ExecuteScalarAsync(ct))!;
     }
 
     private static async Task ExecuteAsync(NpgsqlConnection conn, NpgsqlTransaction? tx, string sql, CancellationToken ct)
