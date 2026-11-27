@@ -158,8 +158,9 @@ public static partial class ProductGroupBuilder
         };
     }
 
-    // Price is shown and offered only for these (TZ: price = 0 or unavailable -> "уточнит менеджер").
-    public static bool IsSellable(GroupOffer o) => o.Available && o.Price > 0;
+    // Price is shown and offered only for these: price = 0 -> "уточнит менеджер". available=false with a price is sold
+    // too (organizers 27.11): the agent offers it and makes a quote, a manager confirms delivery.
+    public static bool IsSellable(GroupOffer o) => o.Price > 0;
 
     // Root..leaf category ids; stops on unknown ids and cycles.
     public static long[] CategoryChain(long? categoryId, IReadOnlyDictionary<long, CategoryNode> categories)

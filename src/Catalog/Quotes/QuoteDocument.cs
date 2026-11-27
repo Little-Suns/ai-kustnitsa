@@ -11,7 +11,8 @@ public sealed record QuoteDocumentModel(
     DateOnly ValidUntil,
     string CustomerName,
     string PaymentText,
-    QuoteTotals Totals);
+    QuoteTotals Totals,
+    bool OutOfStock = false);
 
 // The quote PDF, laid out after materials/kp-template.pdf. No logo image, stamp or signature: the company name and
 // the signer are plain text. The quote is final: it goes to the client without a manager check.
@@ -109,7 +110,9 @@ public sealed class QuoteDocument(QuoteDocumentModel model, QuoteOptions options
                 }
 
                 terms.Item().Text($"Условия оплаты: {model.PaymentText}.");
-                terms.Item().Text($"Срок поставки: {options.DeliveryTerm}.");
+                terms.Item().Text(model.OutOfStock
+                    ? $"Срок поставки: {options.DeliveryTerm}; по позициям, которых нет на складе, — подтвердит менеджер."
+                    : $"Срок поставки: {options.DeliveryTerm}.");
                 terms.Item().Text($"Срок действия коммерческого предложения - до {FormatDate(model.ValidUntil)}.");
             });
 

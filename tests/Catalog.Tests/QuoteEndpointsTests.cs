@@ -118,7 +118,7 @@ public sealed class QuoteEndpointsTests(QuotesFixture quotes) : IClassFixture<Qu
     }
 
     [Fact]
-    public async Task Unavailable_unpriced_and_unknown_positions_are_rejected_one_by_one()
+    public async Task Unpriced_and_unknown_positions_are_rejected_one_by_one_priced_out_of_stock_is_not()
     {
         var response = await quotes.Client.PostAsJsonAsync("/tools/create_quote", new
         {
@@ -135,10 +135,10 @@ public sealed class QuoteEndpointsTests(QuotesFixture quotes) : IClassFixture<Qu
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("invalid", body.GetProperty("status").GetString());
         var items = body.GetProperty("items").EnumerateArray().ToList();
-        Assert.Equal([1, 2, 3], items.Select(i => i.GetProperty("index").GetInt32()));
-        Assert.Contains("недоступна", items[0].GetProperty("reason").GetString());
-        Assert.Contains("нет цены", items[1].GetProperty("reason").GetString());
-        Assert.Contains("не найдена", items[2].GetProperty("reason").GetString());
+        // 501 has a price but available=false: sold since 27.11 (organizers), a manager confirms delivery.
+        Assert.Equal([2, 3], items.Select(i => i.GetProperty("index").GetInt32()));
+        Assert.Contains("нет цены", items[0].GetProperty("reason").GetString());
+        Assert.Contains("не найдена", items[1].GetProperty("reason").GetString());
     }
 
     [Theory]

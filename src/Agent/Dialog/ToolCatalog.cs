@@ -48,8 +48,9 @@ public static class ToolCatalog
             """),
         Declare(ToolNames.PickOffer,
             "Сверка версий: по group_id и известным параметрам клиента выбирает ОДНУ позицию с ценой. Ответ status: " +
-            "match — позиция (offer_id, name, price, qty, total, url); need — каких параметров не хватает (need[].param, label, " +
-            "values — допустимые значения, задайте по ним вопрос); unavailable — цены нет / нет в наличии (цену уточнит менеджер); " +
+            "match — позиция (offer_id, name, price, qty, total, url; in_stock=false — нет на складе: цена действует, КП можно, " +
+            "наличие и срок поставки подтвердит менеджер); need — каких параметров не хватает (need[].param, label, " +
+            "values — допустимые значения, задайте по ним вопрос); unavailable — цены нет (цену уточнит менеджер); " +
             "not_found — такого сочетания нет (allowed — что есть). adjusted — что подогнано (например, ступень лицензий сверху). " +
             "Ключи slots: license_type, org_type, users, nodes, term_months, platform, offer_id. «любой» — параметр не важен.",
             """
