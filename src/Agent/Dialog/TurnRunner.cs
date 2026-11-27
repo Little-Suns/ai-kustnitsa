@@ -269,7 +269,7 @@ public sealed class TurnRunner(
         // has a price: the client got priced options (stand 27.11: a handoff there silenced the agent mid-selection).
         if (noPriceHandoff)
         {
-            if (!text.Contains("уточнит менеджер", StringComparison.OrdinalIgnoreCase))
+            if (!text.Contains("менеджер", StringComparison.OrdinalIgnoreCase))
             {
                 text = (text + "\n\n" + NoPricePhrase).Trim();
             }
