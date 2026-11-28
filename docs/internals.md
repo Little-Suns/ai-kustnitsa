@@ -372,7 +372,7 @@ OpenAI-совместимый API. Провайдер меняется толь�
 | `InputPricePerMillionTokens`, `OutputPricePerMillionTokens` | — | цена за 1M токенов, если задана — считается стоимость |
 
 Выбранный провайдер — [polza.ai](https://polza.ai) (OpenAI-совместимый агрегатор, оплата в рублях):
-`BaseUrl=https://api.polza.ai/api/v1`, `ChatModel=minimax/minimax-m3.1-flash`,
+`BaseUrl=https://api.polza.ai/api/v1`, `ChatModel=qwen/qwen-2.5-72b-instruct` (до 28.11 — `minimax/minimax-m3.1-flash`),
 `EmbeddingModel=openai/text-embedding-3-small`, `EmbeddingDimensions=1536`. Ключ — у владельца аккаунта, в репо его нет.
 На стенде с 27.11 эмбеддинги — `qwen/qwen3-embedding-8b` (открытые веса, Apache 2.0; размер 1536 — через `dimensions`).
 Смена модели эмбеддингов требует пересчёта векторов: в каталоге модель входит в хеш карточки, и `/admin/index-embeddings`
